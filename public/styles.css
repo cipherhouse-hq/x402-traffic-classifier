@@ -9,6 +9,7 @@
   --human: #38bdf8;
   --agent: #a78bfa;
   --script: #f59e0b;
+  --insufficient: #64748b;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
@@ -197,11 +198,18 @@ h3 {
 .share-seg-human { background: var(--human); }
 .share-seg-agent { background: var(--agent); }
 .share-seg-script { background: var(--script); }
+.share-seg-classified { background: var(--accent); }
+.share-seg-insufficient_data { background: var(--insufficient); }
 
 .class-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+}
+
+.class-card-muted {
+  border-style: dashed;
+  opacity: 0.92;
 }
 
 .class-card {
@@ -244,6 +252,7 @@ h3 {
 .badge-human { background: rgba(56, 189, 248, 0.16); color: var(--human); border: 1px solid rgba(56, 189, 248, 0.35); }
 .badge-agent { background: rgba(167, 139, 250, 0.16); color: var(--agent); border: 1px solid rgba(167, 139, 250, 0.35); }
 .badge-script { background: rgba(245, 158, 11, 0.16); color: var(--script); border: 1px solid rgba(245, 158, 11, 0.35); }
+.badge-insufficient_data { background: rgba(100, 116, 139, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
 
 .segmented {
   display: inline-flex;
@@ -285,6 +294,7 @@ h3 {
 .dot-human { background: var(--human); }
 .dot-agent { background: var(--agent); }
 .dot-script { background: var(--script); }
+.dot-insufficient_data { background: var(--insufficient); }
 
 .chart-wrap {
   width: 100%;

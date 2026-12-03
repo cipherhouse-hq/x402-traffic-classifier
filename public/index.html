@@ -28,7 +28,7 @@
 
   <main class="container">
     <div class="notice-banner">
-      <strong>Heuristic Notice:</strong> Classifications (<code>human</code>, <code>agent</code>, <code>script</code>) are transparent behavioral estimates computed strictly from public Base mainnet data (wallet bytecode, non-x402 nonce, cadence, UTC spread, amount uniformity, and counterparty diversity). They are <strong>not</strong> real-world identities.
+      <strong>Heuristic Notice:</strong> Classifications (<code>human</code>, <code>agent</code>, <code>script</code>) are transparent behavioral estimates computed strictly from public Base mainnet data (wallet bytecode, non-x402 nonce, cadence, sample-scaled UTC spread, amount uniformity, and counterparty diversity). Payers with <strong>&le; 2 payments</strong> in the sample are labeled <code>insufficient_data</code> and excluded from <code>human / agent / script</code> shares. Labels are <strong>not</strong> real-world identities.
     </div>
 
     <section class="kpi-grid" id="kpiGrid">
@@ -42,12 +42,16 @@
       <div class="panel-head">
         <div>
           <h2>Class Breakdown (Human vs Agent vs Script)</h2>
-          <p class="panel-sub">Share of unique payers, settlement count, and USDC volume across the rolling window</p>
+          <p class="panel-sub" id="classBreakdownSub">Shares of classified payers (&ge; 3 payments), settlements, and USDC volume; wallets with &le; 2 payments are excluded from behavioral shares and shown separately as <code>insufficient_data</code>.</p>
         </div>
       </div>
       <div class="share-bar-wrap">
-        <div class="share-bar-label">Share of Settlements</div>
+        <div class="share-bar-label" id="classifiedBarLabel">Share of Classified Settlements (excl. insufficient_data)</div>
         <div class="share-bar" id="paymentsShareBar"></div>
+      </div>
+      <div class="share-bar-wrap">
+        <div class="share-bar-label" id="insufficientBarLabel">Sample Coverage: Classified (&ge; 3 payments) vs Insufficient Data (&le; 2 payments)</div>
+        <div class="share-bar" id="insufficientShareBar"></div>
       </div>
       <div class="class-cards" id="classCards"></div>
     </section>
@@ -67,6 +71,7 @@
         <span><i class="dot dot-human"></i>Human</span>
         <span><i class="dot dot-agent"></i>Agent</span>
         <span><i class="dot dot-script"></i>Script</span>
+        <span><i class="dot dot-insufficient_data"></i>Insufficient Data (&le; 2 txs)</span>
       </div>
       <div class="chart-wrap" id="dailyChartWrap"></div>
       <div class="chart-tooltip" id="chartTooltip" hidden></div>
@@ -132,6 +137,7 @@
             <option value="human">Human</option>
             <option value="agent">Agent</option>
             <option value="script">Script</option>
+            <option value="insufficient_data">Insufficient Data (&le; 2 txs)</option>
           </select>
           <select id="filterFacilitator" aria-label="Filter by facilitator">
             <option value="all">All Facilitators</option>
@@ -172,8 +178,8 @@
           <p id="methodDataText"></p>
         </div>
         <div class="method-box">
-          <h3>2. Confidence Calibration &amp; Caveats</h3>
-          <p>Each payer starts with neutral prior scores across <code>human</code>, <code>agent</code>, and <code>script</code>. Additive rule weights shift scores based on 6 onchain signals. Confidence (35%–95%) scales with both score margin and sample size so low-frequency wallets never receive overconfident labels.</p>
+          <h3>2. Confidence Calibration, Insufficient Data &amp; Scaled UTC Spread</h3>
+          <p id="methodCalibrationText">Payers with <code>&le; 2</code> sampled payments are assigned <code>insufficient_data</code> and excluded from <code>human / agent / script</code> shares so one-off wallets do not inflate human counts. Classified payers (&ge; 3 payments) start with neutral prior scores across <code>human</code>, <code>agent</code>, and <code>script</code> and receive additive weights from 6 signals. Heuristic 4 (24/7 UTC hour spread) scales to the number of distinct UTC hours <code>H</code> actually covered by the sample: <code>distinct_utc_hours &ge; min(H, max(4, ceil(0.60 * H)))</code> with <code>payments &ge; 6</code>.</p>
         </div>
       </div>
       <div class="rules-grid" id="rulesGrid"></div>

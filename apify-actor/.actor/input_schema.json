@@ -15,7 +15,7 @@
       "type": "string",
       "description": "Filter by behavioral heuristic class.",
       "default": "all",
-      "enum": ["all", "human", "agent", "script"],
+      "enum": ["all", "human", "agent", "script", "insufficient_data"],
       "editor": "select"
     },
     "facilitator": {

@@ -26,8 +26,11 @@ if str(ROOT) not in sys.path:
 from src.classifier import (
     HEURISTIC_RULES,
     HEURISTIC_VERSION,
+    HOUR_SPREAD_FORMULA,
+    MIN_PAYMENTS_FOR_CLASSIFICATION,
     classify_payer,
     extract_payer_features,
+    hour_spread_threshold,
 )
 from src.log_parser import (
     TOPIC_AUTHORIZATION_USED,
@@ -126,6 +129,29 @@ def build_sampling_windows(
                 windows.append((start_b, end_b))
     windows.sort()
     return windows
+
+
+def compute_covered_utc_hours(
+    settlements: list[Settlement],
+    windows: list[tuple[int, int]],
+    latest_block: int,
+    latest_ts: int,
+) -> int:
+    """Count distinct UTC hours actually covered by the sampled settlements (or windows if empty)."""
+    hours: set[int] = set()
+    if settlements:
+        for s in settlements:
+            hours.add(datetime.fromtimestamp(int(s.timestamp), tz=timezone.utc).hour)
+    else:
+        for start_b, end_b in windows:
+            start_ts = latest_ts - max(0, latest_block - start_b) * 2
+            end_ts = latest_ts - max(0, latest_block - end_b) * 2
+            t = start_ts
+            while t <= end_ts:
+                hours.add(datetime.fromtimestamp(t, tz=timezone.utc).hour)
+                t += 3600
+            hours.add(datetime.fromtimestamp(end_ts, tz=timezone.utc).hour)
+    return max(1, min(24, len(hours)))
 
 
 def run_index(
@@ -243,22 +269,34 @@ def run_index(
     codes = rpc.batch(code_calls, chunk_size=50)
     nonces = rpc.batch(nonce_calls, chunk_size=50)
 
+    covered_utc_hours = compute_covered_utc_hours(settlements, windows, latest_block, latest_ts)
+    spread_thresh = hour_spread_threshold(covered_utc_hours)
+    print(
+        f"[indexer] Sample covers {covered_utc_hours}/24 distinct UTC hours "
+        f"(24/7 hour-spread threshold: >= {spread_thresh} hours with >= 6 payments)."
+    )
+
     classified_list = []
     class_by_payer: dict[str, str] = {}
     for addr, code, nonce_hex in zip(payer_addrs, codes, nonces):
         nonce = int(nonce_hex, 16) if isinstance(nonce_hex, str) else 0
         feats = extract_payer_features(addr, by_payer[addr], wallet_code=code, non_x402_tx_count=nonce)
-        cp = classify_payer(feats)
+        cp = classify_payer(feats, covered_utc_hours=covered_utc_hours)
         d = cp.to_dict()
         classified_list.append(d)
         class_by_payer[addr] = d["class"]
 
     classified_list.sort(key=lambda x: (-x["payments"], -x["usdc_volume"], x["address"]))
+    hour_spread_fired_payers = sum(
+        1 for p in classified_list if any(r.startswith("24/7 operation") for r in p["reasons"])
+    )
 
     # Aggregate class totals
+    all_classes = ("human", "agent", "script", "insufficient_data")
+    behavioral_classes = ("human", "agent", "script")
     class_totals: dict[str, dict[str, Any]] = {
         c: {"payers": 0, "payments": 0, "usdc_volume": 0.0, "confidence_sum": 0.0}
-        for c in ("human", "agent", "script")
+        for c in all_classes
     }
     for p in classified_list:
         c = p["class"]
@@ -271,17 +309,33 @@ def run_index(
     total_payments = sum(x["payments"] for x in classified_list)
     total_volume = round(sum(x["usdc_volume"] for x in classified_list), 6)
 
+    classified_payers = sum(class_totals[c]["payers"] for c in behavioral_classes)
+    classified_payments = sum(class_totals[c]["payments"] for c in behavioral_classes)
+    classified_volume = round(sum(class_totals[c]["usdc_volume"] for c in behavioral_classes), 6)
+
     classes_summary = {}
-    for c, st in class_totals.items():
+    for c in behavioral_classes:
+        st = class_totals[c]
         classes_summary[c] = {
             "payers": st["payers"],
-            "payers_share": round(st["payers"] / total_payers, 4) if total_payers else 0.0,
+            "payers_share": round(st["payers"] / classified_payers, 4) if classified_payers else 0.0,
             "payments": st["payments"],
-            "payments_share": round(st["payments"] / total_payments, 4) if total_payments else 0.0,
+            "payments_share": round(st["payments"] / classified_payments, 4) if classified_payments else 0.0,
             "usdc_volume": round(st["usdc_volume"], 4),
-            "volume_share": round(st["usdc_volume"] / total_volume, 4) if total_volume else 0.0,
+            "volume_share": round(st["usdc_volume"] / classified_volume, 4) if classified_volume else 0.0,
             "avg_confidence": round(st["confidence_sum"] / st["payers"], 2) if st["payers"] else 0.0,
         }
+
+    insuff = class_totals["insufficient_data"]
+    classes_summary["insufficient_data"] = {
+        "payers": insuff["payers"],
+        "payers_share": round(insuff["payers"] / total_payers, 4) if total_payers else 0.0,
+        "payments": insuff["payments"],
+        "payments_share": round(insuff["payments"] / total_payments, 4) if total_payments else 0.0,
+        "usdc_volume": round(insuff["usdc_volume"], 4),
+        "volume_share": round(insuff["usdc_volume"] / total_volume, 4) if total_volume else 0.0,
+        "avg_confidence": 0.0,
+    }
 
     # Daily trend across rolling window
     daily_map: dict[str, dict[str, Any]] = {}
@@ -293,9 +347,11 @@ def run_index(
             "human_payments": 0,
             "agent_payments": 0,
             "script_payments": 0,
+            "insufficient_data_payments": 0,
             "human_volume": 0.0,
             "agent_volume": 0.0,
             "script_volume": 0.0,
+            "insufficient_data_volume": 0.0,
             "total_payments": 0,
             "total_volume": 0.0,
         }
@@ -304,7 +360,7 @@ def run_index(
     pay_to_stats: dict[str, dict[str, Any]] = {}
 
     for s in settlements:
-        cls = class_by_payer.get(s.payer, "human")
+        cls = class_by_payer.get(s.payer, "insufficient_data")
         day_str = datetime.fromtimestamp(s.timestamp, tz=timezone.utc).date().isoformat()
         if day_str in daily_map:
             row = daily_map[day_str]
@@ -323,6 +379,7 @@ def run_index(
                 "human": 0,
                 "agent": 0,
                 "script": 0,
+                "insufficient_data": 0,
             },
         )
         fs["payments"] += 1
@@ -340,6 +397,7 @@ def run_index(
                 "human": 0,
                 "agent": 0,
                 "script": 0,
+                "insufficient_data": 0,
                 "facilitators": set(),
             },
         )
@@ -360,12 +418,13 @@ def run_index(
                 "human": fs["human"],
                 "agent": fs["agent"],
                 "script": fs["script"],
+                "insufficient_data": fs["insufficient_data"],
             }
         )
 
     top_pay_to = []
     for pt in sorted(pay_to_stats.values(), key=lambda x: (-x["payments"], -x["usdc_volume"]))[:20]:
-        dom = max(("human", "agent", "script"), key=lambda c: pt[c])
+        dom = max(all_classes, key=lambda c: pt[c])
         top_pay_to.append(
             {
                 "pay_to": pt["pay_to"],
@@ -376,13 +435,14 @@ def run_index(
                 "human": pt["human"],
                 "agent": pt["agent"],
                 "script": pt["script"],
+                "insufficient_data": pt["insufficient_data"],
                 "facilitators": sorted(pt["facilitators"]),
             }
         )
 
     # Balanced sample payers (up to 25 per class, sorted by activity)
     sample_payers = []
-    for c in ("script", "agent", "human"):
+    for c in ("script", "agent", "human", "insufficient_data"):
         sample_payers.extend([p for p in classified_list if p["class"] == c][:25])
     sample_payers.sort(key=lambda x: (-x["payments"], -x["usdc_volume"]))
 
@@ -404,6 +464,11 @@ def run_index(
             "window_blocks": window_blocks,
             "total_blocks_scanned": total_blocks_scanned,
             "coverage_pct": round((total_blocks_scanned / (days * BLOCKS_PER_DAY)) * 100, 2),
+            "sample_covered_utc_hours": covered_utc_hours,
+            "hour_spread_threshold": spread_thresh,
+            "hour_spread_formula": HOUR_SPREAD_FORMULA,
+            "hour_spread_fired_payers": hour_spread_fired_payers,
+            "min_payments_for_classification": MIN_PAYMENTS_FOR_CLASSIFICATION,
             "raw_auth_logs_scanned": len(all_auth_events),
             "facilitator_registry_count": fac_data["facilitator_count"],
             "facilitator_address_count": fac_data["address_count"],
@@ -411,13 +476,17 @@ def run_index(
             "heuristic_version": HEURISTIC_VERSION,
             "disclaimer": (
                 "Behavioral heuristic classification derived solely from public Base onchain data. "
-                "Labels (human / agent / script) estimate wallet operating patterns and do NOT identify real-world entities."
+                "Payers with <= 2 sampled payments are labeled insufficient_data and excluded from "
+                "human / agent / script shares. Labels estimate wallet operating patterns and do NOT identify real-world entities."
             ),
         },
         "totals": {
             "unique_payers": total_payers,
             "total_payments": total_payments,
             "total_usdc_volume": round(total_volume, 4),
+            "classified_payers": classified_payers,
+            "classified_payments": classified_payments,
+            "classified_usdc_volume": round(classified_volume, 4),
             "classes": classes_summary,
         },
         "daily_trend": list(daily_map.values()),
@@ -435,6 +504,10 @@ def run_index(
             "window_days": days,
             "start_date": window_start_date,
             "end_date": window_end_date,
+            "sample_covered_utc_hours": covered_utc_hours,
+            "hour_spread_threshold": spread_thresh,
+            "hour_spread_formula": HOUR_SPREAD_FORMULA,
+            "min_payments_for_classification": MIN_PAYMENTS_FOR_CLASSIFICATION,
             "heuristic_version": HEURISTIC_VERSION,
             "count": len(classified_list),
             "disclaimer": dashboard["meta"]["disclaimer"],

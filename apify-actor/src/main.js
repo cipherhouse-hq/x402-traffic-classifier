@@ -52,7 +52,7 @@ try {
     reasons: p.reasons || [],
     window_start: meta.start_date || null,
     window_end: meta.end_date || null,
-    heuristic_version: meta.heuristic_version || "1.0.0",
+    heuristic_version: meta.heuristic_version || "1.1.0",
     disclaimer: "Heuristic classification from public Base onchain data only; not real-world identity.",
   }));
 

@@ -1,4 +1,4 @@
-"""Transparent heuristic classifier for x402 Base payers: human / agent / script.
+"""Transparent heuristic classifier for x402 Base payers: human / agent / script / insufficient_data.
 
 IMPORTANT: Output labels are behavioral heuristics derived exclusively from public
 onchain data — NEVER real-world identities.
@@ -10,9 +10,35 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-HEURISTIC_VERSION = "1.0.0"
+HEURISTIC_VERSION = "1.1.0"
+MIN_PAYMENTS_FOR_CLASSIFICATION = 3
+HOUR_SPREAD_HIGH_FRACTION = 0.60
+HOUR_SPREAD_MOD_FRACTION = 0.35
+HOUR_SPREAD_LOW_FRACTION = 0.25
+HOUR_SPREAD_MIN_HOURS = 4
+HOUR_SPREAD_MIN_PAYMENTS = 6
+HOUR_SPREAD_FORMULA = (
+    "distinct_utc_hours >= min(H, max(4, ceil(0.60 * H))) and payments >= 6 "
+    "(where H = distinct UTC hours covered by the sample)"
+)
+
+
+def hour_spread_threshold(covered_utc_hours: int) -> int:
+    """Compute the scaled 24/7 distinct-UTC-hour threshold for a sample covering H UTC hours."""
+    covered = max(1, min(24, int(covered_utc_hours)))
+    return min(covered, max(HOUR_SPREAD_MIN_HOURS, math.ceil(HOUR_SPREAD_HIGH_FRACTION * covered)))
+
 
 HEURISTIC_RULES = [
+    {
+        "id": "minimum_sample_gate",
+        "signal": "Minimum sample gate (insufficient_data)",
+        "description": (
+            "Payers with <= 2 observed payments in the sampled window are labeled insufficient_data "
+            "and excluded from human / agent / script percentage shares to prevent low-frequency "
+            "default bias from inflating any behavioral class."
+        ),
+    },
     {
         "id": "wallet_type",
         "signal": "Wallet bytecode (eth_getCode)",
@@ -27,7 +53,7 @@ HEURISTIC_RULES = [
         "signal": "Non-x402 Base nonce (eth_getTransactionCount)",
         "description": (
             "Because x402 facilitators sponsor gas for EIP-3009 settlements, x402 payments do NOT "
-            "increment the payer's Base nonce. High non-x402 nonce (>= 15) indicates a general-purpose "
+            "increment the payer's Base nonce. High non-x402 nonce (>= 25) indicates a general-purpose "
             "human wallet; 0-2 nonce with repeated x402 activity indicates a dedicated agent or script wallet."
         ),
     },
@@ -36,23 +62,25 @@ HEURISTIC_RULES = [
         "signal": "Inter-payment cadence & regularity (CV of intervals)",
         "description": (
             "Automated cron/polling scripts exhibit very tight or mechanical inter-payment intervals "
-            "(low coefficient of variation <= 0.35 or median gap <= 120s with >= 4 payments). "
+            "(gap CV <= 0.45 with >= 8 payments, or median gap <= 90s with >= 4 payments). "
             "AI agents show bursty, task-driven clusters across multiple resources."
         ),
     },
     {
         "id": "hour_of_day_spread",
-        "signal": "UTC hour-of-day spread & 24/7 coverage",
+        "signal": "Sample-scaled UTC hour-of-day spread (24/7 coverage)",
         "description": (
-            "Humans cluster into waking hours (<= 10 distinct UTC hours); scripts and always-on "
-            "autonomous agents operate around the clock (>= 14 distinct UTC hours or high entropy)."
+            "Scaled to H, the number of distinct UTC hours actually covered by the sampling windows: "
+            "24/7 operation fires when distinct_utc_hours >= min(H, max(4, ceil(0.60 * H))) with >= 6 payments "
+            "(e.g. >= 5 of 8 covered hours, or >= 15 of 24 hours). Low-spread wallets active in <= max(2, floor(0.25 * H)) "
+            "hours with <= 5 payments lean human."
         ),
     },
     {
         "id": "amount_uniformity",
         "signal": "Payment amount uniformity & micro-payment profile",
         "description": (
-            "Scripts typically repeat the exact same micropayment amount (unique amounts / payments <= 0.25 "
+            "Scripts typically repeat the exact same micropayment amount (uniformity >= 0.85 "
             "and median <= $0.05). Agents vary amounts across API calls or pay moderate tool-call fees; "
             "humans more often make sporadic, larger, or varied purchases."
         ),
@@ -93,8 +121,8 @@ class PayerFeatures:
 @dataclass
 class ClassifiedPayer:
     address: str
-    payer_class: str  # "human" | "agent" | "script"
-    confidence: float  # 0.35 .. 0.96
+    payer_class: str  # "human" | "agent" | "script" | "insufficient_data"
+    confidence: float  # 0.0 for insufficient_data, else 0.35 .. 0.95
     scores: dict[str, float]
     reasons: list[str]
     wallet_type: str
@@ -212,8 +240,37 @@ def extract_payer_features(
     )
 
 
-def classify_payer(features: PayerFeatures) -> ClassifiedPayer:
-    """Apply transparent, additive heuristic scoring to classify a payer as human, agent, or script."""
+def classify_payer(features: PayerFeatures, covered_utc_hours: int = 24) -> ClassifiedPayer:
+    """Apply transparent, additive heuristic scoring to classify a payer.
+
+    Payers with <= 2 observed payments are classified as ``insufficient_data`` rather than
+    defaulting to a behavioral cohort. The hour-of-day spread threshold scales with
+    ``covered_utc_hours`` (the number of distinct UTC hours actually covered by the sample).
+    """
+    if features.payments < MIN_PAYMENTS_FOR_CLASSIFICATION:
+        plural = "payment" if features.payments == 1 else "payments"
+        return ClassifiedPayer(
+            address=features.address,
+            payer_class="insufficient_data",
+            confidence=0.0,
+            scores={"human": 0.0, "agent": 0.0, "script": 0.0},
+            reasons=[
+                f"Insufficient sample ({features.payments} {plural} <= 2; minimum {MIN_PAYMENTS_FOR_CLASSIFICATION} required)"
+            ],
+            wallet_type=features.wallet_type,
+            non_x402_tx_count=features.non_x402_tx_count,
+            payments=features.payments,
+            usdc_volume=features.usdc_volume,
+            median_amount_usdc=features.median_amount_usdc,
+            unique_pay_to=features.unique_pay_to,
+            distinct_utc_hours=features.distinct_utc_hours,
+            first_seen=features.first_seen,
+            last_seen=features.last_seen,
+            facilitator=features.primary_facilitator,
+            facilitators=features.facilitators,
+            top_pay_to=features.top_pay_to,
+        )
+
     scores = {"human": 1.0, "agent": 1.0, "script": 1.0}
     reasons: list[str] = []
 
@@ -258,9 +315,6 @@ def classify_payer(features: PayerFeatures) -> ClassifiedPayer:
         scores["agent"] += 1.6
         scores["script"] += 0.9
         reasons.append(f"Task-paced cadence (median gap {features.median_gap_sec:.0f}s)")
-    elif features.payments <= 2:
-        scores["human"] += 1.1
-        reasons.append(f"Low frequency ({features.payments} tx in window)")
 
     # 4. Amount uniformity & micropayment profile
     if features.payments >= 4 and features.amount_uniformity >= 0.85:
@@ -296,15 +350,23 @@ def classify_payer(features: PayerFeatures) -> ClassifiedPayer:
         scores["script"] += 2.1
         reasons.append(f"Single-endpoint loop ({features.payments} txs to 1 payTo)")
 
-    # 6. Hour-of-day spread
-    if features.distinct_utc_hours >= 14:
+    # 6. Sample-scaled UTC hour-of-day spread
+    covered_hours = max(1, min(24, int(covered_utc_hours)))
+    high_hour_thresh = hour_spread_threshold(covered_hours)
+    mod_hour_thresh = min(covered_hours, max(3, math.ceil(HOUR_SPREAD_MOD_FRACTION * covered_hours)))
+    low_hour_thresh = max(2, math.floor(HOUR_SPREAD_LOW_FRACTION * covered_hours))
+    hour_ratio = min(1.0, features.distinct_utc_hours / covered_hours)
+
+    if features.distinct_utc_hours >= high_hour_thresh and features.payments >= HOUR_SPREAD_MIN_PAYMENTS:
         scores["script"] += 1.6
         scores["agent"] += 1.2
-        reasons.append(f"24/7 operation ({features.distinct_utc_hours}/24 UTC hours active)")
-    elif features.distinct_utc_hours >= 7 and features.payments >= 10:
+        reasons.append(
+            f"24/7 operation ({features.distinct_utc_hours}/{covered_hours} sampled UTC hours, {hour_ratio:.0%})"
+        )
+    elif features.distinct_utc_hours >= mod_hour_thresh and features.payments >= 10:
         scores["agent"] += 0.9
         scores["script"] += 0.7
-    elif features.distinct_utc_hours <= 3 and features.payments <= 3:
+    elif features.distinct_utc_hours <= low_hour_thresh and features.payments <= 5:
         scores["human"] += 0.6
 
     # Determine winning class & calibrated heuristic confidence
@@ -315,7 +377,7 @@ def classify_payer(features: PayerFeatures) -> ClassifiedPayer:
 
     margin = (top_score - runner_up) / max(top_score, 1e-6)
     share = top_score / max(total_score, 1e-6)
-    # Sample-size damping: 1-2 txs cannot yield > 0.72 heuristic confidence
+    # Sample-size damping: fewer than 5 txs scales heuristic confidence down
     sample_factor = min(1.0, 0.55 + 0.09 * min(features.payments, 5))
     raw_conf = (0.35 + 0.55 * margin + 0.15 * share) * sample_factor
     confidence = round(max(0.35, min(0.95, raw_conf)), 2)
@@ -325,7 +387,7 @@ def classify_payer(features: PayerFeatures) -> ClassifiedPayer:
         payer_class=winner,
         confidence=confidence,
         scores={k: round(v, 2) for k, v in scores.items()},
-        reasons=reasons[:4],
+        reasons=reasons[:6],
         wallet_type=features.wallet_type,
         non_x402_tx_count=features.non_x402_tx_count,
         payments=features.payments,

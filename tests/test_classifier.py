@@ -1,4 +1,4 @@
-"""Unit tests for the human / agent / script payer heuristic classifier."""
+"""Unit tests for the human / agent / script / insufficient_data payer heuristic classifier."""
 from __future__ import annotations
 
 import unittest
@@ -7,7 +7,9 @@ from src.classifier import (
     classify_payer,
     classify_wallet_bytecode,
     extract_payer_features,
+    hour_spread_threshold,
 )
+from src.indexer import build_sampling_windows, compute_covered_utc_hours
 
 
 def _make_settlements(
@@ -72,18 +74,78 @@ class TestClassifier(unittest.TestCase):
         self.assertGreaterEqual(res.confidence, 0.45)
 
     def test_human_classification(self):
-        # Smart wallet with high non-x402 Base nonce (85), 2 larger payments hours apart
+        # Smart wallet with high non-x402 Base nonce (85), 3 larger payments hours apart
         base_ts = 1764000000
-        ts = [base_ts, base_ts + 14400]
-        amts = [2.50, 5.00]
+        ts = [base_ts, base_ts + 14400, base_ts + 86400]
+        amts = [2.50, 5.00, 3.25]
         pts = [
             "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         ]
         feats = extract_payer_features("0x3" * 20, _make_settlements(ts, amts, pts), "0x6080604052", non_x402_tx_count=85)
         res = classify_payer(feats)
         self.assertEqual(res.payer_class, "human")
         self.assertGreaterEqual(res.confidence, 0.5)
+
+    def test_insufficient_data_classification(self):
+        # 1 or 2 payments in the sample must be classified as insufficient_data
+        base_ts = 1764000000
+        for count in (1, 2):
+            ts = [base_ts + i * 3600 for i in range(count)]
+            amts = [1.50] * count
+            pts = ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] * count
+            feats = extract_payer_features("0x5" * 20, _make_settlements(ts, amts, pts), "0x6080604052", non_x402_tx_count=100)
+            res = classify_payer(feats, covered_utc_hours=8)
+            self.assertEqual(res.payer_class, "insufficient_data")
+            self.assertEqual(res.confidence, 0.0)
+            self.assertTrue(any("Insufficient sample" in r for r in res.reasons))
+
+    def test_hour_spread_threshold_scaling(self):
+        self.assertEqual(hour_spread_threshold(24), 15)
+        self.assertEqual(hour_spread_threshold(8), 5)
+        self.assertEqual(hour_spread_threshold(6), 4)
+        self.assertEqual(hour_spread_threshold(3), 3)
+
+    def test_hour_spread_fires_on_synthetic_24_7_wallet_under_current_sampling(self):
+        # Current sampling: 30 days, 2 windows/day, 250 blocks/window (60 windows total)
+        latest_block = 40_000_000
+        latest_ts = 1764720000  # 2025-12-03T00:00:00Z (clean hour boundary -> 8 distinct UTC hours covered)
+        windows = build_sampling_windows(latest_block, days=30, windows_per_day=2, window_blocks=250)
+        covered_hours = compute_covered_utc_hours([], windows, latest_block, latest_ts)
+        self.assertEqual(covered_hours, 8)
+
+        # Synthetic 24/7 wallet pays once inside every sampled window (60 payments across all 8 covered UTC hours)
+        ts = [latest_ts - max(0, latest_block - (s + 100)) * 2 for s, _ in windows]
+        amts = [0.005] * len(ts)
+        pts = ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] * len(ts)
+        feats = extract_payer_features("0x6" * 20, _make_settlements(ts, amts, pts), "0x", non_x402_tx_count=0)
+        self.assertEqual(feats.distinct_utc_hours, covered_hours)
+
+        res = classify_payer(feats, covered_utc_hours=covered_hours)
+        self.assertEqual(res.payer_class, "script")
+        self.assertTrue(
+            any(r.startswith("24/7 operation") for r in res.reasons),
+            f"Expected 24/7 operation heuristic to fire, got reasons: {res.reasons}",
+        )
+
+    def test_hour_spread_does_not_fire_on_low_activity_wallet(self):
+        # Low-activity wallet with 4 payments across 2 UTC hours under the same 8-hour sample coverage
+        base_ts = 1764720000
+        ts = [base_ts + 60, base_ts + 120, base_ts + 3660, base_ts + 3720]
+        amts = [0.50, 1.20, 0.75, 2.00]
+        pts = [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        ]
+        feats = extract_payer_features("0x7" * 20, _make_settlements(ts, amts, pts), "0x6080604052", non_x402_tx_count=40)
+        res = classify_payer(feats, covered_utc_hours=8)
+        self.assertFalse(
+            any(r.startswith("24/7 operation") for r in res.reasons),
+            f"24/7 operation should NOT fire on low-activity wallet, got reasons: {res.reasons}",
+        )
 
     def test_to_dict_schema(self):
         base_ts = 1764000000
@@ -96,6 +158,7 @@ class TestClassifier(unittest.TestCase):
         d = classify_payer(feats).to_dict()
         for key in ("address", "class", "confidence", "payments", "usdc_volume", "first_seen", "last_seen", "facilitator"):
             self.assertIn(key, d)
+        self.assertEqual(d["class"], "insufficient_data")
 
 
 if __name__ == "__main__":

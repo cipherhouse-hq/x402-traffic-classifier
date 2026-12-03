@@ -15,17 +15,30 @@
   let trendMetric = "payments";
 
   function badgeHtml(cls) {
-    return `<span class="badge badge-${cls}">${cls}</span>`;
+    const label = cls === "insufficient_data" ? "insufficient data" : cls;
+    return `<span class="badge badge-${cls}">${label}</span>`;
   }
 
   function renderOverview(data) {
     const { meta, totals, facilitators } = data;
+    const insuff = totals.classes.insufficient_data || {
+      payers: 0,
+      payers_share: 0,
+      payments: 0,
+      payments_share: 0,
+      usdc_volume: 0,
+      volume_share: 0,
+      avg_confidence: 0,
+    };
+    const classifiedPayers = totals.classified_payers ?? (totals.unique_payers - insuff.payers);
+    const classifiedPayments = totals.classified_payments ?? (totals.total_payments - insuff.payments);
+
     document.getElementById("windowBadge").textContent =
       `${meta.start_date} → ${meta.end_date} (${meta.window_days}d rolling · ${meta.coverage_pct}% sampled)`;
 
     document.getElementById("kpiPayers").textContent = fmtInt(totals.unique_payers);
     document.getElementById("kpiPayersSub").textContent =
-      `${fmtInt(totals.classes.human.payers)} human · ${fmtInt(totals.classes.agent.payers)} agent · ${fmtInt(totals.classes.script.payers)} script`;
+      `${fmtInt(classifiedPayers)} classified (${fmtInt(totals.classes.human.payers)} H · ${fmtInt(totals.classes.agent.payers)} A · ${fmtInt(totals.classes.script.payers)} S) · ${fmtInt(insuff.payers)} insufficient`;
 
     document.getElementById("kpiPayments").textContent = fmtInt(totals.total_payments);
     document.getElementById("kpiPaymentsSub").textContent =
@@ -39,34 +52,49 @@
     document.getElementById("kpiFacilitatorsSub").textContent =
       `${meta.facilitator_address_count} known relayer addresses tracked`;
 
-    // Share bar
+    // Share bar 1: classified settlements (human / agent / script, excluding insufficient_data)
+    document.getElementById("classifiedBarLabel").textContent =
+      `Share of Classified Settlements — ${fmtInt(classifiedPayments)} settlements from ${fmtInt(classifiedPayers)} payers (excl. insufficient_data)`;
     const bar = document.getElementById("paymentsShareBar");
     bar.innerHTML = ["human", "agent", "script"]
       .map((c) => {
         const pct = (totals.classes[c].payments_share * 100).toFixed(2);
-        return `<div class="share-seg-${c}" style="width:${pct}%" title="${c}: ${pct}%"></div>`;
+        return `<div class="share-seg-${c}" style="width:${pct}%" title="${c}: ${pct}% of classified settlements"></div>`;
       })
       .join("");
 
-    // Class cards
+    // Share bar 2: insufficient_data own bar (classified vs insufficient_data across all sampled payers)
+    const insuffPayerPct = (insuff.payers_share * 100).toFixed(1);
+    const classifiedPayerPct = (100 - Number(insuffPayerPct)).toFixed(1);
+    document.getElementById("insufficientBarLabel").textContent =
+      `Sample Coverage by Payers — ${fmtInt(classifiedPayers)} classified (${classifiedPayerPct}%) vs ${fmtInt(insuff.payers)} insufficient_data (${insuffPayerPct}%, ≤ 2 payments)`;
+    document.getElementById("insufficientShareBar").innerHTML =
+      `<div class="share-seg-classified" style="width:${classifiedPayerPct}%" title="Classified (>= 3 payments): ${classifiedPayerPct}% of payers"></div>` +
+      `<div class="share-seg-insufficient_data" style="width:${insuffPayerPct}%" title="insufficient_data (<= 2 payments): ${insuffPayerPct}% of payers"></div>`;
+
+    // Class cards (3 behavioral classes + separate insufficient_data card)
     const labels = {
       human: "Likely Human",
       agent: "Likely AI Agent",
       script: "Likely Automated Script",
+      insufficient_data: "Insufficient Data (≤ 2 txs)",
     };
-    document.getElementById("classCards").innerHTML = ["human", "agent", "script"]
+    document.getElementById("classCards").innerHTML = ["human", "agent", "script", "insufficient_data"]
       .map((c) => {
-        const s = totals.classes[c];
+        const s = totals.classes[c] || insuff;
+        const isInsuff = c === "insufficient_data";
+        const shareNote = isInsuff ? "of total" : "of classified";
+        const confText = isInsuff ? "Excluded from shares" : `${Math.round(s.avg_confidence * 100)}%`;
         return `
-          <div class="class-card">
+          <div class="class-card${isInsuff ? " class-card-muted" : ""}">
             <div class="class-card-head">
               <strong>${labels[c]}</strong>
               ${badgeHtml(c)}
             </div>
-            <div class="class-stat-row"><span>Unique Payers</span><span>${fmtInt(s.payers)} (${fmtPct(s.payers_share)})</span></div>
-            <div class="class-stat-row"><span>Settlements</span><span>${fmtInt(s.payments)} (${fmtPct(s.payments_share)})</span></div>
-            <div class="class-stat-row"><span>USDC Volume</span><span>${fmtUsdc(s.usdc_volume)} (${fmtPct(s.volume_share)})</span></div>
-            <div class="class-stat-row"><span>Avg Heuristic Conf.</span><span>${Math.round(s.avg_confidence * 100)}%</span></div>
+            <div class="class-stat-row"><span>Unique Payers</span><span>${fmtInt(s.payers)} (${fmtPct(s.payers_share)} ${shareNote})</span></div>
+            <div class="class-stat-row"><span>Settlements</span><span>${fmtInt(s.payments)} (${fmtPct(s.payments_share)} ${shareNote})</span></div>
+            <div class="class-stat-row"><span>USDC Volume</span><span>${fmtUsdc(s.usdc_volume)} (${fmtPct(s.volume_share)} ${shareNote})</span></div>
+            <div class="class-stat-row"><span>${isInsuff ? "Status" : "Avg Heuristic Conf."}</span><span>${confText}</span></div>
           </div>`;
       })
       .join("");
@@ -75,8 +103,17 @@
     document.getElementById("methodDataText").innerHTML =
       `We query public Base mainnet JSON-RPC (<code>eth_getLogs</code>) for USDC (<code>${shortAddr(meta.usdc_contract)}</code>) ` +
       `<code>AuthorizationUsed</code> events across ${meta.windows_sampled} stratified windows (${fmtInt(meta.total_blocks_scanned)} blocks, ` +
-      `${meta.coverage_pct}% of the ${meta.window_days}-day rolling window). Transactions are filtered to ${meta.facilitator_address_count} ` +
-      `relayer addresses across ${meta.facilitator_registry_count} facilitators sourced from <code>${meta.facilitator_source}</code>.`;
+      `${meta.coverage_pct}% of the ${meta.window_days}-day rolling window; covering <strong>${meta.sample_covered_utc_hours ?? 24}/24</strong> distinct UTC hours). ` +
+      `Transactions are filtered to ${meta.facilitator_address_count} relayer addresses across ${meta.facilitator_registry_count} facilitators sourced from <code>${meta.facilitator_source}</code>.`;
+
+    const coveredH = meta.sample_covered_utc_hours ?? 24;
+    const spreadThresh = meta.hour_spread_threshold ?? 15;
+    const spreadFired = meta.hour_spread_fired_payers ?? 0;
+    document.getElementById("methodCalibrationText").innerHTML =
+      `Payers with <code>&le; 2</code> sampled payments are labeled <code>insufficient_data</code> and excluded from <code>human / agent / script</code> shares so low-frequency wallets do not inflate human counts. ` +
+      `Classified payers (&ge; 3 payments) start with neutral prior scores and receive additive weights from 6 signals. ` +
+      `<strong>Scaled UTC Hour-Spread Formula (Heuristic 4):</strong> <code>distinct_utc_hours &ge; min(H, max(4, ceil(0.60 * H)))</code> with <code>payments &ge; 6</code>, ` +
+      `where <code>H = ${coveredH}</code> distinct UTC hours covered by this sample &rarr; threshold <strong>&ge; ${spreadThresh}/${coveredH} hours</strong> (fired on <strong>${fmtInt(spreadFired)}</strong> wallets in this sample).`;
 
     document.getElementById("rulesGrid").innerHTML = (data.heuristics || [])
       .map(
@@ -107,7 +144,9 @@
     const plotH = H - pad.top - pad.bottom;
 
     const getVal = (d, cls) => (trendMetric === "volume" ? Number(d[`${cls}_volume`] || 0) : Number(d[`${cls}_payments`] || 0));
-    const totals = daily.map((d) => getVal(d, "human") + getVal(d, "agent") + getVal(d, "script"));
+    const totals = daily.map(
+      (d) => getVal(d, "human") + getVal(d, "agent") + getVal(d, "script") + getVal(d, "insufficient_data")
+    );
     const maxVal = Math.max(1, ...totals);
 
     const barGap = 4;
@@ -130,6 +169,7 @@
         ["human", "#38bdf8"],
         ["agent", "#a78bfa"],
         ["script", "#f59e0b"],
+        ["insufficient_data", "#64748b"],
       ].map(([cls, color]) => {
         const v = getVal(d, cls);
         const h = (v / maxVal) * plotH;
@@ -158,7 +198,8 @@
           `<strong>${d.date}</strong><br>` +
           `Human: ${fmt(getVal(d, "human"))}<br>` +
           `Agent: ${fmt(getVal(d, "agent"))}<br>` +
-          `Script: ${fmt(getVal(d, "script"))}`;
+          `Script: ${fmt(getVal(d, "script"))}<br>` +
+          `Insufficient: ${fmt(getVal(d, "insufficient_data"))}`;
         tooltip.hidden = false;
       });
       el.addEventListener("mousemove", (e) => {
@@ -181,6 +222,7 @@
         const hPct = ((f.human / tot) * 100).toFixed(1);
         const aPct = ((f.agent / tot) * 100).toFixed(1);
         const sPct = ((f.script / tot) * 100).toFixed(1);
+        const iPct = (((f.insufficient_data || 0) / tot) * 100).toFixed(1);
         return `
           <tr>
             <td><strong>${f.name}</strong></td>
@@ -188,10 +230,11 @@
             <td class="num">${fmtUsdc(f.usdc_volume)}</td>
             <td class="num">${fmtInt(f.unique_payers)}</td>
             <td>
-              <div class="mini-bar" title="Human ${hPct}% / Agent ${aPct}% / Script ${sPct}%">
+              <div class="mini-bar" title="Human ${hPct}% / Agent ${aPct}% / Script ${sPct}% / Insufficient ${iPct}%">
                 <div class="share-seg-human" style="width:${hPct}%"></div>
                 <div class="share-seg-agent" style="width:${aPct}%"></div>
                 <div class="share-seg-script" style="width:${sPct}%"></div>
+                <div class="share-seg-insufficient_data" style="width:${iPct}%"></div>
               </div>
             </td>
           </tr>`;
@@ -241,7 +284,7 @@
           <tr>
             <td class="addr"><a href="${basescan(p.address)}" target="_blank" rel="noopener">${shortAddr(p.address)}</a></td>
             <td>${badgeHtml(p.class)}</td>
-            <td class="num">${Math.round(p.confidence * 100)}%</td>
+            <td class="num">${p.class === "insufficient_data" ? "—" : Math.round(p.confidence * 100) + "%"}</td>
             <td class="num">${fmtInt(p.payments)}</td>
             <td class="num">${fmtUsdc(p.usdc_volume)}</td>
             <td class="addr">${p.wallet_type} · n=${fmtInt(p.non_x402_tx_count)}</td>
