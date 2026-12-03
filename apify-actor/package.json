@@ -9,6 +9,6 @@
     "start": "node src/main.js"
   },
   "dependencies": {
-    "apify": "^3.2.6"
+    "apify": "^3.8.0"
   }
 }

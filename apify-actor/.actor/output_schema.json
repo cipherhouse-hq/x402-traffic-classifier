@@ -1,0 +1,17 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "x402 Payer Classifier (Base) Output",
+  "description": "Classified x402 Base payer rows pushed to the default dataset plus a structured SUMMARY record in the key-value store.",
+  "properties": {
+    "dataset": {
+      "type": "string",
+      "title": "Classified Payers Dataset",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "summary": {
+      "type": "string",
+      "title": "Run Summary",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/SUMMARY"
+    }
+  }
+}

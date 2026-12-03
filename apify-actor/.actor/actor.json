@@ -1,9 +1,14 @@
 {
   "actorSpecification": 1,
   "name": "x402-base-payer-classification",
-  "title": "x402 Base Payer Classification",
+  "title": "x402 Payer Classifier (Base): Human, Agent or Script",
+  "description": "Labels every x402 payer on Base mainnet as human, agent or script from public USDC settlements, with confidence, payment counts, USDC volume and the reasons behind each label. Heuristic estimates, not identities.",
   "version": "1.0",
   "buildTag": "latest",
   "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  },
   "dockerfile": "../Dockerfile"
 }

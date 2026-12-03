@@ -57,7 +57,7 @@ try {
   }));
 
   if (rows.length > 0) {
-    await Actor.pushData(rows);
+    await Actor.pushData(rows, "result");
   }
 
   let datasetGeneralAccess = null;

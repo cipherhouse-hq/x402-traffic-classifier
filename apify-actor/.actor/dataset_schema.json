@@ -1,0 +1,58 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "type": "object",
+    "properties": {
+      "address": { "type": "string" },
+      "class": { "type": "string" },
+      "confidence": { "type": ["number", "null"] },
+      "payments": { "type": ["integer", "null"] },
+      "usdc_volume": { "type": ["number", "null"] },
+      "first_seen": { "type": ["string", "null"] },
+      "last_seen": { "type": ["string", "null"] },
+      "facilitator": { "type": ["string", "null"] },
+      "facilitators": { "type": "array" },
+      "wallet_type": { "type": ["string", "null"] },
+      "non_x402_tx_count": { "type": ["integer", "null"] },
+      "unique_pay_to": { "type": ["integer", "null"] },
+      "distinct_utc_hours": { "type": ["integer", "null"] },
+      "median_amount_usdc": { "type": ["number", "null"] },
+      "top_pay_to": { "type": ["string", "null"] },
+      "reasons": { "type": "array" },
+      "window_start": { "type": ["string", "null"] },
+      "window_end": { "type": ["string", "null"] },
+      "heuristic_version": { "type": ["string", "null"] },
+      "disclaimer": { "type": "string" }
+    }
+  },
+  "views": {
+    "overview": {
+      "title": "Classified x402 Base Payers",
+      "transformation": {
+        "fields": [
+          "address",
+          "class",
+          "confidence",
+          "payments",
+          "usdc_volume",
+          "facilitator",
+          "wallet_type",
+          "reasons"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "address": { "label": "Payer Address", "format": "text" },
+          "class": { "label": "Class", "format": "text" },
+          "confidence": { "label": "Confidence", "format": "number" },
+          "payments": { "label": "Payments", "format": "number" },
+          "usdc_volume": { "label": "USDC Volume", "format": "number" },
+          "facilitator": { "label": "Facilitator", "format": "text" },
+          "wallet_type": { "label": "Wallet Type", "format": "text" },
+          "reasons": { "label": "Reasons", "format": "array" }
+        }
+      }
+    }
+  }
+}
