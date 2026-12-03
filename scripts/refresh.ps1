@@ -20,6 +20,14 @@ $ErrorActionPreference = "Stop"
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $StageDir = Join-Path ([System.IO.Path]::GetTempPath()) ("x402-refresh-" + [guid]::NewGuid().ToString("N"))
+$LogPath = Join-Path ([System.IO.Path]::GetTempPath()) "cipherhouse-x402-refresh.log"
+try { Start-Transcript -Path $LogPath -Force | Out-Null } catch {}
+
+foreach ($p in @((Join-Path $env:APPDATA "npm"), "C:\nvm4w\nodejs", "C:\Program Files\nodejs")) {
+    if ((Test-Path $p) -and ($env:PATH -notlike "*$p*")) {
+        $env:PATH = "$p;$env:PATH"
+    }
+}
 
 try {
     Push-Location $RepoRoot
@@ -50,8 +58,21 @@ try {
     New-Item -ItemType Directory -Path $liveDataDir -Force | Out-Null
     Copy-Item -Path $stagedDash -Destination (Join-Path $liveDataDir "dashboard.json") -Force
     Copy-Item -Path $stagedPayers -Destination (Join-Path $liveDataDir "payers.json") -Force
-    Write-Host ("[refresh] Promoted verified dataset: {0} payers, {1} payments, `${2} USDC." -f `
-        $dashObj.totals.unique_payers, $dashObj.totals.total_payments, $dashObj.totals.total_usdc_volume)
+
+    $generatedAt = [datetimeoffset]::Parse([string]$dashObj.meta.generated_at).ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'")
+    $indexPath = Join-Path $RepoRoot "public\index.html"
+    if (Test-Path $indexPath) {
+        $html = Get-Content $indexPath -Raw -Encoding UTF8
+        $updatedHtml = [regex]::Replace(
+            $html,
+            '(<div class="meta-badge" id="dataAsOfBadge">)[^<]*(</div>)',
+            ('${1}Data as of ' + $generatedAt + '${2}')
+        )
+        Set-Content -Path $indexPath -Value $updatedHtml -Encoding UTF8 -NoNewline
+    }
+
+    Write-Host ("[refresh] Promoted verified dataset: {0} payers, {1} payments, `${2} USDC (Data as of {3})." -f `
+        $dashObj.totals.unique_payers, $dashObj.totals.total_payments, $dashObj.totals.total_usdc_volume, $generatedAt)
 
     if (-not $SkipDeploy) {
         Write-Host "[refresh] Deploying public/ to Cloudflare Pages (cipherhouse-x402-classifier)..."
@@ -75,4 +96,5 @@ finally {
     if (Test-Path $StageDir) {
         Remove-Item -Path $StageDir -Recurse -Force -ErrorAction SilentlyContinue
     }
+    try { Stop-Transcript | Out-Null } catch {}
 }

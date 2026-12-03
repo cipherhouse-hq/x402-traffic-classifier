@@ -7,6 +7,12 @@
     return "$" + v.toFixed(4);
   };
   const fmtPct = (v) => (Number(v || 0) * 100).toFixed(1) + "%";
+  const fmtUtcTimestamp = (iso) => {
+    if (!iso) return "Unknown UTC";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
+  };
   const shortAddr = (a) => (a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a || "");
   const basescan = (a) => `https://basescan.org/address/${a}`;
 
@@ -32,6 +38,12 @@
     };
     const classifiedPayers = totals.classified_payers ?? (totals.unique_payers - insuff.payers);
     const classifiedPayments = totals.classified_payments ?? (totals.total_payments - insuff.payments);
+
+    const dataAsOfUtc = fmtUtcTimestamp(meta.generated_at);
+    const dataAsOfEl = document.getElementById("dataAsOfBadge");
+    if (dataAsOfEl) {
+      dataAsOfEl.textContent = `Data as of ${dataAsOfUtc}`;
+    }
 
     document.getElementById("windowBadge").textContent =
       `${meta.start_date} → ${meta.end_date} (${meta.window_days}d rolling · ${meta.coverage_pct}% sampled)`;
@@ -126,7 +138,7 @@
       .join("");
 
     document.getElementById("footerMeta").textContent =
-      `Base Mainnet · Block ${fmtInt(meta.latest_block)} · Updated ${meta.generated_at} · Heuristic v${meta.heuristic_version}`;
+      `Base Mainnet · Block ${fmtInt(meta.latest_block)} · Data as of ${dataAsOfUtc} · Heuristic v${meta.heuristic_version}`;
   }
 
   function renderDailyChart(daily) {
