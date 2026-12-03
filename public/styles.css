@@ -450,6 +450,15 @@ h3 {
   flex-wrap: wrap;
 }
 
+.footer-links a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.footer-links a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 960px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .class-cards, .grid-2, .method-grid, .rules-grid { grid-template-columns: 1fr; }

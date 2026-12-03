@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="cipherhouse-title">
+  <title id="cipherhouse-title">CipherHouse</title>
+  <rect width="512" height="512" fill="#151617"/>
+  <g fill="#F4F1E8">
+    <path id="cipher-c" d="M171 143H285L247 181H188L167 202V310L188 331H247L285 369H171L125 323V189Z"/>
+    <path id="house-h" d="M221 205H263V235H356V177H398V335H356V277H263V307H221Z"/>
+  </g>
+</svg>
