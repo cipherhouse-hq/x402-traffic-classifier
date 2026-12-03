@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 import json
+import os
+import random
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -55,12 +59,24 @@ class RpcClient:
     def __init__(self, urls: list[str] | None = None, timeout: int = 25):
         self.urls = urls or list(DEFAULT_RPCS)
         self.idx = 0
+        self._lock = threading.Lock()
         self.timeout = timeout
 
-    def call(self, payload: Any, retries: int = 8) -> Any:
+    def _next_start_idx(self) -> int:
+        with self._lock:
+            return self.idx
+
+    def _rotate_on_error(self, failed_idx: int) -> None:
+        with self._lock:
+            if self.idx == failed_idx:
+                self.idx = (self.idx + 1) % len(self.urls)
+
+    def call(self, payload: Any, retries: int = 10) -> Any:
         last_err: Exception | None = None
+        start_idx = self._next_start_idx()
         for attempt in range(retries):
-            url = self.urls[(self.idx + attempt) % len(self.urls)]
+            url_idx = (start_idx + attempt) % len(self.urls)
+            url = self.urls[url_idx]
             try:
                 req = urllib.request.Request(
                     url,
@@ -74,10 +90,18 @@ class RpcClient:
                     data = json.load(resp)
                 if isinstance(data, dict) and data.get("error"):
                     raise RuntimeError(f"RPC error from {url}: {data['error']}")
+                if isinstance(payload, list):
+                    if not isinstance(data, list):
+                        raise RuntimeError(f"RPC batch from {url} returned non-list: {type(data).__name__}")
+                    err_items = [item for item in data if isinstance(item, dict) and item.get("error")]
+                    if err_items:
+                        raise RuntimeError(f"RPC batch from {url} had {len(err_items)} item errors: {err_items[0]['error']}")
                 return data
-            except (urllib.error.URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as e:
+            except (urllib.error.URLError, TimeoutError, OSError, RuntimeError, json.JSONDecodeError) as e:
                 last_err = e
-                time.sleep(min(8.0, 0.8 * (attempt + 1)))
+                self._rotate_on_error(url_idx)
+                backoff = min(15.0, 0.7 * (1.6 ** attempt)) + random.uniform(0.0, 0.4)
+                time.sleep(backoff)
         raise RuntimeError(f"All RPC attempts failed: {last_err}")
 
     def single(self, method: str, params: list[Any]) -> Any:
@@ -94,12 +118,16 @@ class RpcClient:
                 {"jsonrpc": "2.0", "id": j, "method": m, "params": p}
                 for j, (m, p) in enumerate(chunk)
             ]
-            raw = self.call(payload)
+            try:
+                raw = self.call(payload)
+            except RuntimeError:
+                if len(chunk) > 5:
+                    mid = len(chunk) // 2
+                    return run_chunk(chunk[:mid]) + run_chunk(chunk[mid:])
+                raise
             time.sleep(0.15)
-            if isinstance(raw, list):
-                by_id = {item["id"]: item.get("result") for item in raw if isinstance(item, dict) and "id" in item}
-                return [by_id.get(j) for j in range(len(chunk))]
-            return [None] * len(chunk)
+            by_id = {item["id"]: item.get("result") for item in raw if isinstance(item, dict) and "id" in item}
+            return [by_id.get(j) for j in range(len(chunk))]
 
         results: list[Any] = []
         with ThreadPoolExecutor(max_workers=workers) as ex:
@@ -114,21 +142,56 @@ def build_sampling_windows(
     windows_per_day: int = 3,
     window_blocks: int = 350,
 ) -> list[tuple[int, int]]:
-    """Generate deterministic stratified block windows spanning the rolling N-day period."""
+    """Generate deterministic grid-aligned stratified block windows spanning the rolling N-day period.
+
+    Anchoring each day to integer multiples of BLOCKS_PER_DAY keeps 29/30 days of window coordinates
+    identical across consecutive daily runs so finalized windows can be served from cache.
+    """
     windows: list[tuple[int, int]] = []
     hour_step = max(1, 24 // windows_per_day)
-    for d in range(days - 1, -1, -1):
-        day_end = latest_block - d * BLOCKS_PER_DAY
-        day_start = day_end - BLOCKS_PER_DAY
+    latest_day_idx = latest_block // BLOCKS_PER_DAY
+    for day_idx in range(latest_day_idx - days + 1, latest_day_idx + 1):
+        day_start = day_idx * BLOCKS_PER_DAY
         for w in range(windows_per_day):
-            # Rotate UTC hour offset per day so all 24 hours are evenly represented across 30 days
-            hour_offset = (d * 3 + w * hour_step) % 24
+            # Rotate UTC hour offset per day_idx so all 24 hours are evenly represented and stable across runs
+            hour_offset = (day_idx * 3 + w * hour_step) % 24
             start_b = day_start + hour_offset * BLOCKS_PER_HOUR
+            if start_b <= 0 or start_b >= latest_block:
+                continue
             end_b = min(latest_block, start_b + window_blocks - 1)
-            if start_b < end_b and start_b > 0:
+            if start_b < end_b:
                 windows.append((start_b, end_b))
     windows.sort()
     return windows
+
+
+def _load_window_cache(cache_path: Path | None) -> dict[str, dict[str, Any]]:
+    if not cache_path or not cache_path.exists():
+        return {}
+    try:
+        raw = json.loads(cache_path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and raw.get("version") == 1 and isinstance(raw.get("windows"), dict):
+            return raw["windows"]
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {}
+
+
+def _save_window_cache(cache_path: Path | None, windows_cache: dict[str, dict[str, Any]], min_block: int) -> None:
+    if not cache_path:
+        return
+    pruned: dict[str, dict[str, Any]] = {}
+    for key, val in windows_cache.items():
+        try:
+            _, end_s = key.split("-")
+            if int(end_s) >= min_block:
+                pruned[key] = val
+        except ValueError:
+            continue
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache_path.with_name(f".{cache_path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps({"version": 1, "windows": pruned}), encoding="utf-8")
+    os.replace(tmp, cache_path)
 
 
 def compute_covered_utc_hours(
@@ -159,6 +222,7 @@ def run_index(
     windows_per_day: int = 3,
     window_blocks: int = 350,
     out_dir: Path | None = None,
+    cache_file: Path | None = None,
 ) -> dict[str, Any]:
     out_dir = out_dir or (ROOT / "public" / "data")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -175,9 +239,23 @@ def run_index(
 
     windows = build_sampling_windows(latest_block, days=days, windows_per_day=windows_per_day, window_blocks=window_blocks)
     total_blocks_scanned = sum(e - s + 1 for s, e in windows)
-    print(f"[indexer] Scanning {len(windows)} stratified windows ({total_blocks_scanned:,} blocks) across {days} days...")
 
-    def fetch_window(win: tuple[int, int]) -> list[dict[str, Any]]:
+    window_cache = _load_window_cache(cache_file)
+    cached_windows: list[tuple[int, int]] = []
+    uncached_windows: list[tuple[int, int]] = []
+    for win in windows:
+        key = f"{win[0]}-{win[1]}"
+        if key in window_cache:
+            cached_windows.append(win)
+        else:
+            uncached_windows.append(win)
+
+    print(
+        f"[indexer] Scanning {len(windows)} stratified windows ({total_blocks_scanned:,} blocks) across {days} days "
+        f"({len(cached_windows)} cached, {len(uncached_windows)} to fetch)..."
+    )
+
+    def fetch_window(win: tuple[int, int]) -> tuple[tuple[int, int], list[dict[str, Any]]]:
         from_b, to_b = win
         logs = rpc.single(
             "eth_getLogs",
@@ -195,53 +273,87 @@ def run_index(
             parsed = parse_authorization_used_log(log)
             if parsed:
                 out.append(parsed)
-        return out
+        return win, out
 
-    all_auth_events: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        for idx, evs in enumerate(ex.map(fetch_window, windows), 1):
-            all_auth_events.extend(evs)
-            if idx % 15 == 0 or idx == len(windows):
-                print(f"  windows {idx}/{len(windows)} -> {len(all_auth_events):,} EIP-3009 AuthorizationUsed logs", flush=True)
+    fetched_events_by_win: dict[tuple[int, int], list[dict[str, Any]]] = {}
+    all_fetched_events: list[dict[str, Any]] = []
+    if uncached_windows:
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            for idx, (win, evs) in enumerate(ex.map(fetch_window, uncached_windows), 1):
+                fetched_events_by_win[win] = evs
+                all_fetched_events.extend(evs)
+                if idx % 15 == 0 or idx == len(uncached_windows):
+                    print(
+                        f"  windows {idx}/{len(uncached_windows)} -> {len(all_fetched_events):,} EIP-3009 AuthorizationUsed logs",
+                        flush=True,
+                    )
 
-    # Fetch unique transactions in batches
-    unique_tx_hashes = list(dict.fromkeys(e["tx_hash"] for e in all_auth_events))
-    print(f"[indexer] Fetching {len(unique_tx_hashes):,} unique transactions...")
-    tx_results = rpc.batch([("eth_getTransactionByHash", [h]) for h in unique_tx_hashes], chunk_size=50)
-    tx_by_hash = {h: tx for h, tx in zip(unique_tx_hashes, tx_results) if tx}
+    # Fetch unique transactions in batches for uncached windows only
+    unique_tx_hashes = list(dict.fromkeys(e["tx_hash"] for e in all_fetched_events))
+    tx_by_hash: dict[str, dict[str, Any]] = {}
+    if unique_tx_hashes:
+        print(f"[indexer] Fetching {len(unique_tx_hashes):,} unique transactions...")
+        tx_results = rpc.batch([("eth_getTransactionByHash", [h]) for h in unique_tx_hashes], chunk_size=50)
+        tx_by_hash = {h: tx for h, tx in zip(unique_tx_hashes, tx_results) if tx}
 
     # First pass: direct USDC facilitator calls + collect proxy txs that need receipts
-    settlements: list[Settlement] = []
-    proxy_candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    fresh_settlements_by_win: dict[tuple[int, int], list[Settlement]] = defaultdict(list)
+    proxy_candidates: list[tuple[tuple[int, int], dict[str, Any], dict[str, Any]]] = []
 
-    for ev in all_auth_events:
-        tx = tx_by_hash.get(ev["tx_hash"])
-        if not tx:
-            continue
-        est_ts = latest_ts - max(0, latest_block - ev["block_number"]) * 2
-        s = build_settlement_from_tx(ev, tx, est_ts, fac_map, receipt=None)
-        if s is not None:
-            settlements.append(s)
-        else:
-            # Check if facilitator matched but tx went through a proxy/router contract
-            frm = (tx.get("from") or "").lower()
-            to = (tx.get("to") or "").lower()
-            if (frm in fac_map or to in fac_map) and to != USDC_BASE:
-                proxy_candidates.append((ev, tx))
+    for win, evs in fetched_events_by_win.items():
+        for ev in evs:
+            tx = tx_by_hash.get(ev["tx_hash"])
+            if not tx:
+                continue
+            est_ts = latest_ts - max(0, latest_block - ev["block_number"]) * 2
+            s = build_settlement_from_tx(ev, tx, est_ts, fac_map, receipt=None)
+            if s is not None:
+                fresh_settlements_by_win[win].append(s)
+            else:
+                frm = (tx.get("from") or "").lower()
+                to = (tx.get("to") or "").lower()
+                if (frm in fac_map or to in fac_map) and to != USDC_BASE:
+                    proxy_candidates.append((win, ev, tx))
 
     if proxy_candidates:
-        proxy_hashes = list(dict.fromkeys(ev["tx_hash"] for ev, _ in proxy_candidates))
+        proxy_hashes = list(dict.fromkeys(ev["tx_hash"] for _, ev, _ in proxy_candidates))
         print(f"[indexer] Fetching {len(proxy_hashes):,} receipts for proxy/batch facilitator txs...", flush=True)
         rcpt_results = rpc.batch([("eth_getTransactionReceipt", [h]) for h in proxy_hashes], chunk_size=25, workers=2)
         rcpt_by_hash = {h: r for h, r in zip(proxy_hashes, rcpt_results) if r}
-        for ev, tx in proxy_candidates:
+        for win, ev, tx in proxy_candidates:
             rcpt = rcpt_by_hash.get(ev["tx_hash"])
             if not rcpt:
                 continue
             est_ts = latest_ts - max(0, latest_block - ev["block_number"]) * 2
             s = build_settlement_from_tx(ev, tx, est_ts, fac_map, receipt=rcpt)
             if s is not None:
-                settlements.append(s)
+                fresh_settlements_by_win[win].append(s)
+
+    # Update cache with newly fetched finalized windows and combine all settlements
+    raw_auth_logs_total = 0
+    settlements: list[Settlement] = []
+
+    for win in cached_windows:
+        entry = window_cache[f"{win[0]}-{win[1]}"]
+        raw_auth_logs_total += int(entry.get("raw_logs", 0))
+        for item in entry.get("settlements", []):
+            settlements.append(Settlement(**item))
+
+    for win in uncached_windows:
+        evs = fetched_events_by_win.get(win, [])
+        win_settlements = deduplicate_settlements(fresh_settlements_by_win.get(win, []))
+        raw_auth_logs_total += len(evs)
+        settlements.extend(win_settlements)
+        # Only cache finalized windows (at least 100 blocks behind tip)
+        if win[1] <= latest_block - 100:
+            window_cache[f"{win[0]}-{win[1]}"] = {
+                "raw_logs": len(evs),
+                "settlements": [asdict(s) for s in win_settlements],
+            }
+
+    if cache_file and windows:
+        min_block = windows[0][0]
+        _save_window_cache(cache_file, window_cache, min_block=min_block)
 
     settlements = deduplicate_settlements(settlements)
     print(f"[indexer] Matched {len(settlements):,} verified x402 facilitator settlements.")
@@ -469,7 +581,7 @@ def run_index(
             "hour_spread_formula": HOUR_SPREAD_FORMULA,
             "hour_spread_fired_payers": hour_spread_fired_payers,
             "min_payments_for_classification": MIN_PAYMENTS_FOR_CLASSIFICATION,
-            "raw_auth_logs_scanned": len(all_auth_events),
+            "raw_auth_logs_scanned": raw_auth_logs_total,
             "facilitator_registry_count": fac_data["facilitator_count"],
             "facilitator_address_count": fac_data["address_count"],
             "facilitator_source": "Merit-Systems/x402scan (public GitHub registry)",
@@ -527,9 +639,17 @@ def main() -> None:
     parser.add_argument("--windows-per-day", type=int, default=2, help="Stratified windows per day (default: 2)")
     parser.add_argument("--window-blocks", type=int, default=250, help="Blocks per window (default: 250)")
     parser.add_argument("--out-dir", type=str, default="", help="Optional output directory (default: public/data)")
+    parser.add_argument("--cache-file", type=str, default="", help="Optional incremental window cache JSON file")
     args = parser.parse_args()
     out_dir = Path(args.out_dir) if args.out_dir else None
-    run_index(days=args.days, windows_per_day=args.windows_per_day, window_blocks=args.window_blocks, out_dir=out_dir)
+    cache_file = Path(args.cache_file) if args.cache_file else None
+    run_index(
+        days=args.days,
+        windows_per_day=args.windows_per_day,
+        window_blocks=args.window_blocks,
+        out_dir=out_dir,
+        cache_file=cache_file,
+    )
 
 
 if __name__ == "__main__":

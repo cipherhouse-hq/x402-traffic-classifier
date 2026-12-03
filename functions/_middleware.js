@@ -36,11 +36,38 @@ async function incrementCounter(kv, key) {
   }
 }
 
+const REMOTE_DATA_BASE =
+  "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
+
+function formatUtcTimestamp(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
+}
+
+async function fetchRemoteData(filename) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const resp = await fetch(`${REMOTE_DATA_BASE}/${filename}`, {
+      signal: controller.signal,
+      cf: { cacheTtl: 60, cacheEverything: true },
+      headers: { Accept: "application/json" },
+    });
+    if (!resp.ok) return null;
+    return resp;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   const path = url.pathname;
-  const response = await next();
 
   if (request.method === "GET" && env && env.METRICS_KV) {
     const { isBot } = classifyTraffic(request);
@@ -48,6 +75,57 @@ export async function onRequest(context) {
       context.waitUntil(incrementCounter(env.METRICS_KV, isBot ? "visits_bot" : "visits_human"));
     } else if (path === "/data/dashboard.json" || path === "/data/payers.json") {
       context.waitUntil(incrementCounter(env.METRICS_KV, isBot ? "json_fetches_bot" : "json_fetches_human"));
+    }
+  }
+
+  // Serve latest GitHub-committed JSON for /data/*.json (fallback to static asset)
+  if (request.method === "GET" && (path === "/data/dashboard.json" || path === "/data/payers.json")) {
+    const filename = path.slice("/data/".length);
+    const upstream = await fetchRemoteData(filename);
+    if (upstream) {
+      const body = await upstream.text();
+      return new Response(body, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Access-Control-Allow-Origin": "*",
+          "X-Data-Source": "github-raw",
+        },
+      });
+    }
+    return next();
+  }
+
+  const response = await next();
+
+  // Keep server-rendered "Data as of ..." badge in sync with GitHub-hosted dashboard.json
+  if (request.method === "GET" && (path === "/" || path === "/index.html")) {
+    const ct = response.headers.get("content-type") || "";
+    if (ct.includes("text/html")) {
+      const upstream = await fetchRemoteData("dashboard.json");
+      if (upstream) {
+        try {
+          const dash = await upstream.json();
+          const utcLabel = formatUtcTimestamp(dash?.meta?.generated_at);
+          if (utcLabel) {
+            const html = await response.text();
+            const updatedHtml = html.replace(
+              /(<div class="meta-badge" id="dataAsOfBadge">)[^<]*(<\/div>)/,
+              `$1Data as of ${utcLabel}$2`
+            );
+            const headers = new Headers(response.headers);
+            headers.set("Cache-Control", "public, max-age=60");
+            return new Response(updatedHtml, {
+              status: response.status,
+              statusText: response.statusText,
+              headers,
+            });
+          }
+        } catch {
+          // Fall back to static HTML on parse error
+        }
+      }
     }
   }
 

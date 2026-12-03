@@ -7,7 +7,7 @@
   "scripts": {
     "sync:facilitators": "python scripts/sync_facilitators.py",
     "index": "python src/indexer.py",
-    "refresh": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/refresh.ps1",
+    "refresh": "python -u scripts/refresh.py",
     "test": "python -m unittest discover -s tests -v && node --test tests/*.test.mjs",
     "deploy": "npx wrangler pages deploy public --project-name cipherhouse-x402-classifier --branch main"
   }

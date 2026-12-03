@@ -310,15 +310,35 @@
       `Showing ${visible.length} of ${fmtInt(filtered.length)} matching payers (${fmtInt(allPayers.length)} total indexed)`;
   }
 
+  const REMOTE_DATA_BASE =
+    "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
+
+  async function fetchJsonWithFallback(filename) {
+    const urls = [`${REMOTE_DATA_BASE}/${filename}`, `/data/${filename}`];
+    for (const url of urls) {
+      try {
+        const resp = await fetch(url, { cache: "no-cache" });
+        if (resp && resp.ok) {
+          return await resp.json();
+        }
+      } catch {
+        // Fall through to next source
+      }
+    }
+    return null;
+  }
+
   async function init() {
-    const [dashResp, payersResp] = await Promise.all([
-      fetch("/data/dashboard.json"),
-      fetch("/data/payers.json").catch(() => null),
+    const [dashData, payersData] = await Promise.all([
+      fetchJsonWithFallback("dashboard.json"),
+      fetchJsonWithFallback("payers.json"),
     ]);
-    dashboardData = await dashResp.json();
-    if (payersResp && payersResp.ok) {
-      const pd = await payersResp.json();
-      allPayers = pd.payers || dashboardData.sample_payers || [];
+    if (!dashData) {
+      throw new Error("Unable to load dashboard.json from GitHub or local fallback");
+    }
+    dashboardData = dashData;
+    if (payersData && Array.isArray(payersData.payers)) {
+      allPayers = payersData.payers;
     } else {
       allPayers = dashboardData.sample_payers || [];
     }

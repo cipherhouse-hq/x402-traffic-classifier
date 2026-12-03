@@ -1,0 +1,78 @@
+name: Daily x402 Data Refresh
+
+on:
+  schedule:
+    # 04:00 KST (UTC+9) daily
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Rolling window in days"
+        required: false
+        default: "30"
+      windows_per_day:
+        description: "Stratified windows per day"
+        required: false
+        default: "2"
+      window_blocks:
+        description: "Blocks per window"
+        required: false
+        default: "250"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: x402-daily-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore incremental window cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/window_cache.json
+          key: x402-window-cache-${{ github.run_id }}
+          restore-keys: |
+            x402-window-cache-
+
+      - name: Run x402 Base indexer and validate output
+        run: |
+          DAYS="${{ github.event.inputs.days || '30' }}"
+          WPD="${{ github.event.inputs.windows_per_day || '2' }}"
+          WB="${{ github.event.inputs.window_blocks || '250' }}"
+          python -u scripts/refresh.py \
+            --days "$DAYS" \
+            --windows-per-day "$WPD" \
+            --window-blocks "$WB" \
+            --cache-file .cache/window_cache.json
+
+      - name: Run Python unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Commit and push updated dataset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/dashboard.json public/data/payers.json public/index.html
+          if git diff --cached --quiet; then
+            echo "No dataset changes to commit."
+            exit 0
+          fi
+          GENERATED_AT=$(python -c "import json; print(json.load(open('public/data/dashboard.json'))['meta']['generated_at'])")
+          git commit -m "chore(data): daily x402 refresh (${GENERATED_AT})"
+          git push origin HEAD:main

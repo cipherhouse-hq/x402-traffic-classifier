@@ -5,3 +5,7 @@ node_modules/
 apify-actor/node_modules/
 apify-actor/storage/
 .wrangler/
+.cache/
+.env
+.env.*
+*.log
