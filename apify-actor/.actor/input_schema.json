@@ -1,0 +1,44 @@
+{
+  "title": "x402 Base Payer Classification Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "dataUrl": {
+      "title": "Dataset JSON URL",
+      "type": "string",
+      "description": "Public CipherHouse x402 classified payers JSON endpoint.",
+      "default": "https://cipherhouse-x402-classifier.pages.dev/data/payers.json",
+      "editor": "textfield"
+    },
+    "payerClass": {
+      "title": "Payer Class Filter",
+      "type": "string",
+      "description": "Filter by behavioral heuristic class.",
+      "default": "all",
+      "enum": ["all", "human", "agent", "script"],
+      "editor": "select"
+    },
+    "facilitator": {
+      "title": "Facilitator Filter",
+      "type": "string",
+      "description": "Optional facilitator name filter (e.g. Coinbase CDP, PayAI).",
+      "default": "",
+      "editor": "textfield"
+    },
+    "minPayments": {
+      "title": "Minimum Payments",
+      "type": "integer",
+      "description": "Only return payers with at least this many observed x402 settlements.",
+      "default": 1,
+      "minimum": 1
+    },
+    "maxItems": {
+      "title": "Maximum Items",
+      "type": "integer",
+      "description": "Maximum number of classified payer rows to push to the dataset.",
+      "default": 5000,
+      "minimum": 1,
+      "maximum": 50000
+    }
+  }
+}

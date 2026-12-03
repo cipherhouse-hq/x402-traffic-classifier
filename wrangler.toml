@@ -1,0 +1,7 @@
+name = "cipherhouse-x402-classifier"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+[[kv_namespaces]]
+binding = "METRICS_KV"
+id = "a165950375d145b48a31e5b6fab1c0c0"

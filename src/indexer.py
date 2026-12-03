@@ -1,0 +1,461 @@
+"""Rolling 30-day Base mainnet x402 settlement indexer & payer classifier.
+
+Uses free, keyless public Base JSON-RPC endpoints (eth_getLogs + batched tx/code/nonce lookups)
+and the documented Merit-Systems/x402scan facilitator registry to produce:
+  - public/data/dashboard.json
+  - public/data/payers.json
+"""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.classifier import (
+    HEURISTIC_RULES,
+    HEURISTIC_VERSION,
+    classify_payer,
+    extract_payer_features,
+)
+from src.log_parser import (
+    TOPIC_AUTHORIZATION_USED,
+    USDC_BASE,
+    Settlement,
+    build_settlement_from_tx,
+    deduplicate_settlements,
+    parse_authorization_used_log,
+)
+
+DEFAULT_RPCS = [
+    "https://base-rpc.publicnode.com",
+    "https://mainnet.base.org",
+    "https://base.drpc.org",
+    "https://1rpc.io/base",
+]
+BLOCKS_PER_HOUR = 1800  # Base OP-Stack 2s block time
+BLOCKS_PER_DAY = 43200
+
+
+class RpcClient:
+    def __init__(self, urls: list[str] | None = None, timeout: int = 25):
+        self.urls = urls or list(DEFAULT_RPCS)
+        self.idx = 0
+        self.timeout = timeout
+
+    def call(self, payload: Any, retries: int = 8) -> Any:
+        last_err: Exception | None = None
+        for attempt in range(retries):
+            url = self.urls[(self.idx + attempt) % len(self.urls)]
+            try:
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json",
+                        "User-Agent": "cipherhouse-x402-classifier/1.0",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    data = json.load(resp)
+                if isinstance(data, dict) and data.get("error"):
+                    raise RuntimeError(f"RPC error from {url}: {data['error']}")
+                return data
+            except (urllib.error.URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as e:
+                last_err = e
+                time.sleep(min(8.0, 0.8 * (attempt + 1)))
+        raise RuntimeError(f"All RPC attempts failed: {last_err}")
+
+    def single(self, method: str, params: list[Any]) -> Any:
+        res = self.call({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+        return res.get("result")
+
+    def batch(self, calls: list[tuple[str, list[Any]]], chunk_size: int = 40, workers: int = 2) -> list[Any]:
+        chunks = [calls[i : i + chunk_size] for i in range(0, len(calls), chunk_size)]
+        if not chunks:
+            return []
+
+        def run_chunk(chunk: list[tuple[str, list[Any]]]) -> list[Any]:
+            payload = [
+                {"jsonrpc": "2.0", "id": j, "method": m, "params": p}
+                for j, (m, p) in enumerate(chunk)
+            ]
+            raw = self.call(payload)
+            time.sleep(0.15)
+            if isinstance(raw, list):
+                by_id = {item["id"]: item.get("result") for item in raw if isinstance(item, dict) and "id" in item}
+                return [by_id.get(j) for j in range(len(chunk))]
+            return [None] * len(chunk)
+
+        results: list[Any] = []
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for chunk_res in ex.map(run_chunk, chunks):
+                results.extend(chunk_res)
+        return results
+
+
+def build_sampling_windows(
+    latest_block: int,
+    days: int = 30,
+    windows_per_day: int = 3,
+    window_blocks: int = 350,
+) -> list[tuple[int, int]]:
+    """Generate deterministic stratified block windows spanning the rolling N-day period."""
+    windows: list[tuple[int, int]] = []
+    hour_step = max(1, 24 // windows_per_day)
+    for d in range(days - 1, -1, -1):
+        day_end = latest_block - d * BLOCKS_PER_DAY
+        day_start = day_end - BLOCKS_PER_DAY
+        for w in range(windows_per_day):
+            # Rotate UTC hour offset per day so all 24 hours are evenly represented across 30 days
+            hour_offset = (d * 3 + w * hour_step) % 24
+            start_b = day_start + hour_offset * BLOCKS_PER_HOUR
+            end_b = min(latest_block, start_b + window_blocks - 1)
+            if start_b < end_b and start_b > 0:
+                windows.append((start_b, end_b))
+    windows.sort()
+    return windows
+
+
+def run_index(
+    days: int = 30,
+    windows_per_day: int = 3,
+    window_blocks: int = 350,
+    out_dir: Path | None = None,
+) -> dict[str, Any]:
+    out_dir = out_dir or (ROOT / "public" / "data")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    fac_path = ROOT / "data" / "facilitators.json"
+    fac_data = json.loads(fac_path.read_text(encoding="utf-8"))
+    fac_map: dict[str, str] = {k.lower(): v for k, v in fac_data["address_map"].items()}
+
+    rpc = RpcClient()
+    latest_block_obj = rpc.single("eth_getBlockByNumber", ["latest", False])
+    latest_block = int(latest_block_obj["number"], 16)
+    latest_ts = int(latest_block_obj["timestamp"], 16)
+    print(f"[indexer] Latest Base block: {latest_block} ({datetime.fromtimestamp(latest_ts, tz=timezone.utc).isoformat()})")
+
+    windows = build_sampling_windows(latest_block, days=days, windows_per_day=windows_per_day, window_blocks=window_blocks)
+    total_blocks_scanned = sum(e - s + 1 for s, e in windows)
+    print(f"[indexer] Scanning {len(windows)} stratified windows ({total_blocks_scanned:,} blocks) across {days} days...")
+
+    def fetch_window(win: tuple[int, int]) -> list[dict[str, Any]]:
+        from_b, to_b = win
+        logs = rpc.single(
+            "eth_getLogs",
+            [
+                {
+                    "address": USDC_BASE,
+                    "topics": [TOPIC_AUTHORIZATION_USED],
+                    "fromBlock": hex(from_b),
+                    "toBlock": hex(to_b),
+                }
+            ],
+        ) or []
+        out = []
+        for log in logs:
+            parsed = parse_authorization_used_log(log)
+            if parsed:
+                out.append(parsed)
+        return out
+
+    all_auth_events: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for idx, evs in enumerate(ex.map(fetch_window, windows), 1):
+            all_auth_events.extend(evs)
+            if idx % 15 == 0 or idx == len(windows):
+                print(f"  windows {idx}/{len(windows)} -> {len(all_auth_events):,} EIP-3009 AuthorizationUsed logs", flush=True)
+
+    # Fetch unique transactions in batches
+    unique_tx_hashes = list(dict.fromkeys(e["tx_hash"] for e in all_auth_events))
+    print(f"[indexer] Fetching {len(unique_tx_hashes):,} unique transactions...")
+    tx_results = rpc.batch([("eth_getTransactionByHash", [h]) for h in unique_tx_hashes], chunk_size=50)
+    tx_by_hash = {h: tx for h, tx in zip(unique_tx_hashes, tx_results) if tx}
+
+    # First pass: direct USDC facilitator calls + collect proxy txs that need receipts
+    settlements: list[Settlement] = []
+    proxy_candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
+
+    for ev in all_auth_events:
+        tx = tx_by_hash.get(ev["tx_hash"])
+        if not tx:
+            continue
+        est_ts = latest_ts - max(0, latest_block - ev["block_number"]) * 2
+        s = build_settlement_from_tx(ev, tx, est_ts, fac_map, receipt=None)
+        if s is not None:
+            settlements.append(s)
+        else:
+            # Check if facilitator matched but tx went through a proxy/router contract
+            frm = (tx.get("from") or "").lower()
+            to = (tx.get("to") or "").lower()
+            if (frm in fac_map or to in fac_map) and to != USDC_BASE:
+                proxy_candidates.append((ev, tx))
+
+    if proxy_candidates:
+        proxy_hashes = list(dict.fromkeys(ev["tx_hash"] for ev, _ in proxy_candidates))
+        print(f"[indexer] Fetching {len(proxy_hashes):,} receipts for proxy/batch facilitator txs...", flush=True)
+        rcpt_results = rpc.batch([("eth_getTransactionReceipt", [h]) for h in proxy_hashes], chunk_size=25, workers=2)
+        rcpt_by_hash = {h: r for h, r in zip(proxy_hashes, rcpt_results) if r}
+        for ev, tx in proxy_candidates:
+            rcpt = rcpt_by_hash.get(ev["tx_hash"])
+            if not rcpt:
+                continue
+            est_ts = latest_ts - max(0, latest_block - ev["block_number"]) * 2
+            s = build_settlement_from_tx(ev, tx, est_ts, fac_map, receipt=rcpt)
+            if s is not None:
+                settlements.append(s)
+
+    settlements = deduplicate_settlements(settlements)
+    print(f"[indexer] Matched {len(settlements):,} verified x402 facilitator settlements.")
+
+    # Group settlements by payer
+    by_payer: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for s in settlements:
+        by_payer[s.payer].append(
+            {
+                "tx_hash": s.tx_hash,
+                "block_number": s.block_number,
+                "timestamp": s.timestamp,
+                "payer": s.payer,
+                "pay_to": s.pay_to,
+                "amount_usdc": s.amount_usdc,
+                "facilitator": s.facilitator,
+                "method": s.method,
+            }
+        )
+
+    payer_addrs = sorted(by_payer.keys())
+    print(f"[indexer] Enriching {len(payer_addrs):,} unique payers (eth_getCode + eth_getTransactionCount)...")
+    code_calls = [("eth_getCode", [a, "latest"]) for a in payer_addrs]
+    nonce_calls = [("eth_getTransactionCount", [a, "latest"]) for a in payer_addrs]
+    codes = rpc.batch(code_calls, chunk_size=50)
+    nonces = rpc.batch(nonce_calls, chunk_size=50)
+
+    classified_list = []
+    class_by_payer: dict[str, str] = {}
+    for addr, code, nonce_hex in zip(payer_addrs, codes, nonces):
+        nonce = int(nonce_hex, 16) if isinstance(nonce_hex, str) else 0
+        feats = extract_payer_features(addr, by_payer[addr], wallet_code=code, non_x402_tx_count=nonce)
+        cp = classify_payer(feats)
+        d = cp.to_dict()
+        classified_list.append(d)
+        class_by_payer[addr] = d["class"]
+
+    classified_list.sort(key=lambda x: (-x["payments"], -x["usdc_volume"], x["address"]))
+
+    # Aggregate class totals
+    class_totals: dict[str, dict[str, Any]] = {
+        c: {"payers": 0, "payments": 0, "usdc_volume": 0.0, "confidence_sum": 0.0}
+        for c in ("human", "agent", "script")
+    }
+    for p in classified_list:
+        c = p["class"]
+        class_totals[c]["payers"] += 1
+        class_totals[c]["payments"] += p["payments"]
+        class_totals[c]["usdc_volume"] += p["usdc_volume"]
+        class_totals[c]["confidence_sum"] += p["confidence"]
+
+    total_payers = len(classified_list)
+    total_payments = sum(x["payments"] for x in classified_list)
+    total_volume = round(sum(x["usdc_volume"] for x in classified_list), 6)
+
+    classes_summary = {}
+    for c, st in class_totals.items():
+        classes_summary[c] = {
+            "payers": st["payers"],
+            "payers_share": round(st["payers"] / total_payers, 4) if total_payers else 0.0,
+            "payments": st["payments"],
+            "payments_share": round(st["payments"] / total_payments, 4) if total_payments else 0.0,
+            "usdc_volume": round(st["usdc_volume"], 4),
+            "volume_share": round(st["usdc_volume"] / total_volume, 4) if total_volume else 0.0,
+            "avg_confidence": round(st["confidence_sum"] / st["payers"], 2) if st["payers"] else 0.0,
+        }
+
+    # Daily trend across rolling window
+    daily_map: dict[str, dict[str, Any]] = {}
+    end_dt = datetime.fromtimestamp(latest_ts, tz=timezone.utc).date()
+    for offset in range(days - 1, -1, -1):
+        day_str = (end_dt - timedelta(days=offset)).isoformat()
+        daily_map[day_str] = {
+            "date": day_str,
+            "human_payments": 0,
+            "agent_payments": 0,
+            "script_payments": 0,
+            "human_volume": 0.0,
+            "agent_volume": 0.0,
+            "script_volume": 0.0,
+            "total_payments": 0,
+            "total_volume": 0.0,
+        }
+
+    fac_stats: dict[str, dict[str, Any]] = {}
+    pay_to_stats: dict[str, dict[str, Any]] = {}
+
+    for s in settlements:
+        cls = class_by_payer.get(s.payer, "human")
+        day_str = datetime.fromtimestamp(s.timestamp, tz=timezone.utc).date().isoformat()
+        if day_str in daily_map:
+            row = daily_map[day_str]
+            row[f"{cls}_payments"] += 1
+            row[f"{cls}_volume"] = round(row[f"{cls}_volume"] + s.amount_usdc, 4)
+            row["total_payments"] += 1
+            row["total_volume"] = round(row["total_volume"] + s.amount_usdc, 4)
+
+        fs = fac_stats.setdefault(
+            s.facilitator,
+            {
+                "name": s.facilitator,
+                "payments": 0,
+                "usdc_volume": 0.0,
+                "payers": set(),
+                "human": 0,
+                "agent": 0,
+                "script": 0,
+            },
+        )
+        fs["payments"] += 1
+        fs["usdc_volume"] += s.amount_usdc
+        fs["payers"].add(s.payer)
+        fs[cls] += 1
+
+        pt = pay_to_stats.setdefault(
+            s.pay_to,
+            {
+                "pay_to": s.pay_to,
+                "payments": 0,
+                "usdc_volume": 0.0,
+                "payers": set(),
+                "human": 0,
+                "agent": 0,
+                "script": 0,
+                "facilitators": set(),
+            },
+        )
+        pt["payments"] += 1
+        pt["usdc_volume"] += s.amount_usdc
+        pt["payers"].add(s.payer)
+        pt[cls] += 1
+        pt["facilitators"].add(s.facilitator)
+
+    facilitators_out = []
+    for fs in sorted(fac_stats.values(), key=lambda x: (-x["payments"], -x["usdc_volume"])):
+        facilitators_out.append(
+            {
+                "name": fs["name"],
+                "payments": fs["payments"],
+                "usdc_volume": round(fs["usdc_volume"], 4),
+                "unique_payers": len(fs["payers"]),
+                "human": fs["human"],
+                "agent": fs["agent"],
+                "script": fs["script"],
+            }
+        )
+
+    top_pay_to = []
+    for pt in sorted(pay_to_stats.values(), key=lambda x: (-x["payments"], -x["usdc_volume"]))[:20]:
+        dom = max(("human", "agent", "script"), key=lambda c: pt[c])
+        top_pay_to.append(
+            {
+                "pay_to": pt["pay_to"],
+                "payments": pt["payments"],
+                "usdc_volume": round(pt["usdc_volume"], 4),
+                "unique_payers": len(pt["payers"]),
+                "dominant_class": dom,
+                "human": pt["human"],
+                "agent": pt["agent"],
+                "script": pt["script"],
+                "facilitators": sorted(pt["facilitators"]),
+            }
+        )
+
+    # Balanced sample payers (up to 25 per class, sorted by activity)
+    sample_payers = []
+    for c in ("script", "agent", "human"):
+        sample_payers.extend([p for p in classified_list if p["class"] == c][:25])
+    sample_payers.sort(key=lambda x: (-x["payments"], -x["usdc_volume"]))
+
+    window_start_date = (end_dt - timedelta(days=days - 1)).isoformat()
+    window_end_date = end_dt.isoformat()
+
+    dashboard = {
+        "meta": {
+            "brand": "CipherHouse",
+            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "network": "Base Mainnet",
+            "chain_id": 8453,
+            "usdc_contract": USDC_BASE,
+            "latest_block": latest_block,
+            "window_days": days,
+            "start_date": window_start_date,
+            "end_date": window_end_date,
+            "windows_sampled": len(windows),
+            "window_blocks": window_blocks,
+            "total_blocks_scanned": total_blocks_scanned,
+            "coverage_pct": round((total_blocks_scanned / (days * BLOCKS_PER_DAY)) * 100, 2),
+            "raw_auth_logs_scanned": len(all_auth_events),
+            "facilitator_registry_count": fac_data["facilitator_count"],
+            "facilitator_address_count": fac_data["address_count"],
+            "facilitator_source": "Merit-Systems/x402scan (public GitHub registry)",
+            "heuristic_version": HEURISTIC_VERSION,
+            "disclaimer": (
+                "Behavioral heuristic classification derived solely from public Base onchain data. "
+                "Labels (human / agent / script) estimate wallet operating patterns and do NOT identify real-world entities."
+            ),
+        },
+        "totals": {
+            "unique_payers": total_payers,
+            "total_payments": total_payments,
+            "total_usdc_volume": round(total_volume, 4),
+            "classes": classes_summary,
+        },
+        "daily_trend": list(daily_map.values()),
+        "facilitators": facilitators_out,
+        "top_pay_to": top_pay_to,
+        "sample_payers": sample_payers,
+        "heuristics": HEURISTIC_RULES,
+    }
+
+    payers_dataset = {
+        "meta": {
+            "brand": "CipherHouse",
+            "generated_at": dashboard["meta"]["generated_at"],
+            "network": "Base Mainnet",
+            "window_days": days,
+            "start_date": window_start_date,
+            "end_date": window_end_date,
+            "heuristic_version": HEURISTIC_VERSION,
+            "count": len(classified_list),
+            "disclaimer": dashboard["meta"]["disclaimer"],
+        },
+        "payers": classified_list,
+    }
+
+    (out_dir / "dashboard.json").write_text(json.dumps(dashboard, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "payers.json").write_text(json.dumps(payers_dataset, indent=2) + "\n", encoding="utf-8")
+    print(f"[indexer] Wrote dashboard.json & payers.json ({total_payers} payers, {total_payments} payments, ${total_volume:,.4f} USDC)")
+    return dashboard
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Index Base mainnet x402 settlements and classify payers.")
+    parser.add_argument("--days", type=int, default=30, help="Rolling window in days (default: 30)")
+    parser.add_argument("--windows-per-day", type=int, default=2, help="Stratified windows per day (default: 2)")
+    parser.add_argument("--window-blocks", type=int, default=250, help="Blocks per window (default: 250)")
+    args = parser.parse_args()
+    run_index(days=args.days, windows_per_day=args.windows_per_day, window_blocks=args.window_blocks)
+
+
+if __name__ == "__main__":
+    main()

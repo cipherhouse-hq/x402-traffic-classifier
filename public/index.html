@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>x402 Base Payer Classifier — CipherHouse</title>
+  <meta name="description" content="Public onchain analytics classifying x402 USDC payers on Base mainnet into human, agent, and script behavioral cohorts using transparent heuristics." />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <span class="brand-pill">CIPHERHOUSE</span>
+        <h1>x402 Base Payer Classifier</h1>
+        <p class="subtitle">Who actually pays through x402 on Base? Transparent behavioral heuristics from public onchain EIP-3009 USDC settlements.</p>
+      </div>
+      <div class="header-meta">
+        <div class="meta-badge" id="windowBadge">Loading 30-day window…</div>
+        <div class="header-links">
+          <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
+          <a href="/data/payers.json" target="_blank" rel="noopener">payers.json</a>
+          <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="notice-banner">
+      <strong>Heuristic Notice:</strong> Classifications (<code>human</code>, <code>agent</code>, <code>script</code>) are transparent behavioral estimates computed strictly from public Base mainnet data (wallet bytecode, non-x402 nonce, cadence, UTC spread, amount uniformity, and counterparty diversity). They are <strong>not</strong> real-world identities.
+    </div>
+
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card"><div class="kpi-label">Unique Payers</div><div class="kpi-value" id="kpiPayers">—</div><div class="kpi-sub" id="kpiPayersSub">Rolling 30d sample</div></div>
+      <div class="kpi-card"><div class="kpi-label">Verified x402 Settlements</div><div class="kpi-value" id="kpiPayments">—</div><div class="kpi-sub" id="kpiPaymentsSub">EIP-3009 USDC via facilitators</div></div>
+      <div class="kpi-card"><div class="kpi-label">Sampled USDC Volume</div><div class="kpi-value" id="kpiVolume">—</div><div class="kpi-sub" id="kpiVolumeSub">Base mainnet USDC</div></div>
+      <div class="kpi-card"><div class="kpi-label">Active Facilitators</div><div class="kpi-value" id="kpiFacilitators">—</div><div class="kpi-sub" id="kpiFacilitatorsSub">Tracked in public registry</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Class Breakdown (Human vs Agent vs Script)</h2>
+          <p class="panel-sub">Share of unique payers, settlement count, and USDC volume across the rolling window</p>
+        </div>
+      </div>
+      <div class="share-bar-wrap">
+        <div class="share-bar-label">Share of Settlements</div>
+        <div class="share-bar" id="paymentsShareBar"></div>
+      </div>
+      <div class="class-cards" id="classCards"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Daily Trend (Rolling 30 Days)</h2>
+          <p class="panel-sub">Stratified daily sample of Base x402 settlements stacked by classified payer cohort</p>
+        </div>
+        <div class="segmented" id="trendToggle">
+          <button type="button" class="active" data-metric="payments">Payments</button>
+          <button type="button" data-metric="volume">USDC Volume</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="dot dot-human"></i>Human</span>
+        <span><i class="dot dot-agent"></i>Agent</span>
+        <span><i class="dot dot-script"></i>Script</span>
+      </div>
+      <div class="chart-wrap" id="dailyChartWrap"></div>
+      <div class="chart-tooltip" id="chartTooltip" hidden></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Facilitator Breakdown</h2>
+            <p class="panel-sub">Settlements attributed to known x402 relayers</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Facilitator</th>
+                <th class="num">Payments</th>
+                <th class="num">USDC</th>
+                <th class="num">Payers</th>
+                <th>Class Split</th>
+              </tr>
+            </thead>
+            <tbody id="facilitatorTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Top Resources (<code>payTo</code>) by Class</h2>
+            <p class="panel-sub">Top Base recipient addresses receiving x402 USDC</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>payTo Address</th>
+                <th>Dominant</th>
+                <th class="num">Payments</th>
+                <th class="num">USDC</th>
+                <th class="num">Payers</th>
+              </tr>
+            </thead>
+            <tbody id="payToTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Classified Payer Explorer</h2>
+          <p class="panel-sub">Inspect individual payer wallets, heuristic confidence, and triggered behavioral signals</p>
+        </div>
+        <div class="filters">
+          <select id="filterClass" aria-label="Filter by class">
+            <option value="all">All Classes</option>
+            <option value="human">Human</option>
+            <option value="agent">Agent</option>
+            <option value="script">Script</option>
+          </select>
+          <select id="filterFacilitator" aria-label="Filter by facilitator">
+            <option value="all">All Facilitators</option>
+          </select>
+          <input id="filterSearch" type="search" placeholder="Filter 0x address…" aria-label="Search address" />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Payer Address</th>
+              <th>Class</th>
+              <th class="num">Conf.</th>
+              <th class="num">Payments</th>
+              <th class="num">USDC</th>
+              <th>Wallet / Nonce</th>
+              <th>Facilitator</th>
+              <th>Heuristic Signals</th>
+            </tr>
+          </thead>
+          <tbody id="payersTableBody"></tbody>
+        </table>
+      </div>
+      <div class="table-footer" id="payersFooter"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Methodology &amp; Heuristic Rule Set</h2>
+          <p class="panel-sub">Open, reproducible ruleset — zero private data, zero offchain identity linkage</p>
+        </div>
+      </div>
+      <div class="method-grid">
+        <div class="method-box">
+          <h3>1. Onchain Data &amp; Facilitator Attribution</h3>
+          <p id="methodDataText"></p>
+        </div>
+        <div class="method-box">
+          <h3>2. Confidence Calibration &amp; Caveats</h3>
+          <p>Each payer starts with neutral prior scores across <code>human</code>, <code>agent</code>, and <code>script</code>. Additive rule weights shift scores based on 6 onchain signals. Confidence (35%–95%) scales with both score margin and sample size so low-frequency wallets never receive overconfident labels.</p>
+        </div>
+      </div>
+      <div class="rules-grid" id="rulesGrid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>CipherHouse — Public Onchain Analytics</span>
+      <span id="footerMeta">Base Mainnet · USDC EIP-3009 · No Wallet Connect · No Token</span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

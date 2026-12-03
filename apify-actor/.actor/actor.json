@@ -1,0 +1,9 @@
+{
+  "actorSpecification": 1,
+  "name": "x402-base-payer-classification",
+  "title": "x402 Base Payer Classification",
+  "version": "1.0",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "x402-base-payer-classification",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Outputs CipherHouse Base mainnet x402 heuristic payer classifications.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "apify": "^3.2.6"
+  }
+}
