@@ -453,8 +453,10 @@ def main() -> None:
     parser.add_argument("--days", type=int, default=30, help="Rolling window in days (default: 30)")
     parser.add_argument("--windows-per-day", type=int, default=2, help="Stratified windows per day (default: 2)")
     parser.add_argument("--window-blocks", type=int, default=250, help="Blocks per window (default: 250)")
+    parser.add_argument("--out-dir", type=str, default="", help="Optional output directory (default: public/data)")
     args = parser.parse_args()
-    run_index(days=args.days, windows_per_day=args.windows_per_day, window_blocks=args.window_blocks)
+    out_dir = Path(args.out_dir) if args.out_dir else None
+    run_index(days=args.days, windows_per_day=args.windows_per_day, window_blocks=args.window_blocks, out_dir=out_dir)
 
 
 if __name__ == "__main__":

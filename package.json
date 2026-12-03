@@ -2,11 +2,13 @@
   "name": "cipherhouse-x402-classifier",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "CipherHouse x402 Base mainnet human/agent/script payer classification dashboard and indexer.",
   "scripts": {
     "sync:facilitators": "python scripts/sync_facilitators.py",
     "index": "python src/indexer.py",
-    "test": "python -m unittest discover -s tests -v",
+    "refresh": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/refresh.ps1",
+    "test": "python -m unittest discover -s tests -v && node --test tests/bot_filter.test.mjs",
     "deploy": "npx wrangler pages deploy public --project-name cipherhouse-x402-classifier --branch main"
   }
 }

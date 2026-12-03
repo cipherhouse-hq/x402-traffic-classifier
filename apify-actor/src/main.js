@@ -11,6 +11,7 @@ try {
   const facilitatorFilter = (input.facilitator || "").trim().toLowerCase();
   const minPayments = Number(input.minPayments || 1);
   const maxItems = Number(input.maxItems || 5000);
+  const makeDatasetPublic = input.makeDatasetPublic !== false;
 
   const resp = await fetch(dataUrl, {
     headers: { "User-Agent": "cipherhouse-apify-x402-classifier/1.0" },
@@ -59,12 +60,28 @@ try {
     await Actor.pushData(rows);
   }
 
+  let datasetGeneralAccess = null;
+  const defaultDatasetId = process.env.APIFY_DEFAULT_DATASET_ID;
+  if (makeDatasetPublic && defaultDatasetId) {
+    try {
+      const updated = await Actor.apifyClient
+        .dataset(defaultDatasetId)
+        .update({ generalAccess: "ANYONE_WITH_ID_CAN_READ" });
+      datasetGeneralAccess = updated?.generalAccess || "ANYONE_WITH_ID_CAN_READ";
+      console.log(`Updated dataset ${defaultDatasetId} generalAccess -> ${datasetGeneralAccess}`);
+    } catch (err) {
+      console.warn(`Could not update dataset generalAccess: ${err?.message || err}`);
+    }
+  }
+
   await Actor.setValue("SUMMARY", {
     source_url: dataUrl,
     window_start: meta.start_date || null,
     window_end: meta.end_date || null,
     total_available: rawPayers.length,
     exported_count: rows.length,
+    dataset_id: defaultDatasetId || null,
+    dataset_general_access: datasetGeneralAccess,
     filters: { payerClass, facilitator: facilitatorFilter || null, minPayments, maxItems },
   });
 
