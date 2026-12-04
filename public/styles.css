@@ -70,8 +70,10 @@ a:hover {
 
 .num,
 .stat-value,
-td.num,
-th.num {
+.stat-sub,
+.mix-meta,
+.data-table td,
+.data-table th {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "zero" 0;
@@ -361,20 +363,20 @@ h1 {
   color: var(--ink-muted);
 }
 
-/* Side-by-side tables (Plausible / ETHBEAT pattern) */
+/* Side-by-side tables (Plausible / ETHBEAT pattern) — pure hairlines, no boxes */
 .split-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  margin-bottom: 24px;
+  gap: 28px;
+  margin-bottom: 28px;
 }
 
 .data-section {
-  background: var(--surface);
+  background: transparent;
   border-top: 1px solid var(--hairline-strong);
-  border-bottom: 1px solid var(--hairline);
-  padding: 16px;
-  margin-bottom: 24px;
+  border-bottom: none;
+  padding: 18px 0 0;
+  margin-bottom: 28px;
 }
 
 .split-grid .data-section {
@@ -788,6 +790,16 @@ h2 {
 
   .chart-body {
     padding: 14px 0 10px;
+  }
+
+  .data-section {
+    padding: 16px 0 0;
+    margin-bottom: 24px;
+  }
+
+  .split-grid {
+    gap: 24px;
+    margin-bottom: 24px;
   }
 
   .phone-series-strip {

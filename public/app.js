@@ -238,9 +238,9 @@
     const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
     const isPhone = containerW <= 600;
     const W = containerW;
-    const H = isPhone ? 210 : 320;
+    const H = isPhone ? 224 : 320;
     const margin = isPhone
-      ? { top: 12, right: 12, bottom: 28, left: 42 }
+      ? { top: 12, right: 10, bottom: 30, left: 38 }
       : { top: 14, right: 176, bottom: 30, left: 48 };
     const plotW = W - margin.left - margin.right;
     const plotH = H - margin.top - margin.bottom;
@@ -271,7 +271,7 @@
         const y = yAt(v).toFixed(1);
         const lbl = isVol ? `$${v}` : fmtInt(v);
         return `<line x1="${margin.left}" y1="${y}" x2="${W - margin.right}" y2="${y}" stroke="#2B2A26" stroke-width="1" />
-          <text x="${margin.left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" fill="#A39E93" font-size="12" font-family="Instrument Sans, sans-serif">${lbl}</text>`;
+          <text x="${margin.left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" fill="#B5B0A4" font-size="12" font-family="Instrument Sans, sans-serif">${lbl}</text>`;
       })
       .join("");
 
@@ -299,7 +299,7 @@
       .map((i) => {
         const x = xAt(i).toFixed(1);
         const anchor = i === 0 ? "start" : i === stacked.length - 1 ? "end" : "middle";
-        return `<text x="${x}" y="${H - 6}" text-anchor="${anchor}" fill="#A39E93" font-size="12" font-family="Instrument Sans, sans-serif">${fmtShortDate(stacked[i].date)}</text>`;
+        return `<text x="${x}" y="${H - 6}" text-anchor="${anchor}" fill="#B5B0A4" font-size="12" font-family="Instrument Sans, sans-serif">${fmtShortDate(stacked[i].date)}</text>`;
       })
       .join("");
 
