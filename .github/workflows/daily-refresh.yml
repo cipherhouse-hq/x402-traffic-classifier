@@ -2,8 +2,8 @@ name: Daily x402 Data Refresh
 
 on:
   schedule:
-    # 04:00 KST (UTC+9) daily
-    - cron: "0 19 * * *"
+    # 04:17 KST (UTC+9) daily (off top-of-hour to avoid GitHub Actions cron load)
+    - cron: "17 19 * * *"
   workflow_dispatch:
     inputs:
       days:
