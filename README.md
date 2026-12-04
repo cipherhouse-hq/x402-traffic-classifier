@@ -1,6 +1,6 @@
 # CipherHouse x402 Traffic Classifier (Base Mainnet)
 
-Public onchain analytics and open-source indexer answering **"who actually pays through x402 on Base?"** — classifying Base mainnet x402 USDC payers into `human`, `agent`, and `script` behavioral cohorts using strictly public onchain data (zero private keys, zero paid APIs, zero offchain identity linkage).
+Public onchain analytics and open-source indexer classifying Base mainnet x402 USDC payers into `human`, `agent`, and `script` cohorts from strictly public data — [Open live dashboard](https://cipherhouse-x402-classifier.pages.dev/).
 
 - **Live Dashboard:** [cipherhouse-x402-classifier.pages.dev](https://cipherhouse-x402-classifier.pages.dev/)
 - **CipherHouse Hub:** [cipherhouse-hq.github.io](https://cipherhouse-hq.github.io/)
@@ -8,9 +8,13 @@ Public onchain analytics and open-source indexer answering **"who actually pays 
 - **Full Classified Payer Dataset:** [payers.json](https://cipherhouse-x402-classifier.pages.dev/data/payers.json)
 - **Bot-Filtered Traffic Metrics:** [/api/metrics](https://cipherhouse-x402-classifier.pages.dev/api/metrics)
 
+![x402 Base Payer Classifier overview](.github/screenshots/dashboard-overview.png)
+
+![Cohort breakdown and 30-day daily trend](.github/screenshots/cohort-daily-trend.png)
+
 ## Automated Daily Refresh
 
-Datasets in `public/data/` are refreshed daily at **19:00 UTC (04:00 KST)** via GitHub Actions ([`.github/workflows/daily-refresh.yml`](.github/workflows/daily-refresh.yml)) using free public Base JSON-RPC endpoints and incremental block-window caching. The live Cloudflare Pages dashboard reads the latest committed JSON directly from this repository.
+Datasets in `public/data/` are refreshed daily at **19:17 UTC (04:17 KST)** via GitHub Actions ([`.github/workflows/daily-refresh.yml`](.github/workflows/daily-refresh.yml)) using free public Base JSON-RPC endpoints and incremental block-window caching. The live Cloudflare Pages dashboard reads the latest committed JSON directly from this repository.
 
 ## Data & Facilitator Attribution
 
