@@ -154,8 +154,10 @@
             <td class="seller-cell" data-label="Seller">${sellerHtml}</td>
             <td class="num" data-label="Distinct Payers">${fmtInt(s.distinct_payers)}</td>
             <td class="num" data-label="Human-like">
-              <strong>${humanPrimary}</strong>
-              <span class="sub-num">${humanSecondary}</span>
+              <span class="metric-stack">
+                <strong>${humanPrimary}</strong>
+                <span class="sub-num">${humanSecondary}</span>
+              </span>
             </td>
             <td class="mix-cell" data-label="${shareBasis === "settlements" ? "Settlement Mix" : "Payer Mix"}">
               <div class="mix-bar" title="${esc(payerTip)} | ${esc(settleTip)}">

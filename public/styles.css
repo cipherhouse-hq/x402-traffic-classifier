@@ -56,6 +56,11 @@ code {
   flex-wrap: wrap;
 }
 
+.brand-block {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .brand-row {
   display: flex;
   align-items: center;
@@ -143,6 +148,8 @@ h3 {
   border: 1px solid var(--border);
   padding: 6px 11px;
   border-radius: 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .header-links {
@@ -314,7 +321,8 @@ h3 {
 
 .legend {
   display: flex;
-  gap: 16px;
+  gap: 8px 16px;
+  flex-wrap: wrap;
   font-size: 12px;
   color: var(--muted);
   margin-bottom: 10px;
@@ -560,6 +568,11 @@ h3 {
   margin-top: 2px;
 }
 
+.metric-stack {
+  display: inline-block;
+  text-align: right;
+}
+
 .date-range {
   font-family: var(--mono);
   font-size: 12px;
@@ -591,11 +604,20 @@ h3 {
 }
 
 @media (max-width: 720px) {
+  html, body { overflow-x: hidden; }
   .container { padding: 0 14px; }
   h1 { font-size: 24px; }
   .panel { padding: 16px 14px; }
-  .kpi-value { font-size: 22px; }
+  .kpi-grid { gap: 10px; }
+  .kpi-card { padding: 12px 12px; min-width: 0; }
+  .kpi-label { font-size: 11px; }
+  .kpi-value { font-size: 20px; }
+  .header-meta { width: 100%; }
   .header-links { flex-wrap: wrap; gap: 8px 12px; }
+  .controls-row { width: 100%; }
+  .segmented { max-width: 100%; }
+  .segmented button { padding: 6px 10px; font-size: 12px; }
+  .table-wrap { overflow-x: visible; }
 
   .seller-table thead {
     display: none;
