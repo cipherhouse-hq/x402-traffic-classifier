@@ -25,16 +25,23 @@
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand-block">
-        <span class="brand-pill">CIPHERHOUSE</span>
+        <div class="brand-row">
+          <span class="brand-pill">CIPHERHOUSE</span>
+          <nav class="site-nav" aria-label="Primary">
+            <a class="nav-link active" href="/" aria-current="page">Payer Overview</a>
+            <a class="nav-link" href="/sellers">Top Sellers</a>
+          </nav>
+        </div>
         <h1>x402 Base Payer Classifier</h1>
         <p class="subtitle">Who actually pays through x402 on Base? Transparent behavioral heuristics from public onchain EIP-3009 USDC settlements.</p>
       </div>
       <div class="header-meta">
-        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-03 05:25:07 UTC</div>
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-04 12:57:13 UTC</div>
         <div class="meta-badge" id="windowBadge">Loading 30-day window…</div>
         <div class="header-links">
           <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
           <a href="/data/payers.json" target="_blank" rel="noopener">payers.json</a>
+          <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </div>
       </div>
@@ -122,6 +129,7 @@
             <h2>Top Resources (<code>payTo</code>) by Class</h2>
             <p class="panel-sub">Top Base recipient addresses receiving x402 USDC</p>
           </div>
+          <a class="panel-action" href="/sellers">Full seller ranking</a>
         </div>
         <div class="table-wrap">
           <table class="data-table">

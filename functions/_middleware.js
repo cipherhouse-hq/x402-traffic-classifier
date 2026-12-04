@@ -26,7 +26,7 @@ export function classifyTraffic(request) {
   return { isBot: false, reason: "human" };
 }
 
-async function incrementCounter(kv, key) {
+export async function incrementCounter(kv, key) {
   try {
     const raw = await kv.get(key);
     const next = (parseInt(raw || "0", 10) || 0) + 1;
@@ -69,17 +69,25 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const path = url.pathname;
 
+  const isHomePath = path === "/" || path === "/index.html";
+  const isSellersPath = path === "/sellers" || path === "/sellers/" || path === "/sellers/index.html";
+  const isDataPath =
+    path === "/data/dashboard.json" || path === "/data/payers.json" || path === "/data/sellers.json";
+
   if (request.method === "GET" && env && env.METRICS_KV) {
     const { isBot } = classifyTraffic(request);
-    if (path === "/" || path === "/index.html") {
-      context.waitUntil(incrementCounter(env.METRICS_KV, isBot ? "visits_bot" : "visits_human"));
-    } else if (path === "/data/dashboard.json" || path === "/data/payers.json") {
-      context.waitUntil(incrementCounter(env.METRICS_KV, isBot ? "json_fetches_bot" : "json_fetches_human"));
+    const schedule = (p) => (typeof context.waitUntil === "function" ? context.waitUntil(p) : p);
+    if (isHomePath) {
+      schedule(incrementCounter(env.METRICS_KV, isBot ? "visits_bot" : "visits_human"));
+    } else if (isSellersPath) {
+      schedule(incrementCounter(env.METRICS_KV, isBot ? "ranking_views_bot" : "ranking_views"));
+    } else if (isDataPath) {
+      schedule(incrementCounter(env.METRICS_KV, isBot ? "json_fetches_bot" : "json_fetches_human"));
     }
   }
 
   // Serve latest GitHub-committed JSON for /data/*.json (fallback to static asset)
-  if (request.method === "GET" && (path === "/data/dashboard.json" || path === "/data/payers.json")) {
+  if (request.method === "GET" && isDataPath) {
     const filename = path.slice("/data/".length);
     const upstream = await fetchRemoteData(filename);
     if (upstream) {
@@ -99,15 +107,16 @@ export async function onRequest(context) {
 
   const response = await next();
 
-  // Keep server-rendered "Data as of ..." badge in sync with GitHub-hosted dashboard.json
-  if (request.method === "GET" && (path === "/" || path === "/index.html")) {
+  // Keep server-rendered "Data as of ..." badge in sync with GitHub-hosted JSON
+  if (request.method === "GET" && (isHomePath || isSellersPath)) {
     const ct = response.headers.get("content-type") || "";
     if (ct.includes("text/html")) {
-      const upstream = await fetchRemoteData("dashboard.json");
+      const sourceFile = isSellersPath ? "sellers.json" : "dashboard.json";
+      const upstream = await fetchRemoteData(sourceFile);
       if (upstream) {
         try {
-          const dash = await upstream.json();
-          const utcLabel = formatUtcTimestamp(dash?.meta?.generated_at);
+          const payload = await upstream.json();
+          const utcLabel = formatUtcTimestamp(payload?.meta?.generated_at);
           if (utcLabel) {
             const html = await response.text();
             const updatedHtml = html.replace(

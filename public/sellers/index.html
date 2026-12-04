@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top Base x402 Sellers — Real Customers vs Scripts | CipherHouse</title>
+  <meta name="description" content="Public ranking of top Base mainnet x402 sellers (payTo addresses) by distinct payers, human-like vs agent-like vs script-like customer mix, settlements, and USDC volume." />
+  <link rel="canonical" href="https://cipherhouse-x402-classifier.pages.dev/sellers" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Top Base x402 Sellers — Real Customers vs Scripts | CipherHouse" />
+  <meta property="og:description" content="Public ranking of top Base mainnet x402 sellers (payTo addresses) by distinct payers, human-like vs agent-like vs script-like customer mix, settlements, and USDC volume." />
+  <meta property="og:url" content="https://cipherhouse-x402-classifier.pages.dev/sellers" />
+  <meta property="og:image" content="https://cipherhouse-x402-classifier.pages.dev/og-1200x630.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@cipher__house" />
+  <meta name="twitter:title" content="Top Base x402 Sellers — Real Customers vs Scripts | CipherHouse" />
+  <meta name="twitter:description" content="Public ranking of top Base mainnet x402 sellers (payTo addresses) by distinct payers, human-like vs agent-like vs script-like customer mix, settlements, and USDC volume." />
+  <meta name="twitter:image" content="https://cipherhouse-x402-classifier.pages.dev/og-1200x630.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <div class="brand-row">
+          <span class="brand-pill">CIPHERHOUSE</span>
+          <nav class="site-nav" aria-label="Primary">
+            <a class="nav-link" href="/">Payer Overview</a>
+            <a class="nav-link active" href="/sellers" aria-current="page">Top Sellers</a>
+          </nav>
+        </div>
+        <h1>Top Base x402 Sellers</h1>
+        <p class="subtitle">Public ranking of Base mainnet x402 sellers (<code>payTo</code> addresses) by distinct payers, showing how much of each seller's traffic looks human-like, agent-like, or script-like.</p>
+      </div>
+      <div class="header-meta">
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-04 12:57:13 UTC</div>
+        <div class="meta-badge" id="windowBadge">Loading 30-day window…</div>
+        <div class="header-links">
+          <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
+          <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
+          <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" aria-label="Seller ranking summary">
+      <div class="kpi-card">
+        <div class="kpi-label">Ranked Sellers</div>
+        <div class="kpi-value" id="kpiRanked">—</div>
+        <div class="kpi-sub" id="kpiRankedSub">Minimum 5 distinct payers</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Named in Directories</div>
+        <div class="kpi-value" id="kpiNamed">—</div>
+        <div class="kpi-sub" id="kpiNamedSub">Public x402 manifests &amp; Bazaar</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Ranked Settlements</div>
+        <div class="kpi-value" id="kpiSettlements">—</div>
+        <div class="kpi-sub" id="kpiSettlementsSub">Across displayed top sellers</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Ranked USDC Volume</div>
+        <div class="kpi-value" id="kpiVolume">—</div>
+        <div class="kpi-sub" id="kpiVolumeSub">Base mainnet EIP-3009 USDC</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Top 25 Base x402 Sellers</h2>
+          <p class="panel-sub" id="rankingSub">Showing sellers with at least 5 distinct payers in the rolling 30-day sample.</p>
+        </div>
+        <div class="controls-row">
+          <div class="segmented" id="sellerSortToggle" role="group" aria-label="Sort sellers">
+            <button type="button" class="active" data-sort="payers">Distinct Payers</button>
+            <button type="button" data-sort="human">Human-like Share</button>
+          </div>
+          <div class="segmented" id="shareBasisToggle" role="group" aria-label="Share basis">
+            <button type="button" class="active" data-basis="payers">Payer Mix</button>
+            <button type="button" data-basis="settlements">Settlement Mix</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><i class="dot dot-human"></i>Human-like</span>
+        <span><i class="dot dot-agent"></i>Agent-like</span>
+        <span><i class="dot dot-script"></i>Script-like</span>
+        <span><i class="dot dot-insufficient_data"></i>Insufficient Data (&le; 2 txs)</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table seller-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Seller (<code>payTo</code>)</th>
+              <th class="num">Distinct Payers</th>
+              <th class="num">Human-like</th>
+              <th id="mixColHeader">Payer Mix (H / A / S / Insuff)</th>
+              <th class="num">Settlements</th>
+              <th class="num">USDC Volume</th>
+              <th>First / Last Seen</th>
+            </tr>
+          </thead>
+          <tbody id="sellersTableBody">
+            <tr><td colspan="8" class="panel-sub">Loading seller ranking…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer" id="sellersFooter"></div>
+    </section>
+
+    <section class="panel" id="method">
+      <div class="panel-head">
+        <div>
+          <h2>Method and Limits</h2>
+          <p class="panel-sub">What this ranking measures and what it does not claim</p>
+        </div>
+      </div>
+      <div class="method-prose">
+        <div class="method-box">
+          <h3>Heuristic classification, not ground truth</h3>
+          <p>Each payer wallet is grouped into <code>human-like</code>, <code>agent-like</code>, <code>script-like</code>, or <code>insufficient_data</code> using transparent rules over public wallet bytecode, non-x402 Base nonce, payment cadence, UTC hour spread, amount uniformity, and counterparty diversity. Payers with 2 or fewer sampled payments stay in <code>insufficient_data</code> so one-off wallets do not inflate any cohort. See the <a href="/">Payer Overview</a> for the full rule set.</p>
+        </div>
+        <div class="method-box">
+          <h3>'Script-like' is not an accusation</h3>
+          <p>Automated polling scripts, cron jobs, health probes, and trading or data pipelines are normal, legitimate x402 callers. A high script-like share describes how callers send payments — it does not imply wash trading, abuse, or low quality, and it is never a judgment on the seller.</p>
+        </div>
+        <div class="method-box">
+          <h3>Public chain data only</h3>
+          <p id="methodChainText">All counts come strictly from public Base mainnet USDC EIP-3009 <code>AuthorizationUsed</code> logs routed through registered x402 facilitators in a rolling 30-day stratified block sample. No private logs, offchain identity links, or user data are collected. Outbound link clicks are counted anonymously as totals only.</p>
+        </div>
+        <div class="method-box">
+          <h3>Minimum payer floor and seller names</h3>
+          <p id="methodFilterText">Sellers with fewer than 5 distinct payers in the sample are hidden to cut single-wallet test noise, and at most the top 25 are shown. Where a <code>payTo</code> address appears in public x402 manifests or directories (such as Coinbase CDP x402 Bazaar), we show its listed name and link; all other addresses link directly to Basescan.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>CipherHouse — Public Onchain Analytics</span>
+      <span class="footer-links">
+        <a href="https://github.com/cipherhouse-hq" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+        <a href="https://x.com/cipher__house" target="_blank" rel="noopener noreferrer">@cipher__house</a> ·
+        <a href="https://cipherhouse-hq.github.io/" target="_blank" rel="noopener noreferrer">Hub</a> ·
+        <a href="https://github.com/cipherhouse-hq/x402-traffic-classifier/issues" target="_blank" rel="noopener noreferrer">Contact</a>
+      </span>
+      <span id="footerMeta">Base Mainnet · USDC EIP-3009 · No Wallet Connect · No Token</span>
+    </div>
+  </footer>
+
+  <script src="/sellers.js"></script>
+</body>
+</html>

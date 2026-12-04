@@ -1,0 +1,40 @@
+{
+  "description": "Curated display names and verified HTTPS links for Base mainnet x402 sellers (payTo addresses) matched from public x402 directories (Coinbase CDP x402 Bazaar and public x402 manifests).",
+  "sellers": {
+    "0x7284d41b5b852f2bd4c99bdf95043d84452d299c": {
+      "name": "AX1 Console (Q Verdict)",
+      "url": "https://www.ax1.vc",
+      "source": "Coinbase CDP x402 Bazaar"
+    },
+    "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d": {
+      "name": "Clash of Coins",
+      "url": "https://x402.clashofcoins.com",
+      "source": "Coinbase CDP x402 Bazaar"
+    },
+    "0xf732ea490c5766071785a2310523f7fa2cebb829": {
+      "name": "Pocket Network Agent",
+      "url": "https://agent.pocket.network",
+      "source": "Coinbase CDP x402 Bazaar"
+    },
+    "0x17cd53c04d707ef0dd615ef56c633f02915a7905": {
+      "name": "Keyring Agent",
+      "url": "https://keyring-agent.blockchhub.link",
+      "source": "Coinbase CDP x402 Bazaar"
+    },
+    "0x325bdf6f7efab24a2210c48c1b64cab2eae1d430": {
+      "name": "StableEnrich",
+      "url": "https://stableenrich.dev",
+      "source": "Coinbase CDP x402 Bazaar"
+    },
+    "0xe9030014f5dae217d0a152f02a043567b16c1abf": {
+      "name": "BlockRun",
+      "url": "https://blockrun.ai",
+      "source": "Coinbase CDP x402 Bazaar"
+    },
+    "0x6d6e695b09861467c7d462f5aaf31cf3540b9192": {
+      "name": "Exa",
+      "url": "https://exa.ai",
+      "source": "Coinbase CDP x402 Bazaar"
+    }
+  }
+}

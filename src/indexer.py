@@ -44,6 +44,12 @@ from src.log_parser import (
     deduplicate_settlements,
     parse_authorization_used_log,
 )
+from src.sellers import (
+    DEFAULT_MIN_PAYERS,
+    DEFAULT_TOP_LIMIT,
+    build_sellers_dataset,
+    resolve_seller_directory,
+)
 
 DEFAULT_RPCS = [
     "https://base-rpc.publicnode.com",
@@ -627,9 +633,31 @@ def run_index(
         "payers": classified_list,
     }
 
+    qualifying_pay_tos = [
+        pt_addr for pt_addr, pt in pay_to_stats.items() if len(pt["payers"]) >= DEFAULT_MIN_PAYERS
+    ]
+    seller_directory = resolve_seller_directory(
+        qualifying_pay_tos,
+        local_directory_path=ROOT / "data" / "sellers_directory.json",
+        enable_remote=True,
+    )
+    sellers_dataset = build_sellers_dataset(
+        settlements=settlements,
+        class_by_payer=class_by_payer,
+        meta_base=dashboard["meta"],
+        directory=seller_directory,
+        min_payers=DEFAULT_MIN_PAYERS,
+        limit=DEFAULT_TOP_LIMIT,
+    )
+
     (out_dir / "dashboard.json").write_text(json.dumps(dashboard, indent=2) + "\n", encoding="utf-8")
     (out_dir / "payers.json").write_text(json.dumps(payers_dataset, indent=2) + "\n", encoding="utf-8")
-    print(f"[indexer] Wrote dashboard.json & payers.json ({total_payers} payers, {total_payments} payments, ${total_volume:,.4f} USDC)")
+    (out_dir / "sellers.json").write_text(json.dumps(sellers_dataset, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"[indexer] Wrote dashboard.json, payers.json & sellers.json "
+        f"({total_payers} payers, {total_payments} payments, ${total_volume:,.4f} USDC, "
+        f"{len(sellers_dataset['sellers'])} ranked sellers >= {DEFAULT_MIN_PAYERS} payers)"
+    )
     return dashboard
 
 

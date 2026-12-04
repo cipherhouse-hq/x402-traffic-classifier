@@ -75,11 +75,13 @@ def main() -> int:
 
         staged_dash = stage_dir / "dashboard.json"
         staged_payers = stage_dir / "payers.json"
-        if not staged_dash.exists() or not staged_payers.exists():
+        staged_sellers = stage_dir / "sellers.json"
+        if not staged_dash.exists() or not staged_payers.exists() or not staged_sellers.exists():
             raise RuntimeError("Staged JSON files missing; live data untouched.")
 
         dash_obj = json.loads(staged_dash.read_text(encoding="utf-8"))
         payers_obj = json.loads(staged_payers.read_text(encoding="utf-8"))
+        sellers_obj = json.loads(staged_sellers.read_text(encoding="utf-8"))
 
         unique_payers = int(dash_obj["totals"]["unique_payers"])
         total_payments = int(dash_obj["totals"]["total_payments"])
@@ -87,6 +89,8 @@ def main() -> int:
             raise RuntimeError("Validation failed: zero payers or payments in staged dashboard.json.")
         if len(payers_obj.get("payers", [])) != unique_payers:
             raise RuntimeError("Validation failed: payers.json count mismatch.")
+        if not isinstance(sellers_obj.get("sellers"), list):
+            raise RuntimeError("Validation failed: sellers.json missing sellers list.")
 
         generated_at_iso = str(dash_obj["meta"]["generated_at"])
         generated_at_label = format_utc_label(generated_at_iso)
@@ -94,21 +98,23 @@ def main() -> int:
         live_data_dir = ROOT / "public" / "data"
         atomic_copy(staged_dash, live_data_dir / "dashboard.json")
         atomic_copy(staged_payers, live_data_dir / "payers.json")
+        atomic_copy(staged_sellers, live_data_dir / "sellers.json")
 
-        index_path = ROOT / "public" / "index.html"
-        if index_path.exists():
-            html = index_path.read_text(encoding="utf-8")
-            updated_html = re.sub(
-                r'(<div class="meta-badge" id="dataAsOfBadge">)[^<]*(</div>)',
-                rf"\g<1>Data as of {generated_at_label}\g<2>",
-                html,
-            )
-            index_path.write_text(updated_html, encoding="utf-8")
+        for html_path in (ROOT / "public" / "index.html", ROOT / "public" / "sellers" / "index.html"):
+            if html_path.exists():
+                html = html_path.read_text(encoding="utf-8")
+                updated_html = re.sub(
+                    r'(<div class="meta-badge" id="dataAsOfBadge">)[^<]*(</div>)',
+                    rf"\g<1>Data as of {generated_at_label}\g<2>",
+                    html,
+                )
+                html_path.write_text(updated_html, encoding="utf-8")
 
         elapsed = time.monotonic() - started
         print(
             f"[refresh] Promoted verified dataset: {unique_payers} payers, {total_payments} payments, "
-            f"${dash_obj['totals']['total_usdc_volume']} USDC (Data as of {generated_at_label}) in {elapsed:.1f}s.",
+            f"${dash_obj['totals']['total_usdc_volume']} USDC, {len(sellers_obj['sellers'])} ranked sellers "
+            f"(Data as of {generated_at_label}) in {elapsed:.1f}s.",
             flush=True,
         )
         return 0
