@@ -3,9 +3,9 @@
     "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
 
   const CLASS_META = {
-    script: { label: "Script", color: "#D9913B", ink: "#D9913B" },
-    agent: { label: "Agent", color: "#8FB356", ink: "#8FB356" },
-    human: { label: "Human", color: "#E06C4A", ink: "#E06C4A" },
+    script: { label: "Script", color: "#E0963E", ink: "#E0963E" },
+    agent: { label: "Agent", color: "#6A8242", ink: "#89A35B" },
+    human: { label: "Human", color: "#B2C0CC", ink: "#B2C0CC" },
     insufficient_data: { label: "Insufficient data", color: "#6E6A61", ink: "#A39E93" },
   };
 
@@ -128,12 +128,21 @@
     return `<span class="class-label class-${esc(cls)}"><span class="swatch swatch-${esc(cls)}"></span>${esc(m.label)}</span>`;
   }
 
-  function setDelta(id, val, suffix) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const sign = val > 0 ? "+" : "";
-    el.textContent = `${sign}${val.toFixed(1)}${suffix} 15d`;
-    el.className = `stat-delta ${val > 0.2 ? "delta-up" : val < -0.2 ? "delta-down" : "delta-flat"}`;
+  function renderMiniSparkSvg(values, stroke) {
+    const w = 64;
+    const h = 18;
+    const pad = 2;
+    const max = Math.max(...values, 0.0001);
+    const n = values.length;
+    if (!n) return "";
+    const pts = values.map((v, i) => {
+      const x = pad + (n > 1 ? (i / (n - 1)) * (w - pad * 2) : 0);
+      const y = h - pad - (v / max) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
+      <polyline points="${pts.join(" ")}" fill="none" stroke="${stroke}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"></polyline>
+    </svg>`;
   }
 
   function renderHeaderAndStats() {
@@ -147,49 +156,48 @@
       const el = document.getElementById(id);
       if (el) el.textContent = text;
     };
+    const setHtml = (id, html) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    };
 
     set(
       "contextSummary",
       `${fmtPct(c.script.payers_share)} of classified payers (${fmtInt(c.script.payers)} / ${fmtInt(totals.classified_payers)}) behave like scripts · ${meta.coverage_pct}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks`
     );
 
-    const mid = Math.floor(trend.length / 2);
-    const firstHalf = trend.slice(0, mid);
-    const secondHalf = trend.slice(mid);
-    const sum = (arr, k) => arr.reduce((a, x) => a + Number(x[k] || 0), 0);
-    const p1 = sum(firstHalf, "total_payments") || 1;
-    const p2 = sum(secondHalf, "total_payments");
-    const v1 = sum(firstHalf, "total_volume") || 0.0001;
-    const v2 = sum(secondHalf, "total_volume");
-    const sc1 = sum(firstHalf, "script_payments") / p1;
-    const sc2 = sum(secondHalf, "script_payments") / Math.max(1, p2);
-    const ag1 = sum(firstHalf, "agent_payments") / p1;
-    const ag2 = sum(secondHalf, "agent_payments") / Math.max(1, p2);
+    const dates = trend.map((d) => d.date);
+    const scriptSeries = trend.map((d) => Number(d.script_payments || 0) / Math.max(1, Number(d.total_payments || 1)));
+    const payerSeries = buildDailySparkSeries(dates, () => true);
+    const paySeries = trend.map((d) => Number(d.total_payments || 0));
+    const volSeries = trend.map((d) => Number(d.total_volume || 0));
+    const agentSeries = trend.map((d) => Number(d.agent_payments || 0) / Math.max(1, Number(d.total_payments || 1)));
 
     set("kpiScriptShare", fmtPct(c.script.payers_share));
     set("kpiScriptSub", `${fmtInt(c.script.payers)} of ${fmtInt(totals.classified_payers)} classified`);
-    setDelta("deltaScript", (sc2 - sc1) * 100, "pp");
+    setHtml("sparkScript", renderMiniSparkSvg(scriptSeries, CLASS_META.script.color));
 
     set("kpiPayers", fmtInt(totals.unique_payers));
     set("kpiPayersSub", `${fmtInt(totals.classified_payers)} classified · ${fmtInt(c.insufficient_data.payers)} ≤ 2 txs`);
+    setHtml("sparkPayers", renderMiniSparkSvg(payerSeries, "#A39E93"));
 
     set("kpiPayments", fmtInt(totals.total_payments));
     set("kpiPaymentsSub", `${fmtInt(totals.classified_payments)} classified · ${fmtInt(c.insufficient_data.payments)} ≤ 2 txs`);
-    setDelta("deltaPayments", ((p2 - p1) / p1) * 100, "%");
+    setHtml("sparkPayments", renderMiniSparkSvg(paySeries, CLASS_META.script.color));
 
     set("kpiVolume", fmtUsd(totals.total_usdc_volume));
     set("kpiVolumeSub", `Avg ${fmtUsd(totals.total_usdc_volume / Math.max(1, totals.total_payments))} per tx`);
-    setDelta("deltaVolume", ((v2 - v1) / v1) * 100, "%");
+    setHtml("sparkVolume", renderMiniSparkSvg(volSeries, "#B2C0CC"));
 
     set("kpiAgentShare", fmtPct(c.agent.payments / Math.max(1, totals.total_payments)));
     set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent wallets · ${fmtInt(c.human.payers)} human`);
-    setDelta("deltaAgent", (ag2 - ag1) * 100, "pp");
+    setHtml("sparkAgent", renderMiniSparkSvg(agentSeries, CLASS_META.agent.ink));
 
     const footnote = document.getElementById("chartFootnote");
     if (footnote) {
       footnote.innerHTML =
         `${esc(meta.coverage_pct)}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks (${fmtInt(totals.classified_payers)} classified of ${fmtInt(totals.unique_payers)} payers); ` +
-        `deltas compare last 15 days against prior 15 days; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a>`;
+        `strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a>`;
     }
     set("footerMeta", `Base mainnet · USDC EIP-3009 · Heuristic v${meta.heuristic_version}`);
   }
@@ -263,7 +271,7 @@
         const y = yAt(v).toFixed(1);
         const lbl = isVol ? `$${v}` : fmtInt(v);
         return `<line x1="${margin.left}" y1="${y}" x2="${W - margin.right}" y2="${y}" stroke="#2B2A26" stroke-width="1" />
-          <text x="${margin.left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" fill="#A39E93" font-size="12" font-family="Schibsted Grotesk, sans-serif">${lbl}</text>`;
+          <text x="${margin.left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" fill="#A39E93" font-size="12" font-family="Instrument Sans, sans-serif">${lbl}</text>`;
       })
       .join("");
 
@@ -291,7 +299,7 @@
       .map((i) => {
         const x = xAt(i).toFixed(1);
         const anchor = i === 0 ? "start" : i === stacked.length - 1 ? "end" : "middle";
-        return `<text x="${x}" y="${H - 6}" text-anchor="${anchor}" fill="#A39E93" font-size="12" font-family="Schibsted Grotesk, sans-serif">${fmtShortDate(stacked[i].date)}</text>`;
+        return `<text x="${x}" y="${H - 6}" text-anchor="${anchor}" fill="#A39E93" font-size="12" font-family="Instrument Sans, sans-serif">${fmtShortDate(stacked[i].date)}</text>`;
       })
       .join("");
 
@@ -328,7 +336,7 @@
           const swatchFill = lb.id === "insufficient_data" ? "url(#hatch-insuff-dark)" : lb.color;
           return `<line x1="${xEnd}" y1="${lb.targetY.toFixed(1)}" x2="${xEnd + 10}" y2="${lb.y.toFixed(1)}" stroke="#4A4740" stroke-width="1" />
             <rect x="${xEnd + 14}" y="${(lb.y - 5).toFixed(1)}" width="8" height="8" fill="${swatchFill}" stroke="${lb.id === "insufficient_data" ? "#6E6A61" : "none"}" />
-            <text x="${xEnd + 27}" y="${(lb.y + 3).toFixed(1)}" fill="${lb.ink}" font-size="12" font-weight="500" font-family="Schibsted Grotesk, sans-serif">${lb.text}</text>`;
+            <text x="${xEnd + 27}" y="${(lb.y + 3).toFixed(1)}" fill="${lb.ink}" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${lb.text}</text>`;
         })
         .join("");
     }

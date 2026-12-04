@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -18,9 +18,9 @@
       <div class="topbar-left">
         <a class="wordmark" href="/">
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-            <rect x="1" y="1" width="5" height="5" fill="#D9913B" />
-            <rect x="8" y="1" width="5" height="5" fill="#8FB356" />
-            <rect x="1" y="8" width="5" height="5" fill="#E06C4A" />
+            <rect x="1" y="1" width="5" height="5" fill="#E0963E" />
+            <rect x="8" y="1" width="5" height="5" fill="#6A8242" />
+            <rect x="1" y="8" width="5" height="5" fill="#B2C0CC" />
             <rect x="8" y="8" width="5" height="5" fill="#6E6A61" />
           </svg>
           <span>CipherHouse</span>
@@ -55,7 +55,7 @@
           <div class="stat-label">Script payers (classified)</div>
           <div class="stat-line">
             <span class="stat-value" id="kpiScriptShare">74.5%</span>
-            <span class="stat-delta delta-flat" id="deltaScript">-1.0pp 15d</span>
+            <span class="stat-spark" id="sparkScript"></span>
           </div>
           <div class="stat-sub" id="kpiScriptSub">452 of 607 classified</div>
         </div>
@@ -63,6 +63,7 @@
           <div class="stat-label">Unique payers</div>
           <div class="stat-line">
             <span class="stat-value" id="kpiPayers">1,286</span>
+            <span class="stat-spark" id="sparkPayers"></span>
           </div>
           <div class="stat-sub" id="kpiPayersSub">607 classified · 679 &le; 2 txs</div>
         </div>
@@ -70,7 +71,7 @@
           <div class="stat-label">Settlements (30d)</div>
           <div class="stat-line">
             <span class="stat-value" id="kpiPayments">8,736</span>
-            <span class="stat-delta delta-down" id="deltaPayments">-14.4% 15d</span>
+            <span class="stat-spark" id="sparkPayments"></span>
           </div>
           <div class="stat-sub" id="kpiPaymentsSub">7,724 classified · 1,012 &le; 2 txs</div>
         </div>
@@ -78,7 +79,7 @@
           <div class="stat-label">Sampled USDC</div>
           <div class="stat-line">
             <span class="stat-value" id="kpiVolume">$348.93</span>
-            <span class="stat-delta delta-down" id="deltaVolume">-75.5% 15d</span>
+            <span class="stat-spark" id="sparkVolume"></span>
           </div>
           <div class="stat-sub" id="kpiVolumeSub">Avg $0.0399 per tx</div>
         </div>
@@ -86,7 +87,7 @@
           <div class="stat-label">Agent tx share</div>
           <div class="stat-line">
             <span class="stat-value" id="kpiAgentShare">9.2%</span>
-            <span class="stat-delta delta-up" id="deltaAgent">+2.8pp 15d</span>
+            <span class="stat-spark" id="sparkAgent"></span>
           </div>
           <div class="stat-sub" id="kpiAgentSub">144 agent wallets · 11 human</div>
         </div>
@@ -99,7 +100,7 @@
       </div>
     </section>
 
-    <p class="chart-footnote" id="chartFootnote">1.14% sample of 14,750 blocks (607 classified of 1,286 payers); deltas compare last 15 days against prior 15 days; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
+    <p class="chart-footnote" id="chartFootnote">1.14% sample of 14,750 blocks (607 classified of 1,286 payers); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
 
     <section class="data-section">
       <div class="section-head">

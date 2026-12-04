@@ -3,9 +3,9 @@
     "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
 
   const CLASS_COLOR = {
-    script: "#D9913B",
-    agent: "#8FB356",
-    human: "#E06C4A",
+    script: "#E0963E",
+    agent: "#6A8242",
+    human: "#B2C0CC",
     insufficient_data: "#6E6A61",
   };
 

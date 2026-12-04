@@ -1,8 +1,8 @@
-/* CipherHouse x402 Payer Classifier — Direction B ("The explorer", dark dense Plausible/ETHBEAT)
+/* CipherHouse x402 Payer Classifier — Direction B r2 ("The explorer", dark dense Plausible/ETHBEAT)
    Color derivation (G5): Neutral carbon-charcoal canvas (#141413, zero navy/slate cast) and
-   elevated charcoal surface (#1B1A18) paired with luminance-lifted copper-ochre scripts (#D9913B),
-   olive-moss agents (#8FB356), terracotta humans (#E06C4A), and hatched charcoal gray for
-   insufficient data. Zero blue, purple, mint, oxblood, or Tailwind default scales. */
+   elevated charcoal surface (#1B1A18) paired with amber scripts (#E0963E, L=0.380), deep olive
+   agents (#6A8242 fill / #89A35B label, L=0.194), dusty slate humans (#B2C0CC, L=0.510), and
+   hatched charcoal gray for insufficient data — separated in lightness and verified under deuteranopia. */
 
 :root {
   --bg: #141413;
@@ -13,21 +13,19 @@
   --hairline: #2B2A26;
   --hairline-strong: #3A3833;
 
-  --accent: #D9913B;
-  --accent-hover: #E5A250;
+  --accent: #E0963E;
+  --accent-hover: #EBA652;
   --accent-ink: #141413;
 
-  --script: #D9913B;
-  --agent: #8FB356;
-  --human: #E06C4A;
+  --script: #E0963E;
+  --agent: #6A8242;
+  --agent-ink: #89A35B;
+  --human: #B2C0CC;
   --insuff-fill: #262522;
   --insuff-stripe: #6E6A61;
   --insuff-ink: #A39E93;
 
-  --delta-up: #8FB356;
-  --delta-down: #E06C4A;
-
-  --font-sans: "Schibsted Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Strict 5-size type scale (T3 <= 8 app, actually 5) */
@@ -72,10 +70,11 @@ a:hover {
 
 .num,
 .stat-value,
-.stat-delta,
 td.num,
 th.num {
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 0;
 }
 
 .mono {
@@ -291,9 +290,9 @@ h1 {
 
 .stat-line {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
 .stat-value {
@@ -303,14 +302,15 @@ h1 {
   line-height: 1.15;
 }
 
-.stat-delta {
-  font-size: var(--t-xs);
-  font-weight: 500;
+.stat-spark {
+  flex-shrink: 0;
 }
 
-.delta-up { color: var(--delta-up); }
-.delta-down { color: var(--delta-down); }
-.delta-flat { color: var(--ink-muted); }
+.stat-spark svg {
+  display: block;
+  width: 64px;
+  height: 18px;
+}
 
 .stat-sub {
   font-size: var(--t-xs);
@@ -445,7 +445,7 @@ h2 {
 }
 
 .class-script { color: var(--script); }
-.class-agent { color: var(--agent); }
+.class-agent { color: var(--agent-ink); }
 .class-human { color: var(--human); }
 .class-insufficient_data { color: var(--insuff-ink); }
 
@@ -751,13 +751,20 @@ h2 {
     white-space: nowrap;
   }
 
+  .dashboard-frame {
+    background: transparent;
+    border-top: 1px solid var(--hairline-strong);
+    border-bottom: 1px solid var(--hairline);
+  }
+
   .stats-strip,
   .stats-strip.cols-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 1px solid var(--hairline-strong);
   }
 
   .stat-cell {
-    padding: 10px 12px;
+    padding: 10px 10px 10px 0;
   }
 
   .stat-cell + .stat-cell {
@@ -765,11 +772,22 @@ h2 {
   }
 
   .stat-cell:nth-child(even) {
+    padding-left: 12px;
+    padding-right: 0;
     border-left: 1px solid var(--hairline);
   }
 
   .stat-cell:nth-child(n+3) {
     border-top: 1px solid var(--hairline);
+  }
+
+  .stat-cell:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    padding-right: 0;
+  }
+
+  .chart-body {
+    padding: 14px 0 10px;
   }
 
   .phone-series-strip {
