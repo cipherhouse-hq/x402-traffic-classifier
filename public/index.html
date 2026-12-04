@@ -3,108 +3,135 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>x402 Base Payer Classifier — CipherHouse</title>
-  <meta name="description" content="Public onchain analytics classifying x402 USDC payers on Base mainnet into human, agent, and script behavioral cohorts using transparent heuristics." />
+  <title>Base x402 payer traffic — CipherHouse</title>
+  <meta name="description" content="Public onchain analytics classifying x402 USDC payers on Base mainnet into human, agent, and script behaviour cohorts." />
   <link rel="canonical" href="https://cipherhouse-x402-classifier.pages.dev/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="x402 Base Payer Classifier — CipherHouse" />
-  <meta property="og:description" content="Public onchain analytics classifying x402 USDC payers on Base mainnet into human, agent, and script behavioral cohorts using transparent heuristics." />
-  <meta property="og:url" content="https://cipherhouse-x402-classifier.pages.dev/" />
-  <meta property="og:image" content="https://cipherhouse-x402-classifier.pages.dev/og-1200x630.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:site" content="@cipher__house" />
-  <meta name="twitter:title" content="x402 Base Payer Classifier — CipherHouse" />
-  <meta name="twitter:description" content="Public onchain analytics classifying x402 USDC payers on Base mainnet into human, agent, and script behavioral cohorts using transparent heuristics." />
-  <meta name="twitter:image" content="https://cipherhouse-x402-classifier.pages.dev/og-1200x630.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="site-header">
-    <div class="container header-inner">
-      <div class="brand-block">
-        <div class="brand-row">
-          <span class="brand-pill">CIPHERHOUSE</span>
-          <nav class="site-nav" aria-label="Primary">
-            <a class="nav-link active" href="/" aria-current="page">Payer Overview</a>
-            <a class="nav-link" href="/sellers">Top Sellers</a>
-          </nav>
-        </div>
-        <h1>x402 Base Payer Classifier</h1>
-        <p class="subtitle">Who actually pays through x402 on Base? Transparent behavioral heuristics from public onchain EIP-3009 USDC settlements.</p>
+    <div class="container topbar">
+      <div class="topbar-left">
+        <a class="wordmark" href="/">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <rect x="1" y="1" width="5" height="5" fill="#D9913B" />
+            <rect x="8" y="1" width="5" height="5" fill="#8FB356" />
+            <rect x="1" y="8" width="5" height="5" fill="#E06C4A" />
+            <rect x="8" y="8" width="5" height="5" fill="#6E6A61" />
+          </svg>
+          <span>CipherHouse</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link active" href="/" aria-current="page">Payer overview</a>
+          <a class="nav-link" href="/sellers">Top sellers</a>
+        </nav>
       </div>
-      <div class="header-meta">
+      <div class="topbar-right">
         <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-04 12:57:13 UTC</div>
-        <div class="meta-badge" id="windowBadge">Loading 30-day window…</div>
-        <div class="header-links">
-          <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
-          <a href="/data/payers.json" target="_blank" rel="noopener">payers.json</a>
-          <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
-          <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
-        </div>
+        <a class="btn-primary" href="/sellers">Top sellers</a>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <div class="notice-banner">
-      <strong>Heuristic Notice:</strong> Classifications (<code>human</code>, <code>agent</code>, <code>script</code>) are transparent behavioral estimates computed strictly from public Base mainnet data (wallet bytecode, non-x402 nonce, cadence, sample-scaled UTC spread, amount uniformity, and counterparty diversity). Payers with <strong>&le; 2 payments</strong> in the sample are labeled <code>insufficient_data</code> and excluded from <code>human / agent / script</code> shares. Labels are <strong>not</strong> real-world identities.
+    <div class="context-bar">
+      <div class="context-title">
+        <h1>Base x402 payer traffic</h1>
+        <p class="context-summary" id="contextSummary">74.5% of classified payers (452 / 607) behave like scripts · 1.14% sample of 14,750 blocks</p>
+      </div>
+      <div class="segmented" id="trendToggle" role="group" aria-label="Chart metric">
+        <button type="button" class="active" data-metric="payments">Settlements</button>
+        <button type="button" data-metric="volume">USDC volume</button>
+      </div>
     </div>
 
-    <section class="kpi-grid" id="kpiGrid">
-      <div class="kpi-card"><div class="kpi-label">Unique Payers</div><div class="kpi-value" id="kpiPayers">—</div><div class="kpi-sub" id="kpiPayersSub">Rolling 30d sample</div></div>
-      <div class="kpi-card"><div class="kpi-label">Verified x402 Settlements</div><div class="kpi-value" id="kpiPayments">—</div><div class="kpi-sub" id="kpiPaymentsSub">EIP-3009 USDC via facilitators</div></div>
-      <div class="kpi-card"><div class="kpi-label">Sampled USDC Volume</div><div class="kpi-value" id="kpiVolume">—</div><div class="kpi-sub" id="kpiVolumeSub">Base mainnet USDC</div></div>
-      <div class="kpi-card"><div class="kpi-label">Active Facilitators</div><div class="kpi-value" id="kpiFacilitators">—</div><div class="kpi-sub" id="kpiFacilitatorsSub">Tracked in public registry</div></div>
+    <section class="dashboard-frame" aria-label="Primary metrics and 30-day chart">
+      <div class="stats-strip">
+        <div class="stat-cell">
+          <div class="stat-label">Script payers (classified)</div>
+          <div class="stat-line">
+            <span class="stat-value" id="kpiScriptShare">74.5%</span>
+            <span class="stat-delta delta-flat" id="deltaScript">-1.0pp 15d</span>
+          </div>
+          <div class="stat-sub" id="kpiScriptSub">452 of 607 classified</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">Unique payers</div>
+          <div class="stat-line">
+            <span class="stat-value" id="kpiPayers">1,286</span>
+          </div>
+          <div class="stat-sub" id="kpiPayersSub">607 classified · 679 &le; 2 txs</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">Settlements (30d)</div>
+          <div class="stat-line">
+            <span class="stat-value" id="kpiPayments">8,736</span>
+            <span class="stat-delta delta-down" id="deltaPayments">-14.4% 15d</span>
+          </div>
+          <div class="stat-sub" id="kpiPaymentsSub">7,724 classified · 1,012 &le; 2 txs</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">Sampled USDC</div>
+          <div class="stat-line">
+            <span class="stat-value" id="kpiVolume">$348.93</span>
+            <span class="stat-delta delta-down" id="deltaVolume">-75.5% 15d</span>
+          </div>
+          <div class="stat-sub" id="kpiVolumeSub">Avg $0.0399 per tx</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">Agent tx share</div>
+          <div class="stat-line">
+            <span class="stat-value" id="kpiAgentShare">9.2%</span>
+            <span class="stat-delta delta-up" id="deltaAgent">+2.8pp 15d</span>
+          </div>
+          <div class="stat-sub" id="kpiAgentSub">144 agent wallets · 11 human</div>
+        </div>
+      </div>
+
+      <div class="chart-body">
+        <div class="phone-series-strip" id="phoneSeriesStrip"></div>
+        <div id="dailyChartWrap"></div>
+        <div class="chart-tooltip" id="chartTooltip" hidden></div>
+      </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
+    <p class="chart-footnote" id="chartFootnote">1.14% sample of 14,750 blocks (607 classified of 1,286 payers); deltas compare last 15 days against prior 15 days; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
+
+    <section class="data-section">
+      <div class="section-head">
         <div>
-          <h2>Class Breakdown (Human vs Agent vs Script)</h2>
-          <p class="panel-sub" id="classBreakdownSub">Shares of classified payers (&ge; 3 payments), settlements, and USDC volume; wallets with &le; 2 payments are excluded from behavioral shares and shown separately as <code>insufficient_data</code>.</p>
+          <h2>Class summary</h2>
+          <p class="section-sub">Classified shares exclude wallets with &le; 2 sampled payments</p>
         </div>
       </div>
-      <div class="share-bar-wrap">
-        <div class="share-bar-label" id="classifiedBarLabel">Share of Classified Settlements (excl. insufficient_data)</div>
-        <div class="share-bar" id="paymentsShareBar"></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th class="num">Payers</th>
+              <th class="num">Payer share</th>
+              <th class="num">Settlements</th>
+              <th class="num">Settlement share</th>
+              <th class="num">USDC volume</th>
+              <th class="num">Avg confidence</th>
+            </tr>
+          </thead>
+          <tbody id="classTableBody"></tbody>
+        </table>
       </div>
-      <div class="share-bar-wrap">
-        <div class="share-bar-label" id="insufficientBarLabel">Sample Coverage: Classified (&ge; 3 payments) vs Insufficient Data (&le; 2 payments)</div>
-        <div class="share-bar" id="insufficientShareBar"></div>
-      </div>
-      <div class="class-cards" id="classCards"></div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2>Daily Trend (Rolling 30 Days)</h2>
-          <p class="panel-sub">Stratified daily sample of Base x402 settlements stacked by classified payer cohort</p>
-        </div>
-        <div class="segmented" id="trendToggle">
-          <button type="button" class="active" data-metric="payments">Payments</button>
-          <button type="button" data-metric="volume">USDC Volume</button>
-        </div>
-      </div>
-      <div class="legend">
-        <span><i class="dot dot-human"></i>Human</span>
-        <span><i class="dot dot-agent"></i>Agent</span>
-        <span><i class="dot dot-script"></i>Script</span>
-        <span><i class="dot dot-insufficient_data"></i>Insufficient Data (&le; 2 txs)</span>
-      </div>
-      <div class="chart-wrap" id="dailyChartWrap"></div>
-      <div class="chart-tooltip" id="chartTooltip" hidden></div>
-    </section>
-
-    <section class="grid-2">
-      <div class="panel">
-        <div class="panel-head">
+    <section class="split-grid">
+      <div class="data-section">
+        <div class="section-head">
           <div>
-            <h2>Facilitator Breakdown</h2>
-            <p class="panel-sub">Settlements attributed to known x402 relayers</p>
+            <h2>Facilitators</h2>
+            <p class="section-sub">30d trend sparkline coloured by dominant class</p>
           </div>
         </div>
         <div class="table-wrap">
@@ -112,10 +139,10 @@
             <thead>
               <tr>
                 <th>Facilitator</th>
-                <th class="num">Payments</th>
+                <th>30d trend</th>
+                <th class="num">Settlements</th>
                 <th class="num">USDC</th>
-                <th class="num">Payers</th>
-                <th>Class Split</th>
+                <th>Class mix</th>
               </tr>
             </thead>
             <tbody id="facilitatorTableBody"></tbody>
@@ -123,22 +150,22 @@
         </div>
       </div>
 
-      <div class="panel">
-        <div class="panel-head">
+      <div class="data-section">
+        <div class="section-head">
           <div>
-            <h2>Top Resources (<code>payTo</code>) by Class</h2>
-            <p class="panel-sub">Top Base recipient addresses receiving x402 USDC</p>
+            <h2>Top sellers</h2>
+            <p class="section-sub">30d trend sparkline coloured by dominant class</p>
           </div>
-          <a class="panel-action" href="/sellers">Full seller ranking</a>
+          <a class="section-link" href="/sellers">Full seller ranking</a>
         </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>payTo Address</th>
+                <th>Seller</th>
+                <th>30d trend</th>
                 <th>Dominant</th>
-                <th class="num">Payments</th>
-                <th class="num">USDC</th>
+                <th class="num">Settlements</th>
                 <th class="num">Payers</th>
               </tr>
             </thead>
@@ -148,38 +175,40 @@
       </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
+    <section class="data-section" id="payers">
+      <div class="section-head">
         <div>
-          <h2>Classified Payer Explorer</h2>
-          <p class="panel-sub">Inspect individual payer wallets, heuristic confidence, and triggered behavioral signals</p>
+          <h2>Payer explorer</h2>
+          <p class="section-sub">Filter sampled Base wallets by behavioural class, facilitator, or address</p>
         </div>
-        <div class="filters">
-          <select id="filterClass" aria-label="Filter by class">
-            <option value="all">All Classes</option>
-            <option value="human">Human</option>
-            <option value="agent">Agent</option>
-            <option value="script">Script</option>
-            <option value="insufficient_data">Insufficient Data (&le; 2 txs)</option>
-          </select>
+      </div>
+      <div class="explorer-controls">
+        <div class="filter-chips" id="classFilterChips" role="group" aria-label="Filter payers by class">
+          <button type="button" class="filter-chip active" data-class="all">All</button>
+          <button type="button" class="filter-chip" data-class="script">Script</button>
+          <button type="button" class="filter-chip" data-class="agent">Agent</button>
+          <button type="button" class="filter-chip" data-class="human">Human</button>
+          <button type="button" class="filter-chip" data-class="insufficient_data">Insufficient data</button>
+        </div>
+        <div class="explorer-inputs">
           <select id="filterFacilitator" aria-label="Filter by facilitator">
-            <option value="all">All Facilitators</option>
+            <option value="all">All facilitators</option>
           </select>
-          <input id="filterSearch" type="search" placeholder="Filter 0x address…" aria-label="Search address" />
+          <input id="filterSearch" type="search" placeholder="Search 0x address" aria-label="Search address" />
         </div>
       </div>
       <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th>Payer Address</th>
+              <th>Payer address</th>
               <th>Class</th>
               <th class="num">Conf.</th>
               <th class="num">Payments</th>
               <th class="num">USDC</th>
-              <th>Wallet / Nonce</th>
+              <th>Wallet</th>
               <th>Facilitator</th>
-              <th>Heuristic Signals</th>
+              <th>Signals</th>
             </tr>
           </thead>
           <tbody id="payersTableBody"></tbody>
@@ -188,37 +217,58 @@
       <div class="table-footer" id="payersFooter"></div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
+    <section class="data-section" id="methodology">
+      <div class="section-head">
         <div>
-          <h2>Methodology &amp; Heuristic Rule Set</h2>
-          <p class="panel-sub">Open, reproducible ruleset — zero private data, zero offchain identity linkage</p>
+          <h2>Methodology</h2>
+          <p class="section-sub">Reproducible heuristic rules over public Base mainnet EIP-3009 USDC logs</p>
         </div>
       </div>
-      <div class="method-grid">
-        <div class="method-box">
-          <h3>1. Onchain Data &amp; Facilitator Attribution</h3>
-          <p id="methodDataText"></p>
+      <div class="method-columns">
+        <div class="method-block">
+          <h3>Stratified Base mainnet sample</h3>
+          <p id="methodDataText">59 windows of 250 blocks (14,750 blocks, 1.14% coverage) across the rolling 30-day period, matching USDC AuthorizationUsed logs routed through 31 registered x402 facilitators (129 relayer addresses).</p>
         </div>
-        <div class="method-box">
-          <h3>2. Confidence Calibration, Insufficient Data &amp; Scaled UTC Spread</h3>
-          <p id="methodCalibrationText">Payers with <code>&le; 2</code> sampled payments are assigned <code>insufficient_data</code> and excluded from <code>human / agent / script</code> shares so one-off wallets do not inflate human counts. Classified payers (&ge; 3 payments) start with neutral prior scores across <code>human</code>, <code>agent</code>, and <code>script</code> and receive additive weights from 6 signals. Heuristic 4 (24/7 UTC hour spread) scales to the number of distinct UTC hours <code>H</code> actually covered by the sample: <code>distinct_utc_hours &ge; min(H, max(4, ceil(0.60 * H)))</code> with <code>payments &ge; 6</code>.</p>
+        <div class="method-block">
+          <h3>Minimum sample gate and scoring</h3>
+          <p id="methodCalibrationText">Wallets with 2 or fewer sampled payments stay in insufficient data and are excluded from human, agent, and script percentage shares. Classified wallets accumulate additive weights from six onchain signals, including UTC hour spread scaled to sampled hours.</p>
         </div>
       </div>
-      <div class="rules-grid" id="rulesGrid"></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Signal</th>
+              <th>Rule</th>
+            </tr>
+          </thead>
+          <tbody id="rulesTableBody"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>CipherHouse — Public Onchain Analytics</span>
-      <span class="footer-links">
-        <a href="https://github.com/cipherhouse-hq" target="_blank" rel="noopener noreferrer">GitHub</a> ·
-        <a href="https://x.com/cipher__house" target="_blank" rel="noopener noreferrer">@cipher__house</a> ·
-        <a href="https://cipherhouse-hq.github.io/" target="_blank" rel="noopener noreferrer">Hub</a> ·
-        <a href="https://github.com/cipherhouse-hq/x402-traffic-classifier/issues" target="_blank" rel="noopener noreferrer">Contact</a>
-      </span>
-      <span id="footerMeta">Base Mainnet · USDC EIP-3009 · No Wallet Connect · No Token</span>
+    <div class="container footer-grid">
+      <div class="footer-row">
+        <span>CipherHouse — Public onchain analytics for Base x402 settlements</span>
+        <span class="footer-links">
+          <a href="https://github.com/cipherhouse-hq" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://x.com/cipher__house" target="_blank" rel="noopener noreferrer">@cipher__house</a>
+          <a href="https://cipherhouse-hq.github.io/" target="_blank" rel="noopener noreferrer">Hub</a>
+          <a href="https://github.com/cipherhouse-hq/x402-traffic-classifier/issues" target="_blank" rel="noopener noreferrer">Contact</a>
+        </span>
+      </div>
+      <div class="footer-row">
+        <span class="footer-links">
+          <span>Data and API:</span>
+          <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
+          <a href="/data/payers.json" target="_blank" rel="noopener">payers.json</a>
+          <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
+          <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
+        </span>
+        <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v1.1.0</span>
+      </div>
     </div>
   </footer>
 

@@ -3,159 +3,162 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Top Base x402 Sellers — Real Customers vs Scripts | CipherHouse</title>
-  <meta name="description" content="Public ranking of top Base mainnet x402 sellers (payTo addresses) by distinct payers, human-like vs agent-like vs script-like customer mix, settlements, and USDC volume." />
+  <title>Top Base x402 sellers — CipherHouse</title>
+  <meta name="description" content="Public ranking of Base mainnet x402 sellers by distinct payers, behavioural payer mix, settlements, and USDC volume." />
   <link rel="canonical" href="https://cipherhouse-x402-classifier.pages.dev/sellers" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="Top Base x402 Sellers — Real Customers vs Scripts | CipherHouse" />
-  <meta property="og:description" content="Public ranking of top Base mainnet x402 sellers (payTo addresses) by distinct payers, human-like vs agent-like vs script-like customer mix, settlements, and USDC volume." />
-  <meta property="og:url" content="https://cipherhouse-x402-classifier.pages.dev/sellers" />
-  <meta property="og:image" content="https://cipherhouse-x402-classifier.pages.dev/og-1200x630.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:site" content="@cipher__house" />
-  <meta name="twitter:title" content="Top Base x402 Sellers — Real Customers vs Scripts | CipherHouse" />
-  <meta name="twitter:description" content="Public ranking of top Base mainnet x402 sellers (payTo addresses) by distinct payers, human-like vs agent-like vs script-like customer mix, settlements, and USDC volume." />
-  <meta name="twitter:image" content="https://cipherhouse-x402-classifier.pages.dev/og-1200x630.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="site-header">
-    <div class="container header-inner">
-      <div class="brand-block">
-        <div class="brand-row">
-          <span class="brand-pill">CIPHERHOUSE</span>
-          <nav class="site-nav" aria-label="Primary">
-            <a class="nav-link" href="/">Payer Overview</a>
-            <a class="nav-link active" href="/sellers" aria-current="page">Top Sellers</a>
-          </nav>
-        </div>
-        <h1>Top Base x402 Sellers</h1>
-        <p class="subtitle">Public ranking of Base mainnet x402 sellers (<code>payTo</code> addresses) by distinct payers, showing how much of each seller's traffic looks human-like, agent-like, or script-like.</p>
+    <div class="container topbar">
+      <div class="topbar-left">
+        <a class="wordmark" href="/">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <rect x="1" y="1" width="5" height="5" fill="#D9913B" />
+            <rect x="8" y="1" width="5" height="5" fill="#8FB356" />
+            <rect x="1" y="8" width="5" height="5" fill="#E06C4A" />
+            <rect x="8" y="8" width="5" height="5" fill="#6E6A61" />
+          </svg>
+          <span>CipherHouse</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="/">Payer overview</a>
+          <a class="nav-link active" href="/sellers" aria-current="page">Top sellers</a>
+        </nav>
       </div>
-      <div class="header-meta">
+      <div class="topbar-right">
         <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-04 12:57:13 UTC</div>
-        <div class="meta-badge" id="windowBadge">Loading 30-day window…</div>
-        <div class="header-links">
-          <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
-          <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
-          <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
-        </div>
+        <a class="btn-primary" href="/">Payer overview</a>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <section class="kpi-grid" aria-label="Seller ranking summary">
-      <div class="kpi-card">
-        <div class="kpi-label">Ranked Sellers</div>
-        <div class="kpi-value" id="kpiRanked">—</div>
-        <div class="kpi-sub" id="kpiRankedSub">Minimum 5 distinct payers</div>
+    <div class="context-bar">
+      <div class="context-title">
+        <h1>Top Base x402 sellers</h1>
+        <p class="context-summary" id="sellersDeck">13 sellers with &ge; 5 distinct payers out of 172 observed · 1.14% sample of 14,750 blocks</p>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Named in Directories</div>
-        <div class="kpi-value" id="kpiNamed">—</div>
-        <div class="kpi-sub" id="kpiNamedSub">Public x402 manifests &amp; Bazaar</div>
+      <div class="explorer-inputs">
+        <div class="segmented" id="sellerSortToggle" role="group" aria-label="Sort sellers">
+          <button type="button" class="active" data-sort="payers">Distinct payers</button>
+          <button type="button" data-sort="human">Human-like share</button>
+        </div>
+        <div class="segmented" id="shareBasisToggle" role="group" aria-label="Share basis">
+          <button type="button" class="active" data-basis="payers">Payer mix</button>
+          <button type="button" data-basis="settlements">Settlement mix</button>
+        </div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Ranked Settlements</div>
-        <div class="kpi-value" id="kpiSettlements">—</div>
-        <div class="kpi-sub" id="kpiSettlementsSub">Across displayed top sellers</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Ranked USDC Volume</div>
-        <div class="kpi-value" id="kpiVolume">—</div>
-        <div class="kpi-sub" id="kpiVolumeSub">Base mainnet EIP-3009 USDC</div>
+    </div>
+
+    <section class="dashboard-frame" aria-label="Seller ranking summary">
+      <div class="stats-strip cols-4">
+        <div class="stat-cell">
+          <div class="stat-label">Ranked sellers</div>
+          <div class="stat-line"><span class="stat-value" id="kpiRanked">13</span></div>
+          <div class="stat-sub" id="kpiRankedSub">Minimum 5 distinct payers</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">Named in directories</div>
+          <div class="stat-line"><span class="stat-value" id="kpiNamed">7</span></div>
+          <div class="stat-sub" id="kpiNamedSub">Public x402 manifests and Bazaar</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">Ranked settlements</div>
+          <div class="stat-line"><span class="stat-value" id="kpiSettlements">7,450</span></div>
+          <div class="stat-sub" id="kpiSettlementsSub">Across displayed top sellers</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label">Ranked USDC volume</div>
+          <div class="stat-line"><span class="stat-value" id="kpiVolume">$128.30</span></div>
+          <div class="stat-sub" id="kpiVolumeSub">Base mainnet EIP-3009 USDC</div>
+        </div>
       </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
+    <section class="data-section">
+      <div class="section-head">
         <div>
-          <h2>Top 25 Base x402 Sellers</h2>
-          <p class="panel-sub" id="rankingSub">Showing sellers with at least 5 distinct payers in the rolling 30-day sample.</p>
-        </div>
-        <div class="controls-row">
-          <div class="segmented" id="sellerSortToggle" role="group" aria-label="Sort sellers">
-            <button type="button" class="active" data-sort="payers">Distinct Payers</button>
-            <button type="button" data-sort="human">Human-like Share</button>
-          </div>
-          <div class="segmented" id="shareBasisToggle" role="group" aria-label="Share basis">
-            <button type="button" class="active" data-basis="payers">Payer Mix</button>
-            <button type="button" data-basis="settlements">Settlement Mix</button>
-          </div>
+          <h2>Seller leaderboard</h2>
+          <p class="section-sub">30-day sparkline coloured by dominant class, with stacked class bar per seller</p>
         </div>
       </div>
-
-      <div class="legend">
-        <span><i class="dot dot-human"></i>Human-like</span>
-        <span><i class="dot dot-agent"></i>Agent-like</span>
-        <span><i class="dot dot-script"></i>Script-like</span>
-        <span><i class="dot dot-insufficient_data"></i>Insufficient Data (&le; 2 txs)</span>
-      </div>
-
       <div class="table-wrap">
-        <table class="data-table seller-table">
+        <table class="data-table">
           <thead>
             <tr>
               <th>#</th>
-              <th>Seller (<code>payTo</code>)</th>
-              <th class="num">Distinct Payers</th>
+              <th>Seller</th>
+              <th>30d trend</th>
+              <th class="num">Payers</th>
               <th class="num">Human-like</th>
-              <th id="mixColHeader">Payer Mix (H / A / S / Insuff)</th>
+              <th id="mixColHeader">Payer class bar</th>
               <th class="num">Settlements</th>
-              <th class="num">USDC Volume</th>
-              <th>First / Last Seen</th>
+              <th class="num">USDC</th>
+              <th>Active window</th>
             </tr>
           </thead>
           <tbody id="sellersTableBody">
-            <tr><td colspan="8" class="panel-sub">Loading seller ranking…</td></tr>
+            <tr><td colspan="9">Loading seller ranking…</td></tr>
           </tbody>
         </table>
       </div>
       <div class="table-footer" id="sellersFooter"></div>
     </section>
 
-    <section class="panel" id="method">
-      <div class="panel-head">
+    <section class="data-section" id="method">
+      <div class="section-head">
         <div>
-          <h2>Method and Limits</h2>
-          <p class="panel-sub">What this ranking measures and what it does not claim</p>
+          <h2>Method and limits</h2>
+          <p class="section-sub">What this ranking measures and what it does not claim</p>
         </div>
       </div>
-      <div class="method-prose">
-        <div class="method-box">
-          <h3>Heuristic classification, not ground truth</h3>
-          <p>Each payer wallet is grouped into <code>human-like</code>, <code>agent-like</code>, <code>script-like</code>, or <code>insufficient_data</code> using transparent rules over public wallet bytecode, non-x402 Base nonce, payment cadence, UTC hour spread, amount uniformity, and counterparty diversity. Payers with 2 or fewer sampled payments stay in <code>insufficient_data</code> so one-off wallets do not inflate any cohort. See the <a href="/">Payer Overview</a> for the full rule set.</p>
+      <div class="method-columns">
+        <div class="method-block">
+          <h3>Behaviour estimates, not identities</h3>
+          <p>Each payer wallet is grouped into human, agent, script, or insufficient data using public rules over wallet bytecode, non-x402 Base nonce, payment cadence, UTC hour spread, amount uniformity, and counterparty diversity. Wallets with 2 or fewer sampled payments stay in insufficient data. See the <a href="/">payer overview</a> for the full rule set.</p>
         </div>
-        <div class="method-box">
-          <h3>'Script-like' is not an accusation</h3>
-          <p>Automated polling scripts, cron jobs, health probes, and trading or data pipelines are normal, legitimate x402 callers. A high script-like share describes how callers send payments — it does not imply wash trading, abuse, or low quality, and it is never a judgment on the seller.</p>
+        <div class="method-block">
+          <h3>Automated callers are normal x402 traffic</h3>
+          <p>Polling scripts, scheduled jobs, health probes, and trading or data pipelines are ordinary x402 callers. A high script-like share describes payment cadence rather than seller quality.</p>
         </div>
-        <div class="method-box">
-          <h3>Public chain data only</h3>
-          <p id="methodChainText">All counts come strictly from public Base mainnet USDC EIP-3009 <code>AuthorizationUsed</code> logs routed through registered x402 facilitators in a rolling 30-day stratified block sample. No private logs, offchain identity links, or user data are collected. Outbound link clicks are counted anonymously as totals only.</p>
+        <div class="method-block">
+          <h3>Public Base mainnet logs only</h3>
+          <p id="methodChainText">All counts come from public Base mainnet USDC EIP-3009 AuthorizationUsed logs routed through registered x402 facilitators in a rolling 30-day stratified block sample. Outbound clicks are counted anonymously as totals.</p>
         </div>
-        <div class="method-box">
-          <h3>Minimum payer floor and seller names</h3>
-          <p id="methodFilterText">Sellers with fewer than 5 distinct payers in the sample are hidden to cut single-wallet test noise, and at most the top 25 are shown. Where a <code>payTo</code> address appears in public x402 manifests or directories (such as Coinbase CDP x402 Bazaar), we show its listed name and link; all other addresses link directly to Basescan.</p>
+        <div class="method-block">
+          <h3>Minimum payer floor and names</h3>
+          <p id="methodFilterText">Sellers with fewer than 5 distinct payers in the sample are hidden to cut single-wallet test noise, and at most the top 25 are shown. Addresses listed in public x402 directories show their directory name and link; all others link to Basescan.</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>CipherHouse — Public Onchain Analytics</span>
-      <span class="footer-links">
-        <a href="https://github.com/cipherhouse-hq" target="_blank" rel="noopener noreferrer">GitHub</a> ·
-        <a href="https://x.com/cipher__house" target="_blank" rel="noopener noreferrer">@cipher__house</a> ·
-        <a href="https://cipherhouse-hq.github.io/" target="_blank" rel="noopener noreferrer">Hub</a> ·
-        <a href="https://github.com/cipherhouse-hq/x402-traffic-classifier/issues" target="_blank" rel="noopener noreferrer">Contact</a>
-      </span>
-      <span id="footerMeta">Base Mainnet · USDC EIP-3009 · No Wallet Connect · No Token</span>
+    <div class="container footer-grid">
+      <div class="footer-row">
+        <span>CipherHouse — Public onchain analytics for Base x402 settlements</span>
+        <span class="footer-links">
+          <a href="https://github.com/cipherhouse-hq" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://x.com/cipher__house" target="_blank" rel="noopener noreferrer">@cipher__house</a>
+          <a href="https://cipherhouse-hq.github.io/" target="_blank" rel="noopener noreferrer">Hub</a>
+          <a href="https://github.com/cipherhouse-hq/x402-traffic-classifier/issues" target="_blank" rel="noopener noreferrer">Contact</a>
+        </span>
+      </div>
+      <div class="footer-row">
+        <span class="footer-links">
+          <span>Data and API:</span>
+          <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
+          <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
+          <a href="/data/payers.json" target="_blank" rel="noopener">payers.json</a>
+          <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
+        </span>
+        <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v1.1.0</span>
+      </div>
     </div>
   </footer>
 
