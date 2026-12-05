@@ -14,6 +14,7 @@
     payers: [],
     sellersByAddr: new Map(),
     metric: "payments",
+    monthlyMetric: "settlements",
     classFilter: "all",
     facilitatorFilter: "all",
     searchQuery: "",
@@ -397,6 +398,240 @@
     });
   }
 
+  function fmtMonthShort(ym, isPartial, includeYear) {
+    const [y, m] = String(ym || "").split("-").map(Number);
+    const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    if (!y || !m) return String(ym || "");
+    const base = includeYear ? `${names[m - 1]} '${String(y).slice(-2)}` : names[m - 1];
+    return isPartial ? `${base}*` : base;
+  }
+
+  function renderMonthlyChart() {
+    const section = document.getElementById("monthlyTrendSection");
+    const wrap = document.getElementById("monthlyChartWrap");
+    const tooltip = document.getElementById("monthlyChartTooltip");
+    const phoneStrip = document.getElementById("monthlyPhoneStrip");
+    const subEl = document.getElementById("monthlyTrendSub");
+    const footEl = document.getElementById("monthlyChartFootnote");
+    if (!section || !wrap || !state.dashboard) return;
+
+    const months = Array.isArray(state.dashboard.monthly_trend) ? state.dashboard.monthly_trend : [];
+    if (!months.length) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+
+    const isPayers = state.monthlyMetric === "payers";
+    const sharesKey = isPayers ? "payer_shares_all" : "settlement_shares_all";
+    const clsSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_classified";
+    const countsKey = isPayers ? "payer_counts" : "settlement_counts";
+    const order = ["script", "agent", "human", "insufficient_data"];
+
+    if (subEl) {
+      subEl.textContent = isPayers
+        ? "Monthly share of all sampled Base x402 payers by behavioural class"
+        : "Monthly share of all sampled Base x402 settlements by behavioural class";
+    }
+
+    const latest = months[months.length - 1];
+    const latestShares = latest[sharesKey] || {};
+    if (phoneStrip) {
+      phoneStrip.innerHTML = order
+        .map(
+          (id) =>
+            `<span class="class-label class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPct(latestShares[id] || 0)}</span>`
+        )
+        .join("");
+    }
+
+    if (footEl) {
+      const closedCount = months.filter((m) => !m.is_partial).length;
+      const partial = months.find((m) => m.is_partial);
+      const partialNote = partial
+        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} classified of ${fmtInt(partial.unique_payers)} payers).`
+        : "";
+      footEl.textContent =
+        `${closedCount} closed months sample 3,750 Base blocks each (15 × 250 stratified); ${partialNote} ` +
+        `Heuristic estimate, not an accusation.`;
+    }
+
+    const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
+    const isPhone = containerW <= 600;
+    const W = containerW;
+    const H = isPhone ? 256 : 292;
+    const margin = isPhone
+      ? { top: 14, right: 8, bottom: 56, left: 38 }
+      : { top: 16, right: 176, bottom: 54, left: 48 };
+    const plotW = W - margin.left - margin.right;
+    const plotH = H - margin.top - margin.bottom;
+
+    const yAt = (share) => margin.top + plotH - Math.max(0, Math.min(1, share)) * plotH;
+    const yTicks = [0, 0.25, 0.5, 0.75, 1];
+    const gridLines = yTicks
+      .map((v) => {
+        const y = yAt(v).toFixed(1);
+        return `<line x1="${margin.left}" y1="${y}" x2="${W - margin.right}" y2="${y}" stroke="#2B2A26" stroke-width="1" />
+          <text x="${margin.left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" fill="#B5B0A4" font-size="${isPhone ? 11 : 12}" font-family="Instrument Sans, sans-serif">${Math.round(v * 100)}%</text>`;
+      })
+      .join("");
+
+    const slotW = plotW / months.length;
+    const barW = isPhone ? Math.min(34, Math.max(22, slotW * 0.68)) : Math.min(76, Math.max(38, slotW * 0.54));
+
+    const barGroups = months
+      .map((m, i) => {
+        const cx = margin.left + slotW * (i + 0.5);
+        const x = cx - barW / 2;
+        const shares = m[sharesKey] || {};
+        let acc = 0;
+        const segs = [];
+        const directLbls = [];
+
+        for (const id of order) {
+          const val = Number(shares[id] || 0);
+          const y0 = yAt(acc);
+          const y1 = yAt(acc + val);
+          const segH = Math.max(0, y0 - y1);
+          acc += val;
+
+          const fill = id === "insufficient_data" ? "url(#hatch-monthly-insuff)" : CLASS_META[id].color;
+          const opacity = id === "insufficient_data" ? "1" : "0.86";
+          const stroke = id === "insufficient_data" ? "#6E6A61" : "#141413";
+          if (segH > 0.4) {
+            segs.push(
+              `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${barW.toFixed(1)}" height="${segH.toFixed(1)}" fill="${fill}" fill-opacity="${opacity}" stroke="${stroke}" stroke-width="0.75" />`
+            );
+          }
+
+          const minH = isPhone ? 18 : 20;
+          if (segH >= minH && val >= 0.075) {
+            const midY = (y0 + y1) / 2 + 4;
+            const txt = isPhone ? `${Math.round(val * 100)}%` : fmtPct(val, 1);
+            if (id === "insufficient_data") {
+              directLbls.push(
+                `<text x="${cx.toFixed(1)}" y="${midY.toFixed(1)}" text-anchor="middle" fill="#EDEAE2" stroke="#141413" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" font-size="${isPhone ? 11 : 12}" font-weight="500" font-family="Instrument Sans, sans-serif">${txt}</text>`
+              );
+            } else {
+              const txtFill = id === "agent" ? "#EDEAE2" : "#141413";
+              directLbls.push(
+                `<text x="${cx.toFixed(1)}" y="${midY.toFixed(1)}" text-anchor="middle" fill="${txtFill}" font-size="${isPhone ? 11 : 12}" font-weight="600" font-family="Instrument Sans, sans-serif">${txt}</text>`
+              );
+            }
+          }
+        }
+
+        const mLbl = fmtMonthShort(m.month, m.is_partial, !isPhone);
+        const blkLbl = isPhone ? `${(m.blocks_sampled / 1000).toFixed(1)}k b` : `${fmtInt(m.blocks_sampled)} blk`;
+        const clsLbl = isPhone
+          ? `${fmtInt(m.classified_payers)} cls`
+          : `${fmtInt(m.classified_payers)} cls / ${fmtInt(m.unique_payers)} p`;
+        const subFontSize = isPhone ? 11 : 12;
+
+        return `<g class="monthly-bar-group" data-midx="${i}" tabindex="0" role="button" aria-label="${esc(m.month)} monthly breakdown">
+          ${segs.join("")}
+          <rect class="monthly-bar-outline" x="${x.toFixed(1)}" y="${margin.top}" width="${barW.toFixed(1)}" height="${plotH}" fill="transparent" stroke="transparent" stroke-width="1.2" />
+          ${directLbls.join("")}
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 17).toFixed(1)}" text-anchor="middle" fill="#EDEAE2" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${esc(mLbl)}</text>
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(blkLbl)}</text>
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 48).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(clsLbl)}</text>
+        </g>`;
+      })
+      .join("");
+
+    let rightLabels = "";
+    if (!isPhone && months.length > 0) {
+      let acc = 0;
+      const rawLabels = order.map((id) => {
+        const val = Number(latestShares[id] || 0);
+        const midY = yAt(acc + val / 2);
+        acc += val;
+        return {
+          id,
+          targetY: midY,
+          y: midY,
+          text: `${CLASS_META[id].label} · ${fmtPct(val)}`,
+          ink: CLASS_META[id].ink,
+          color: CLASS_META[id].color,
+        };
+      });
+      rawLabels.sort((a, b) => a.targetY - b.targetY);
+      const minGap = 22;
+      for (let i = 1; i < rawLabels.length; i++) {
+        if (rawLabels[i].y < rawLabels[i - 1].y + minGap) rawLabels[i].y = rawLabels[i - 1].y + minGap;
+      }
+      const maxLabelY = margin.top + plotH - 4;
+      if (rawLabels[rawLabels.length - 1].y > maxLabelY) {
+        rawLabels[rawLabels.length - 1].y = maxLabelY;
+        for (let i = rawLabels.length - 2; i >= 0; i--) {
+          if (rawLabels[i].y > rawLabels[i + 1].y - minGap) rawLabels[i].y = rawLabels[i + 1].y - minGap;
+        }
+      }
+      const xEnd = W - margin.right;
+      const lastBarRight = margin.left + slotW * (months.length - 0.5) + barW / 2;
+      rightLabels = rawLabels
+        .map((lb) => {
+          const swatchFill = lb.id === "insufficient_data" ? "url(#hatch-monthly-insuff)" : lb.color;
+          return `<line x1="${lastBarRight.toFixed(1)}" y1="${lb.targetY.toFixed(1)}" x2="${(xEnd + 10).toFixed(1)}" y2="${lb.y.toFixed(1)}" stroke="#4A4740" stroke-width="1" />
+            <rect x="${(xEnd + 14).toFixed(1)}" y="${(lb.y - 5).toFixed(1)}" width="8" height="8" fill="${swatchFill}" stroke="${lb.id === "insufficient_data" ? "#6E6A61" : "none"}" />
+            <text x="${(xEnd + 27).toFixed(1)}" y="${(lb.y + 3).toFixed(1)}" fill="${lb.ink}" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${lb.text}</text>`;
+        })
+        .join("");
+    }
+
+    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="100% stacked monthly share chart of Base x402 ${isPayers ? "payers" : "settlements"} by behavioural class">
+      <defs>
+        <pattern id="hatch-monthly-insuff" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="#262522" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#6E6A61" stroke-width="2" />
+        </pattern>
+      </defs>
+      ${gridLines}
+      ${barGroups}
+      ${rightLabels}
+    </svg>`;
+
+    const showTip = (idx) => {
+      const m = months[idx];
+      if (!m || !tooltip) return;
+      const shares = m[sharesKey] || {};
+      const clsShares = m[clsSharesKey] || {};
+      const counts = m[countsKey] || {};
+      const unit = isPayers ? "payers" : "txs";
+      const cx = margin.left + slotW * (idx + 0.5);
+      const rowsHtml = order
+        .slice()
+        .reverse()
+        .map((id) => {
+          const allPct = fmtPct(shares[id] || 0);
+          const cnt = fmtInt(counts[id] || 0);
+          const clsExtra = id !== "insufficient_data" ? ` (${fmtPct(clsShares[id] || 0)} cls)` : "";
+          return `<div>${CLASS_META[id].label}: ${allPct} · ${cnt} ${unit}${clsExtra}</div>`;
+        })
+        .join("");
+      tooltip.innerHTML =
+        `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${fmtInt(m.blocks_sampled)} blk</div>` +
+        `<div>${fmtInt(m.classified_payers)} classified / ${fmtInt(m.unique_payers)} payers · ${fmtInt(m.total_payments)} txs</div>` +
+        rowsHtml;
+      tooltip.hidden = false;
+      const tipW = 240;
+      const leftPos = cx > W * 0.55 ? Math.max(8, cx - tipW - 10) : Math.min(W - tipW - 8, cx + 14);
+      tooltip.style.left = `${leftPos}px`;
+      tooltip.style.top = `${margin.top + 6}px`;
+    };
+
+    wrap.querySelectorAll(".monthly-bar-group").forEach((grp) => {
+      const idx = Number(grp.getAttribute("data-midx"));
+      grp.addEventListener("mouseenter", () => showTip(idx));
+      grp.addEventListener("focus", () => showTip(idx));
+      grp.addEventListener("click", () => showTip(idx));
+    });
+
+    wrap.addEventListener("mouseleave", () => {
+      if (tooltip) tooltip.hidden = true;
+    });
+  }
+
   function renderClassTable() {
     const tbody = document.getElementById("classTableBody");
     if (!tbody) return;
@@ -537,6 +772,17 @@
       });
     }
 
+    const monthlyToggle = document.getElementById("monthlyMetricToggle");
+    if (monthlyToggle) {
+      monthlyToggle.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.monthlyMetric = btn.getAttribute("data-monthly-metric") || "settlements";
+          monthlyToggle.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+          renderMonthlyChart();
+        });
+      });
+    }
+
     const chips = document.getElementById("classFilterChips");
     if (chips) {
       chips.querySelectorAll("button").forEach((btn) => {
@@ -576,7 +822,10 @@
     let resizeTimer;
     window.addEventListener("resize", () => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => renderStackedChart(), 120);
+      resizeTimer = setTimeout(() => {
+        renderStackedChart();
+        renderMonthlyChart();
+      }, 120);
     });
   }
 
@@ -597,6 +846,7 @@
 
     renderHeaderAndStats();
     renderStackedChart();
+    renderMonthlyChart();
     renderClassTable();
     renderFacilitatorsAndSellers();
     bindControls();

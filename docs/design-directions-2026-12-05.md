@@ -158,12 +158,35 @@ Measured via Chromium (`User-Agent: CipherHouse-DesignAuditBot/1.0`) at `1440×9
 | C2 | PASS | `gradients: 0`, `shadows: 0`, `glows: 0`. |
 | K1 | PASS | `h1` is 4 words (`Base x402 payer traffic`), paired with concise quantitative summary (`74.5% of classified payers (452 / 607) behave like scripts`). |
 | K2 | PASS | 6+ concrete details in first viewport (`74.5%`, `1,286`, `8,736`, `$348.93`, `-14.4% 15d`, `1.14% sample of 14,750 blocks`). |
-| K3 | PASS | `forbidden: []`. |
-| K4 | PASS | Direct factual workspace title and quantitative deltas. |
-| K5 | PASS | Zero filler icons; every visual is live data (stacked chart, per-row 30d sparklines, stacked class bars). |
+| K3 | PASS | `forbidden: []` (no hollow or vouching copy; `100%` appears only as the SVG Y-axis tick on the monthly share chart). |
+| K4 | PASS | Direct factual workspace title and quantitative monthly/30d series. |
+| K5 | PASS | Zero filler icons; every visual is live data (30d stacked area chart, 7-month stacked share chart, per-row 30d sparklines, stacked class bars). |
+| P1 | PASS | Personality brief ("The explorer" — calm, instrument-grade dark analytics terminal for Base/x402 builders and researchers) is delivered in the first viewport: neutral carbon-charcoal `#141413` canvas, unslashed tabular `Instrument Sans`, hairline-only stats strip with 30d sparklines, and direct-labelled charts. |
+| P2 | PASS | Distinct from every sibling CipherHouse product (SR1, USDC statement, Tax A/B/C): swapping another CipherHouse logo onto this neutral-charcoal amber/olive/slate telemetry workspace with live x402 stacked charts and per-facilitator sparklines would immediately feel out of place. |
 
 ### Critique Pass (Direction B)
-1. **Squint:** Yes — the unified top stats strip and large stacked area chart dominate the charcoal canvas immediately.
-2. **Delete test:** Yes — every hairline rule separates distinct metrics or rows, and every color maps strictly to a payer class or 15d delta.
-3. **Real content stress:** Yes — dense tables, `0x` addresses, sparklines, and 390px phone chart fit cleanly with `overflowX: false` and `12px` labels.
+1. **Squint:** Yes — the unified top stats strip and large 30-day stacked area chart dominate the charcoal canvas immediately, followed cleanly by the monthly share trend bars below the hairline.
+2. **Delete test:** Yes — every hairline rule separates distinct metrics or rows, and every color maps strictly to a payer class (amber script, olive agent, dusty slate human, hatched charcoal insufficient data).
+3. **Real content stress:** Yes — dense tables, `0x` addresses, sparklines, 7-month sample captions (`3,750 blk`, `230 cls / 599 p`), and both 390px charts fit cleanly with `overflowX: false`, `monthlyOverlaps: 0`, and `11px`–`12px` SVG labels.
 4. **Domain:** Yes — reads as a purpose-built Plausible/ETHBEAT-style onchain analytics terminal rather than a generic crypto dashboard template.
+5. **Character:** Yes — beyond passing every gate, the neutral carbon-charcoal surface, amber/olive/slate ledger palette, hatched uncertainty bands, and unslashed tabular `Instrument Sans` give it a distinct, measured research-instrument voice tailored to Base x402 engineers.
+
+---
+
+## Monthly Share Trend (Direction B — `preview-dir-b` only)
+
+- **Preview URL:** https://preview-dir-b.cipherhouse-x402-classifier.pages.dev (`preview-dir-b` branch; `main` and production untouched)
+- **Screenshots (`docs/screenshots/dir-b-final/`):**
+  - `docs/screenshots/dir-b-final/trend-1440-fold.png` (measured `overflowX: false`, `monthlyBars: 7`, `monthlyMinSvgText: 12px`, `monthlyOverlaps: 0`, `sizeN: 5`, `monoPct: 9.2%`)
+  - `docs/screenshots/dir-b-final/trend-390-fold.png` (measured `overflowX: false`, `monthlyBars: 7`, `monthlyMinSvgText: 11px`, `monthlyOverlaps: 0`, `sizeN: 5`, `monoPct: 9.1%`)
+- **Data & incremental refresh:** Backfilled into `data/monthly_history.json` via `src/monthly.py` (`15 × 250 = 3,750` stratified Base mainnet blocks per closed month) and wired into `src/indexer.py` + `.github/workflows/daily-refresh.yml` (`update_monthly_history` caches closed months permanently and updates the current open month incrementally from rolling 30-day settlements with zero extra RPC calls).
+
+| Month | Sample (blocks) | Payers (classified / total) | Settlements | Agent share — Settlements (all / classified) | Agent share — Payers (all / classified) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2026-06 | 3,750 | 230 / 599 | 2,269 | 11.0% / 14.0% | 10.4% / 27.0% |
+| 2026-07 | 3,750 | 143 / 719 | 2,743 | 4.1% / 5.5% | 3.9% / 19.6% |
+| 2026-08 | 3,750 | 172 / 987 | 2,758 | 6.1% / 9.4% | 4.6% / 26.2% |
+| 2026-09 | 3,750 | 140 / 602 | 2,951 | 4.0% / 5.0% | 4.3% / 18.6% |
+| 2026-10 | 3,750 | 133 / 574 | 2,638 | 6.4% / 8.0% | 5.6% / 24.1% |
+| 2026-11 | 3,750 | 158 / 624 | 2,174 | 5.6% / 7.6% | 5.0% / 19.6% |
+| 2026-12* (MTD) | 1,967 | 234 / 311 | 964 | 12.5% / 13.9% | 15.1% / 20.1% |

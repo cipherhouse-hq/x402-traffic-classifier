@@ -89,18 +89,21 @@ export async function onRequest(context) {
   // Serve latest GitHub-committed JSON for /data/*.json (fallback to static asset)
   if (request.method === "GET" && isDataPath) {
     const filename = path.slice("/data/".length);
+    const isPreviewHost = url.hostname !== "cipherhouse-x402-classifier.pages.dev";
     const upstream = await fetchRemoteData(filename);
     if (upstream) {
       const body = await upstream.text();
-      return new Response(body, {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "public, max-age=60",
-          "Access-Control-Allow-Origin": "*",
-          "X-Data-Source": "github-raw",
-        },
-      });
+      if (!(isPreviewHost && filename === "dashboard.json" && !body.includes('"monthly_trend"'))) {
+        return new Response(body, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=60",
+            "Access-Control-Allow-Origin": "*",
+            "X-Data-Source": "github-raw",
+          },
+        });
+      }
     }
     return next();
   }

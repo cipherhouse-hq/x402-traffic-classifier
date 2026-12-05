@@ -567,6 +567,20 @@ def run_index(
     window_start_date = (end_dt - timedelta(days=days - 1)).isoformat()
     window_end_date = end_dt.isoformat()
 
+    from src.monthly import DEFAULT_HISTORY_PATH, update_monthly_history
+
+    monthly_trend = update_monthly_history(
+        rpc=rpc,
+        fac_map=fac_map,
+        latest_block=latest_block,
+        latest_ts=latest_ts,
+        rolling_settlements=settlements,
+        rolling_class_by_payer=class_by_payer,
+        rolling_windows=windows,
+        history_path=DEFAULT_HISTORY_PATH,
+        allow_backfill=True,
+    )
+
     dashboard = {
         "meta": {
             "brand": "CipherHouse",
@@ -608,6 +622,7 @@ def run_index(
             "classes": classes_summary,
         },
         "daily_trend": list(daily_map.values()),
+        "monthly_trend": monthly_trend,
         "facilitators": facilitators_out,
         "top_pay_to": top_pay_to,
         "sample_payers": sample_payers,

@@ -334,6 +334,27 @@ h1 {
   overflow: visible;
 }
 
+.monthly-chart-body {
+  position: relative;
+  padding: 6px 0 8px;
+}
+
+.monthly-chart-body svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.monthly-bar-group {
+  cursor: pointer;
+}
+
+.monthly-bar-group:hover .monthly-bar-outline {
+  stroke: var(--ink);
+  stroke-opacity: 0.7;
+}
+
 .phone-series-strip {
   display: none;
 }

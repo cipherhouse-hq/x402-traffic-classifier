@@ -217,45 +217,60 @@ def sample_historical_month(
                 parsed_logs.append(p)
 
     # 2. Fetch unique tx details to filter to registered x402 facilitators
-    unique_tx_hashes = sorted({p.tx_hash for p in parsed_logs})
+    unique_tx_hashes = sorted({p["tx_hash"] for p in parsed_logs if p.get("tx_hash")})
     tx_calls = [("eth_getTransactionByHash", [h]) for h in unique_tx_hashes]
     tx_results = rpc.batch(tx_calls, chunk_size=40, workers=2) if tx_calls else []
     tx_by_hash = {h: r for h, r in zip(unique_tx_hashes, tx_results) if isinstance(r, dict)}
 
-    # 3. Fetch block timestamps for matched facilitator transactions
-    matched_blocks: set[int] = set()
-    for p in parsed_logs:
-        tx = tx_by_hash.get(p.tx_hash)
-        if not tx:
-            continue
-        sender = str(tx.get("from") or "").lower()
-        if sender in fac_map:
-            matched_blocks.add(p.block_number)
-
-    block_list = sorted(matched_blocks)
-    blk_calls = [("eth_getBlockByNumber", [hex(b), False]) for b in block_list]
-    blk_results = rpc.batch(blk_calls, chunk_size=40, workers=2) if blk_calls else []
-    ts_by_block: dict[int, int] = {}
-    for b, obj in zip(block_list, blk_results):
-        if isinstance(obj, dict) and obj.get("timestamp"):
-            ts_by_block[b] = int(obj["timestamp"], 16)
-
+    # 3. Build settlements (direct EIP-3009 calls + receipt fallback for proxy/batch facilitators)
     raw_settlements: list[Settlement] = []
+    proxy_candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
     for p in parsed_logs:
-        tx = tx_by_hash.get(p.tx_hash)
+        tx = tx_by_hash.get(p["tx_hash"])
         if not tx:
             continue
-        ts = ts_by_block.get(p.block_number)
-        if ts is None:
-            continue
-        s = build_settlement_from_tx(p, tx, ts, fac_map)
+        est_ts = latest_ts - max(0, latest_block - p["block_number"]) * 2
+        s = build_settlement_from_tx(p, tx, est_ts, fac_map, receipt=None)
         if s is not None:
             raw_settlements.append(s)
+        else:
+            frm = str(tx.get("from") or "").lower()
+            to = str(tx.get("to") or "").lower()
+            if (frm in fac_map or to in fac_map) and to != USDC_BASE:
+                proxy_candidates.append((p, tx))
+
+    if proxy_candidates:
+        proxy_hashes = list(dict.fromkeys(p["tx_hash"] for p, _ in proxy_candidates))
+        rcpt_results = rpc.batch(
+            [("eth_getTransactionReceipt", [h]) for h in proxy_hashes],
+            chunk_size=25,
+            workers=2,
+        )
+        rcpt_by_hash = {h: r for h, r in zip(proxy_hashes, rcpt_results) if isinstance(r, dict)}
+        for p, tx in proxy_candidates:
+            rcpt = rcpt_by_hash.get(p["tx_hash"])
+            if not rcpt:
+                continue
+            est_ts = latest_ts - max(0, latest_block - p["block_number"]) * 2
+            s = build_settlement_from_tx(p, tx, est_ts, fac_map, receipt=rcpt)
+            if s is not None:
+                raw_settlements.append(s)
 
     settlements = deduplicate_settlements(raw_settlements)
-    by_payer: dict[str, list[Settlement]] = defaultdict(list)
+    by_payer: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for s in settlements:
-        by_payer[s.payer].append(s)
+        by_payer[s.payer].append(
+            {
+                "tx_hash": s.tx_hash,
+                "block_number": s.block_number,
+                "timestamp": s.timestamp,
+                "payer": s.payer,
+                "pay_to": s.pay_to,
+                "amount_usdc": s.amount_usdc,
+                "facilitator": s.facilitator,
+                "method": s.method,
+            }
+        )
 
     # Only query code/nonce for wallets meeting the classification threshold (>= 3 payments)
     classifiable_payers = sorted(addr for addr, txs in by_payer.items() if len(txs) >= MIN_PAYMENTS_FOR_CLASSIFICATION)
@@ -274,13 +289,13 @@ def sample_historical_month(
             class_by_payer[addr] = "insufficient_data"
             continue
         feats = extract_payer_features(
-            address=addr,
-            settlements=txs,
-            bytecode=code_map.get(addr, "0x"),
-            total_nonce=nonce_map.get(addr, 0),
+            addr,
+            txs,
+            wallet_code=code_map.get(addr, "0x"),
+            non_x402_tx_count=nonce_map.get(addr, 0),
         )
-        res = classify_payer(feats, sample_covered_utc_hours=covered_utc_hours)
-        class_by_payer[addr] = res.label
+        res = classify_payer(feats, covered_utc_hours=covered_utc_hours)
+        class_by_payer[addr] = res.to_dict()["class"]
 
     method_label = f"{num_windows}×{window_blocks} stratified blocks, heuristic v{HEURISTIC_VERSION}"
     return aggregate_month_from_settlements(

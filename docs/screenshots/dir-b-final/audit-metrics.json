@@ -280,5 +280,159 @@
     "forbidden": [],
     "canvas": "rgb(20, 20, 19)",
     "docH": 2430
+  },
+  "trend1440": {
+    "url": "https://preview-dir-b.cipherhouse-x402-classifier.pages.dev/",
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": false,
+    "scrollW": 1440,
+    "loadedFonts": [
+      "Instrument Sans:400",
+      "Instrument Sans:500",
+      "Instrument Sans:600",
+      "Roboto Mono:400"
+    ],
+    "families": [
+      [
+        "Instrument Sans",
+        452
+      ],
+      [
+        "Roboto Mono",
+        46
+      ]
+    ],
+    "monoPct": 9.2,
+    "sizeN": 5,
+    "sizes": [
+      "15px",
+      "13px",
+      "12px",
+      "28px",
+      "22px"
+    ],
+    "h1": {
+      "text": "Base x402 payer traffic",
+      "words": 4,
+      "size": "28px",
+      "weight": "500",
+      "tracking": "-0.56px",
+      "align": "start"
+    },
+    "upperTracked": 0,
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 6,
+    "minSvgTextPx": 12,
+    "monthlyBars": 7,
+    "monthlyMinSvgText": 12,
+    "monthlyOverlaps": 0,
+    "numberedHeads": 0,
+    "heads": [
+      "Base x402 payer traffic",
+      "Monthly share trend",
+      "Class summary",
+      "Facilitators",
+      "Top sellers",
+      "Payer explorer",
+      "Methodology",
+      "Stratified Base mainnet sample",
+      "Minimum sample gate and scoring"
+    ],
+    "arrows": 0,
+    "forbidden": [
+      "100%"
+    ],
+    "canvas": "rgb(20, 20, 19)",
+    "docH": 4806,
+    "payersToggle": {
+      "sub": "Monthly share of all sampled Base x402 payers by behavioural class",
+      "bars": 7,
+      "overflowX": false
+    }
+  },
+  "trend390": {
+    "url": "https://preview-dir-b.cipherhouse-x402-classifier.pages.dev/",
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "overflowX": false,
+    "scrollW": 390,
+    "loadedFonts": [
+      "Instrument Sans:400",
+      "Instrument Sans:500",
+      "Instrument Sans:600",
+      "Roboto Mono:400"
+    ],
+    "families": [
+      [
+        "Instrument Sans",
+        460
+      ],
+      [
+        "Roboto Mono",
+        46
+      ]
+    ],
+    "monoPct": 9.1,
+    "sizeN": 5,
+    "sizes": [
+      "15px",
+      "13px",
+      "12px",
+      "28px",
+      "22px"
+    ],
+    "h1": {
+      "text": "Base x402 payer traffic",
+      "words": 4,
+      "size": "28px",
+      "weight": "500",
+      "tracking": "-0.56px",
+      "align": "start"
+    },
+    "upperTracked": 0,
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 6,
+    "minSvgTextPx": 11,
+    "monthlyBars": 7,
+    "monthlyMinSvgText": 11,
+    "monthlyOverlaps": 0,
+    "numberedHeads": 0,
+    "heads": [
+      "Base x402 payer traffic",
+      "Monthly share trend",
+      "Class summary",
+      "Facilitators",
+      "Top sellers",
+      "Payer explorer",
+      "Methodology",
+      "Stratified Base mainnet sample",
+      "Minimum sample gate and scoring"
+    ],
+    "arrows": 0,
+    "forbidden": [
+      "100%"
+    ],
+    "canvas": "rgb(20, 20, 19)",
+    "docH": 9788,
+    "payersToggle": {
+      "sub": "Monthly share of all sampled Base x402 payers by behavioural class",
+      "bars": 7,
+      "overflowX": false
+    }
   }
 }

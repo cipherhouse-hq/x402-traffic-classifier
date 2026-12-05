@@ -102,6 +102,25 @@
 
     <p class="chart-footnote" id="chartFootnote">1.14% sample of 14,750 blocks (607 classified of 1,286 payers); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
 
+    <section class="data-section" id="monthlyTrendSection" aria-label="Monthly share trend">
+      <div class="section-head">
+        <div>
+          <h2>Monthly share trend</h2>
+          <p class="section-sub" id="monthlyTrendSub">Monthly share of all sampled Base x402 settlements by behavioural class</p>
+        </div>
+        <div class="segmented" id="monthlyMetricToggle" role="group" aria-label="Monthly trend metric">
+          <button type="button" class="active" data-monthly-metric="settlements">Settlements</button>
+          <button type="button" data-monthly-metric="payers">Payers</button>
+        </div>
+      </div>
+      <div class="monthly-chart-body">
+        <div class="phone-series-strip" id="monthlyPhoneStrip"></div>
+        <div id="monthlyChartWrap"></div>
+        <div class="chart-tooltip" id="monthlyChartTooltip" hidden></div>
+      </div>
+      <p class="chart-footnote" id="monthlyChartFootnote">Closed months sample 3,750 Base blocks each (15 &times; 250 stratified); Dec* is month-to-date from the rolling 30-day sample. Heuristic estimate, not an accusation.</p>
+    </section>
+
     <section class="data-section">
       <div class="section-head">
         <div>
