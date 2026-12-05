@@ -237,6 +237,8 @@
 
     if (phoneStrip) {
       phoneStrip.innerHTML = keys
+        .slice()
+        .reverse()
         .map(
           (s) =>
             `<span class="class-label class-${s.id}"><span class="swatch swatch-${s.id}"></span>${CLASS_META[s.id].label} ${fmtPct(s.share)}</span>`
@@ -446,6 +448,8 @@
     const latestShares = latest[sharesKey] || {};
     if (phoneStrip) {
       phoneStrip.innerHTML = order
+        .slice()
+        .reverse()
         .map(
           (id) =>
             `<span class="class-label class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPct(latestShares[id] || 0)}</span>`
@@ -467,6 +471,8 @@
         const curLbl = fmtMonthShort(latest.month, latest.is_partial, false);
         const prevLbl = fmtMonthShort(prevM.month, prevM.is_partial, false);
         const itemsHtml = order
+          .slice()
+          .reverse()
           .map(
             (id) =>
               `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(latestShares[id], prevShares[id])}</span>`

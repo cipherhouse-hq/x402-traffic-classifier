@@ -70,9 +70,9 @@ Auditing `.cache/funder_cache.json` and Base mainnet bytecode/nonces for the mat
 
 ---
 
-## 3. Top 13 Sellers (Before v1 vs After v2, with Returning Payers)
+## 3. Top 13 Sellers (Before v1 vs After v2, with Returning Addresses)
 
-| # | Seller | Payers | Txs | Moved to Operator test (txs / payers) | Script tx share (v1 -> v2) | Returning payers (2+ UTC days) |
+| # | Seller | Payers | Txs | Moved to Operator test (txs / payers) | Script tx share (v1 -> v2) | Returning addresses (2+ UTC days) |
 |---:|---|---:|---:|---:|---:|---:|
 | 1 | `0x9c955c40` | 462 | 1,106 | 0 / 0 | 58.8% -> 57.6% | 271 (58.7%) |
 | 2 | AX1 Console (Q Verdict) | 459 | 4,872 | 0 / 0 | 85.9% -> 82.9% | 309 (67.3%) |

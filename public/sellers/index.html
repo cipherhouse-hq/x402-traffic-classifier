@@ -106,7 +106,7 @@
               <th>Seller</th>
               <th>30d trend</th>
               <th class="num">Payer addresses</th>
-              <th class="num">Returning payers</th>
+              <th class="num">Returning addresses</th>
               <th class="num">Human-like</th>
               <th id="mixColHeader">Payer address bar</th>
               <th class="num">Settlements</th>
@@ -135,8 +135,8 @@
           <p>Payers whose public Base USDC funding traces to a qualifying seller's (&ge; 5 payers) operator land in operator test first. Remaining payer addresses are grouped into human, agent, script, or insufficient data using seven public rules, including timing/amount/payTo variance and a dependent-call proxy (only payTo and amount appear on-chain; failed calls never settle, so retries/fallbacks are out of scope). See the <a href="/">payer overview</a> for the full rule set.</p>
         </div>
         <div class="method-block">
-          <h3>Returning payers and automated callers</h3>
-          <p>Returning payers counts distinct payer addresses that paid a seller on 2+ different UTC days in the 30-day window (count and % of that seller's payers). Polling scripts, scheduled jobs, and health probes are ordinary x402 callers; a high script-like share describes cadence rather than seller quality.</p>
+          <h3>Returning addresses and automated callers</h3>
+          <p>Returning addresses counts distinct payer addresses that paid a seller on 2+ different UTC days in the 30-day window (count and % of that seller's payer addresses). Polling scripts, scheduled jobs, and health probes are ordinary x402 callers; a high script-like share describes cadence rather than seller quality.</p>
         </div>
         <div class="method-block">
           <h3>Public Base mainnet logs only</h3>

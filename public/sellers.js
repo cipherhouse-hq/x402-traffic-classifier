@@ -173,6 +173,16 @@
         const firstDay = String(s.first_seen || "").slice(5, 10);
         const lastDay = String(s.last_seen || "").slice(5, 10);
 
+        const captionParts = [
+          ["S", sc],
+          ["A", a],
+          ["H", h],
+          ["Insuff", u],
+          ["Op", op],
+        ]
+          .filter(([, v]) => Math.round(v * 100) > 0)
+          .map(([lbl, v]) => `${lbl} ${fmtPct(v, 0)}`);
+
         return `<tr>
           <td class="num">${idx + 1}</td>
           <td>${nameHtml}</td>
@@ -188,7 +198,7 @@
               <span class="mix-seg-human" style="width:${h * 100}%"></span>
               <span class="mix-seg-insufficient_data" style="width:${u * 100}%"></span>
             </div>
-            <div class="mix-meta">Op ${fmtPct(op, 0)} · S ${fmtPct(sc, 0)} · A ${fmtPct(a, 0)} · H ${fmtPct(h, 0)} · Insuff ${fmtPct(u, 0)}</div>
+            <div class="mix-meta">${captionParts.join(" · ") || "—"}</div>
           </td>
           <td class="num">${fmtInt(s.settlements)}</td>
           <td class="num">${fmtUsd(s.usdc_volume)}</td>
