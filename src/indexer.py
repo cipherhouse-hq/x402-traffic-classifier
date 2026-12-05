@@ -31,11 +31,13 @@ from src.classifier import (
     HEURISTIC_RULES,
     HEURISTIC_VERSION,
     HOUR_SPREAD_FORMULA,
+    METHOD_VERSION_NOTE,
     MIN_PAYMENTS_FOR_CLASSIFICATION,
     classify_payer,
     extract_payer_features,
     hour_spread_threshold,
 )
+from src.funding import resolve_operator_test_links
 from src.log_parser import (
     TOPIC_AUTHORIZATION_USED,
     USDC_BASE,
@@ -229,9 +231,14 @@ def run_index(
     window_blocks: int = 350,
     out_dir: Path | None = None,
     cache_file: Path | None = None,
+    funder_cache_file: Path | None = None,
 ) -> dict[str, Any]:
     out_dir = out_dir or (ROOT / "public" / "data")
     out_dir.mkdir(parents=True, exist_ok=True)
+    if funder_cache_file is None:
+        funder_cache_file = (
+            cache_file.with_name("funder_cache.json") if cache_file else (ROOT / ".cache" / "funder_cache.json")
+        )
 
     fac_path = ROOT / "data" / "facilitators.json"
     fac_data = json.loads(fac_path.read_text(encoding="utf-8"))
@@ -394,12 +401,32 @@ def run_index(
         f"(24/7 hour-spread threshold: >= {spread_thresh} hours with >= 6 payments)."
     )
 
+    funding_scan_start = max(1, (windows[0][0] if windows else latest_block) - 7 * BLOCKS_PER_DAY)
+    op_result = resolve_operator_test_links(
+        rpc=rpc,
+        settlements=settlements,
+        fac_map=fac_map,
+        scan_from_block=funding_scan_start,
+        scan_to_block=latest_block,
+        min_seller_payers=DEFAULT_MIN_PAYERS,
+        cache_path=funder_cache_file,
+    )
+    op_matches = op_result["matches"]
+
     classified_list = []
     class_by_payer: dict[str, str] = {}
     for addr, code, nonce_hex in zip(payer_addrs, codes, nonces):
         nonce = int(nonce_hex, 16) if isinstance(nonce_hex, str) else 0
-        feats = extract_payer_features(addr, by_payer[addr], wallet_code=code, non_x402_tx_count=nonce)
-        cp = classify_payer(feats, covered_utc_hours=covered_utc_hours)
+        op_match = op_matches.get(addr)
+        op_reason = op_match.reason if op_match else None
+        feats = extract_payer_features(
+            addr,
+            by_payer[addr],
+            wallet_code=code,
+            non_x402_tx_count=nonce,
+            operator_test_reason=op_reason,
+        )
+        cp = classify_payer(feats, covered_utc_hours=covered_utc_hours, operator_test_reason=op_reason)
         d = cp.to_dict()
         classified_list.append(d)
         class_by_payer[addr] = d["class"]
@@ -408,10 +435,13 @@ def run_index(
     hour_spread_fired_payers = sum(
         1 for p in classified_list if any(r.startswith("24/7 operation") for r in p["reasons"])
     )
+    dependent_call_fired_payers = sum(
+        1 for p in classified_list if any(r.startswith("Dependent-call proxy") for r in p["reasons"])
+    )
 
     # Aggregate class totals
-    all_classes = ("human", "agent", "script", "insufficient_data")
-    behavioral_classes = ("human", "agent", "script")
+    all_classes = ("operator_test", "human", "agent", "script", "insufficient_data")
+    behavioral_classes = ("operator_test", "human", "agent", "script")
     class_totals: dict[str, dict[str, Any]] = {
         c: {"payers": 0, "payments": 0, "usdc_volume": 0.0, "confidence_sum": 0.0}
         for c in all_classes
@@ -462,10 +492,12 @@ def run_index(
         day_str = (end_dt - timedelta(days=offset)).isoformat()
         daily_map[day_str] = {
             "date": day_str,
+            "operator_test_payments": 0,
             "human_payments": 0,
             "agent_payments": 0,
             "script_payments": 0,
             "insufficient_data_payments": 0,
+            "operator_test_volume": 0.0,
             "human_volume": 0.0,
             "agent_volume": 0.0,
             "script_volume": 0.0,
@@ -494,6 +526,7 @@ def run_index(
                 "payments": 0,
                 "usdc_volume": 0.0,
                 "payers": set(),
+                "operator_test": 0,
                 "human": 0,
                 "agent": 0,
                 "script": 0,
@@ -512,6 +545,7 @@ def run_index(
                 "payments": 0,
                 "usdc_volume": 0.0,
                 "payers": set(),
+                "operator_test": 0,
                 "human": 0,
                 "agent": 0,
                 "script": 0,
@@ -533,6 +567,7 @@ def run_index(
                 "payments": fs["payments"],
                 "usdc_volume": round(fs["usdc_volume"], 4),
                 "unique_payers": len(fs["payers"]),
+                "operator_test": fs["operator_test"],
                 "human": fs["human"],
                 "agent": fs["agent"],
                 "script": fs["script"],
@@ -550,6 +585,7 @@ def run_index(
                 "usdc_volume": round(pt["usdc_volume"], 4),
                 "unique_payers": len(pt["payers"]),
                 "dominant_class": dom,
+                "operator_test": pt["operator_test"],
                 "human": pt["human"],
                 "agent": pt["agent"],
                 "script": pt["script"],
@@ -560,7 +596,7 @@ def run_index(
 
     # Balanced sample payers (up to 25 per class, sorted by activity)
     sample_payers = []
-    for c in ("script", "agent", "human", "insufficient_data"):
+    for c in ("operator_test", "script", "agent", "human", "insufficient_data"):
         sample_payers.extend([p for p in classified_list if p["class"] == c][:25])
     sample_payers.sort(key=lambda x: (-x["payments"], -x["usdc_volume"]))
 
@@ -578,6 +614,7 @@ def run_index(
         rolling_class_by_payer=class_by_payer,
         rolling_windows=windows,
         history_path=DEFAULT_HISTORY_PATH,
+        funder_cache_path=funder_cache_file,
         allow_backfill=True,
     )
 
@@ -600,16 +637,23 @@ def run_index(
             "hour_spread_threshold": spread_thresh,
             "hour_spread_formula": HOUR_SPREAD_FORMULA,
             "hour_spread_fired_payers": hour_spread_fired_payers,
+            "dependent_call_fired_payers": dependent_call_fired_payers,
+            "operator_test_scope": (
+                f"Qualifying sellers with >= {DEFAULT_MIN_PAYERS} distinct payers "
+                f"({op_result['scope_sellers']} sellers, {op_result['scope_payers']} payers checked)"
+            ),
             "min_payments_for_classification": MIN_PAYMENTS_FOR_CLASSIFICATION,
             "raw_auth_logs_scanned": raw_auth_logs_total,
             "facilitator_registry_count": fac_data["facilitator_count"],
             "facilitator_address_count": fac_data["address_count"],
             "facilitator_source": "Merit-Systems/x402scan (public GitHub registry)",
             "heuristic_version": HEURISTIC_VERSION,
+            "method_version_note": METHOD_VERSION_NOTE,
             "disclaimer": (
                 "Behavioral heuristic classification derived solely from public Base onchain data. "
-                "Payers with <= 2 sampled payments are labeled insufficient_data and excluded from "
-                "human / agent / script shares. Labels estimate wallet operating patterns and do NOT identify real-world entities."
+                "Operator-test funding traces are checked first for qualifying sellers (>= 5 payers). "
+                "Remaining payers with <= 2 sampled payments are labeled insufficient_data and excluded from "
+                "classified shares. Labels estimate wallet operating patterns and do NOT identify real-world entities."
             ),
         },
         "totals": {

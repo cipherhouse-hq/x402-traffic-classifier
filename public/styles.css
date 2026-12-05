@@ -1,8 +1,9 @@
 /* CipherHouse x402 Payer Classifier — Direction B r2 ("The explorer", dark dense Plausible/ETHBEAT)
    Color derivation (G5): Neutral carbon-charcoal canvas (#141413, zero navy/slate cast) and
-   elevated charcoal surface (#1B1A18) paired with amber scripts (#E0963E, L=0.380), deep olive
-   agents (#6A8242 fill / #89A35B label, L=0.194), dusty slate humans (#B2C0CC, L=0.510), and
-   hatched charcoal gray for insufficient data — separated in lightness and verified under deuteranopia. */
+   elevated charcoal surface (#1B1A18) paired with steel-blue operator test (#5B8EC9, L=0.258),
+   amber scripts (#E0963E, L=0.380), deep olive agents (#6A8242 fill / #89A35B label, L=0.194),
+   dusty slate humans (#B2C0CC, L=0.510), and hatched charcoal gray for insufficient data —
+   separated in lightness and verified under deuteranopia (min Delta-E >= 37.9). */
 
 :root {
   --bg: #141413;
@@ -17,6 +18,8 @@
   --accent-hover: #EBA652;
   --accent-ink: #141413;
 
+  --optest: #5B8EC9;
+  --optest-ink: #7AA8DC;
   --script: #E0963E;
   --agent: #6A8242;
   --agent-ink: #89A35B;
@@ -470,6 +473,7 @@ h2 {
   flex-shrink: 0;
 }
 
+.swatch-operator_test { background: var(--optest); }
 .swatch-script { background: var(--script); }
 .swatch-agent { background: var(--agent); }
 .swatch-human { background: var(--human); }
@@ -492,6 +496,7 @@ h2 {
   font-weight: 500;
 }
 
+.class-operator_test { color: var(--optest-ink); }
 .class-script { color: var(--script); }
 .class-agent { color: var(--agent-ink); }
 .class-human { color: var(--human); }
@@ -566,6 +571,7 @@ h2 {
   border-radius: 1px;
 }
 
+.mix-seg-operator_test { background: var(--optest); }
 .mix-seg-script { background: var(--script); }
 .mix-seg-agent { background: var(--agent); }
 .mix-seg-human { background: var(--human); }

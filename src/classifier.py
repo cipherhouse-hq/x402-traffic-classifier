@@ -1,4 +1,4 @@
-"""Transparent heuristic classifier for x402 Base payers: human / agent / script / insufficient_data.
+"""Transparent heuristic classifier for x402 Base payers: operator_test / human / agent / script / insufficient_data.
 
 IMPORTANT: Output labels are behavioral heuristics derived exclusively from public
 onchain data — NEVER real-world identities.
@@ -10,8 +10,14 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-HEURISTIC_VERSION = "1.1.0"
+HEURISTIC_VERSION = "2.0.0"
+METHOD_VERSION_NOTE = (
+    "Method v2, Dec 2026: adds operator-test bucket, dependent-call proxy, "
+    "and timing/amount/payTo variance"
+)
 MIN_PAYMENTS_FOR_CLASSIFICATION = 3
+DEPENDENT_CALL_MAX_GAP_SEC = 12
+DEPENDENT_CALL_PAUSE_SEC = 30
 HOUR_SPREAD_HIGH_FRACTION = 0.60
 HOUR_SPREAD_MOD_FRACTION = 0.35
 HOUR_SPREAD_LOW_FRACTION = 0.25
@@ -30,6 +36,16 @@ def hour_spread_threshold(covered_utc_hours: int) -> int:
 
 
 HEURISTIC_RULES = [
+    {
+        "id": "operator_test",
+        "signal": "Operator-test funding trace (checked first)",
+        "description": (
+            "Checked before human, agent, and script: a payer lands in operator_test when public Base USDC "
+            "funding traces to the seller's own operator (funded directly by payTo, funded by the same non-CEX "
+            "address that funded payTo, or pays only that one payTo while sharing a first-hop funder with it). "
+            "Scoped on public RPC to qualifying sellers with >= 5 distinct payers."
+        ),
+    },
     {
         "id": "minimum_sample_gate",
         "signal": "Minimum sample gate (insufficient_data)",
@@ -94,6 +110,18 @@ HEURISTIC_RULES = [
             "patterns signals an autonomous AI agent."
         ),
     },
+    {
+        "id": "dependent_call_proxy",
+        "signal": "Dependent-call proxy & timing/amount/payTo variance",
+        "description": (
+            "Combines timing regularity (gap CV and hour-of-day concentration across days), amount variance (CV), "
+            "payTo endpoint-proxy variance, and dependent-call bursts (2+ payments to the same payTo with different "
+            "amounts within ~10s followed by a >= 30s pause): regular, same-amount single-payTo patterns lean script, "
+            "while varied-amount, multi-payTo or dependent bursts lean agent. Only payTo and amount—not the HTTP "
+            "endpoint—appear on-chain, so this is a proxy. Known limit: failed calls never settle on-chain, so retry "
+            "and fallback behaviour is out of scope."
+        ),
+    },
 ]
 
 
@@ -106,9 +134,12 @@ class PayerFeatures:
     usdc_volume: float
     median_amount_usdc: float
     amount_uniformity: float  # 1 - (unique_rounded_amounts - 1) / max(payments - 1, 1)
+    amount_cv: float  # std / mean of payment amounts (0.0 when uniform)
     unique_pay_to: int
     pay_to_diversity: float  # unique_pay_to / payments
     distinct_utc_hours: int
+    distinct_utc_days: int
+    hour_concentration: float  # max fraction of payments falling in a single UTC hour
     median_gap_sec: float | None
     gap_cv: float | None
     first_seen: str
@@ -116,12 +147,14 @@ class PayerFeatures:
     primary_facilitator: str
     facilitators: list[str]
     top_pay_to: str
+    dependent_call_bursts: int = 0
+    operator_test_reason: str | None = None
 
 
 @dataclass
 class ClassifiedPayer:
     address: str
-    payer_class: str  # "human" | "agent" | "script" | "insufficient_data"
+    payer_class: str  # "operator_test" | "human" | "agent" | "script" | "insufficient_data"
     confidence: float  # 0.0 for insufficient_data, else 0.35 .. 0.95
     scores: dict[str, float]
     reasons: list[str]
@@ -137,6 +170,10 @@ class ClassifiedPayer:
     facilitator: str
     facilitators: list[str]
     top_pay_to: str
+    dependent_call_bursts: int = 0
+    hour_concentration: float = 0.0
+    amount_cv: float = 0.0
+    gap_cv: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -165,11 +202,45 @@ def _median(vals: list[float]) -> float:
     return s[mid] if n % 2 == 1 else (s[mid - 1] + s[mid]) / 2.0
 
 
+def count_dependent_call_bursts(ordered: list[dict[str, Any]]) -> int:
+    """Count search-then-detail dependent-call proxy bursts in chronologically ordered settlements.
+
+    A burst is 2+ consecutive payments by the same payer to the same `pay_to` with at least 2
+    distinct rounded amounts within <= DEPENDENT_CALL_MAX_GAP_SEC (~10s), followed by a pause
+    (>= DEPENDENT_CALL_PAUSE_SEC before the next payment, or end of the observed sequence).
+    """
+    n = len(ordered)
+    if n < 2:
+        return 0
+    bursts = 0
+    i = 0
+    while i < n:
+        pt = str(ordered[i].get("pay_to") or "").lower()
+        k = i
+        while k + 1 < n:
+            next_pt = str(ordered[k + 1].get("pay_to") or "").lower()
+            dt = int(ordered[k + 1]["timestamp"]) - int(ordered[k]["timestamp"])
+            if next_pt == pt and 0 <= dt <= DEPENDENT_CALL_MAX_GAP_SEC:
+                k += 1
+            else:
+                break
+        if k > i:
+            distinct_amts = {round(float(ordered[m]["amount_usdc"]), 6) for m in range(i, k + 1)}
+            has_pause = (k == n - 1) or (
+                int(ordered[k + 1]["timestamp"]) - int(ordered[k]["timestamp"]) >= DEPENDENT_CALL_PAUSE_SEC
+            )
+            if len(distinct_amts) >= 2 and has_pause:
+                bursts += 1
+        i = k + 1
+    return bursts
+
+
 def extract_payer_features(
     address: str,
     settlements: list[dict[str, Any]],
     wallet_code: str | None = "0x",
     non_x402_tx_count: int = 0,
+    operator_test_reason: str | None = None,
 ) -> PayerFeatures:
     """Compute behavioral features from a payer's list of settlement dicts."""
     ordered = sorted(settlements, key=lambda x: (x["timestamp"], x["block_number"]))
@@ -181,12 +252,20 @@ def extract_payer_features(
     rounded_amounts = {round(a, 4) for a in amounts}
     if n <= 1:
         amount_uniformity = 0.0
+        amount_cv = 0.0
     else:
         amount_uniformity = round(1.0 - (len(rounded_amounts) - 1) / (n - 1), 4)
+        mean_a = sum(amounts) / n
+        if mean_a > 0:
+            var_a = sum((a - mean_a) ** 2 for a in amounts) / n
+            amount_cv = round(math.sqrt(var_a) / mean_a, 4)
+        else:
+            amount_cv = 0.0
 
     pay_to_counts: dict[str, int] = {}
     fac_counts: dict[str, int] = {}
-    utc_hours: set[int] = set()
+    utc_hour_counts: dict[int, int] = {}
+    utc_days: set[str] = set()
     timestamps: list[int] = []
 
     for s in ordered:
@@ -196,7 +275,12 @@ def extract_payer_features(
         fac_counts[fc] = fac_counts.get(fc, 0) + 1
         ts = int(s["timestamp"])
         timestamps.append(ts)
-        utc_hours.add(datetime.fromtimestamp(ts, tz=timezone.utc).hour)
+        dt_utc = datetime.fromtimestamp(ts, tz=timezone.utc)
+        utc_hour_counts[dt_utc.hour] = utc_hour_counts.get(dt_utc.hour, 0) + 1
+        utc_days.add(dt_utc.date().isoformat())
+
+    utc_hours = set(utc_hour_counts.keys())
+    hour_concentration = round(max(utc_hour_counts.values()) / n, 4) if n and utc_hour_counts else 0.0
 
     unique_pay_to = len(pay_to_counts)
     pay_to_diversity = round(unique_pay_to / n, 4) if n else 0.0
@@ -219,6 +303,8 @@ def extract_payer_features(
     first_iso = datetime.fromtimestamp(timestamps[0], tz=timezone.utc).isoformat(timespec="seconds")
     last_iso = datetime.fromtimestamp(timestamps[-1], tz=timezone.utc).isoformat(timespec="seconds")
 
+    dep_bursts = count_dependent_call_bursts(ordered)
+
     return PayerFeatures(
         address=address.lower(),
         wallet_type=classify_wallet_bytecode(wallet_code),
@@ -227,9 +313,12 @@ def extract_payer_features(
         usdc_volume=total_vol,
         median_amount_usdc=med_amt,
         amount_uniformity=amount_uniformity,
+        amount_cv=amount_cv,
         unique_pay_to=unique_pay_to,
         pay_to_diversity=pay_to_diversity,
         distinct_utc_hours=len(utc_hours),
+        distinct_utc_days=len(utc_days),
+        hour_concentration=hour_concentration,
         median_gap_sec=median_gap,
         gap_cv=gap_cv,
         first_seen=first_iso,
@@ -237,16 +326,48 @@ def extract_payer_features(
         primary_facilitator=primary_fac,
         facilitators=sorted(fac_counts.keys()),
         top_pay_to=top_pay_to,
+        dependent_call_bursts=dep_bursts,
+        operator_test_reason=operator_test_reason,
     )
 
 
-def classify_payer(features: PayerFeatures, covered_utc_hours: int = 24) -> ClassifiedPayer:
+def classify_payer(
+    features: PayerFeatures,
+    covered_utc_hours: int = 24,
+    operator_test_reason: str | None = None,
+) -> ClassifiedPayer:
     """Apply transparent, additive heuristic scoring to classify a payer.
 
-    Payers with <= 2 observed payments are classified as ``insufficient_data`` rather than
-    defaulting to a behavioral cohort. The hour-of-day spread threshold scales with
-    ``covered_utc_hours`` (the number of distinct UTC hours actually covered by the sample).
+    Operator-test funding traces are checked FIRST (before human, agent, script, and
+    insufficient_data). Remaining payers with <= 2 observed payments are classified as
+    ``insufficient_data``. The hour-of-day spread threshold scales with ``covered_utc_hours``.
     """
+    op_reason = operator_test_reason or features.operator_test_reason
+    if op_reason:
+        return ClassifiedPayer(
+            address=features.address,
+            payer_class="operator_test",
+            confidence=0.90,
+            scores={"operator_test": 1.0, "human": 0.0, "agent": 0.0, "script": 0.0},
+            reasons=[op_reason],
+            wallet_type=features.wallet_type,
+            non_x402_tx_count=features.non_x402_tx_count,
+            payments=features.payments,
+            usdc_volume=features.usdc_volume,
+            median_amount_usdc=features.median_amount_usdc,
+            unique_pay_to=features.unique_pay_to,
+            distinct_utc_hours=features.distinct_utc_hours,
+            first_seen=features.first_seen,
+            last_seen=features.last_seen,
+            facilitator=features.primary_facilitator,
+            facilitators=features.facilitators,
+            top_pay_to=features.top_pay_to,
+            dependent_call_bursts=features.dependent_call_bursts,
+            hour_concentration=features.hour_concentration,
+            amount_cv=features.amount_cv,
+            gap_cv=features.gap_cv,
+        )
+
     if features.payments < MIN_PAYMENTS_FOR_CLASSIFICATION:
         plural = "payment" if features.payments == 1 else "payments"
         return ClassifiedPayer(
@@ -269,6 +390,10 @@ def classify_payer(features: PayerFeatures, covered_utc_hours: int = 24) -> Clas
             facilitator=features.primary_facilitator,
             facilitators=features.facilitators,
             top_pay_to=features.top_pay_to,
+            dependent_call_bursts=features.dependent_call_bursts,
+            hour_concentration=features.hour_concentration,
+            amount_cv=features.amount_cv,
+            gap_cv=features.gap_cv,
         )
 
     scores = {"human": 1.0, "agent": 1.0, "script": 1.0}
@@ -369,6 +494,41 @@ def classify_payer(features: PayerFeatures, covered_utc_hours: int = 24) -> Clas
     elif features.distinct_utc_hours <= low_hour_thresh and features.payments <= 5:
         scores["human"] += 0.6
 
+    # 7. Dependent-call proxy + timing/amount/payTo variance (cron vs adaptive agent)
+    if features.dependent_call_bursts >= 2:
+        scores["agent"] += 2.0
+        reasons.append(f"Dependent-call proxy ({features.dependent_call_bursts} search-then-detail bursts)")
+    elif features.dependent_call_bursts == 1:
+        scores["agent"] += 1.4
+        reasons.append("Dependent-call proxy (1 search-then-detail burst)")
+
+    has_regular_timing = (
+        (features.gap_cv is not None and features.gap_cv <= 0.45 and features.payments >= 4)
+        or (features.hour_concentration >= 0.70 and features.distinct_utc_days >= 2 and features.payments >= 3)
+    )
+    if has_regular_timing and features.amount_cv <= 0.05 and features.unique_pay_to == 1:
+        scores["script"] += 1.6
+        if features.hour_concentration >= 0.70 and features.distinct_utc_days >= 2:
+            reasons.append(
+                f"Cron-like hour concentration ({features.hour_concentration:.0%} in 1 UTC hour across "
+                f"{features.distinct_utc_days}d, amount CV={features.amount_cv:.2f})"
+            )
+        else:
+            reasons.append(
+                f"Regular fixed-amount single-payTo cadence (gap CV={features.gap_cv:.2f}, amount CV={features.amount_cv:.2f})"
+            )
+    elif (
+        features.amount_cv >= 0.25
+        and (
+            features.dependent_call_bursts >= 1
+            or (features.unique_pay_to >= 2 and features.non_x402_tx_count < 25 and features.median_amount_usdc < 1.0)
+        )
+    ):
+        scores["agent"] += 1.5
+        reasons.append(
+            f"Varied amounts & endpoint/dependent calls (amount CV={features.amount_cv:.2f}, {features.unique_pay_to} payTo)"
+        )
+
     # Determine winning class & calibrated heuristic confidence
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     winner, top_score = ranked[0]
@@ -400,4 +560,8 @@ def classify_payer(features: PayerFeatures, covered_utc_hours: int = 24) -> Clas
         facilitator=features.primary_facilitator,
         facilitators=features.facilitators,
         top_pay_to=features.top_pay_to,
+        dependent_call_bursts=features.dependent_call_bursts,
+        hour_concentration=features.hour_concentration,
+        amount_cv=features.amount_cv,
+        gap_cv=features.gap_cv,
     )

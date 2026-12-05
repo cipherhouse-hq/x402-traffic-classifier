@@ -56,7 +56,7 @@
         "creator": {
           "@id": "https://cipherhouse-x402-classifier.pages.dev/#organization"
         },
-        "dateModified": "2026-12-05T13:09:56+00:00",
+        "dateModified": "2026-12-05T18:15:20+00:00",
         "isAccessibleForFree": true,
         "license": "https://github.com/cipherhouse-hq/x402-traffic-classifier/blob/main/LICENSE",
         "distribution": [
@@ -100,7 +100,7 @@
         </nav>
       </div>
       <div class="topbar-right">
-        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-05 13:09:56 UTC</div>
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-05 18:15:20 UTC</div>
         <a class="btn-primary" href="/sellers">Top sellers</a>
       </div>
     </div>
@@ -110,7 +110,7 @@
     <div class="context-bar">
       <div class="context-title">
         <h1>Base x402 payer traffic</h1>
-        <p class="context-summary" id="contextSummary">74.5% of classified payer addresses (452 / 607) behave like scripts · 1.14% sample of 14,750 blocks</p>
+        <p class="context-summary" id="contextSummary">71.0% of classified payer addresses (385 / 542) behave like scripts · 1.14% sample of 14,750 blocks</p>
       </div>
       <div class="segmented" id="trendToggle" role="group" aria-label="Chart metric">
         <button type="button" class="active" data-metric="payments">Settlements</button>
@@ -123,42 +123,42 @@
         <div class="stat-cell">
           <div class="stat-label">Script payer addresses</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiScriptShare">74.5%</span>
+            <span class="stat-value" id="kpiScriptShare">71.0%</span>
             <span class="stat-spark" id="sparkScript"></span>
           </div>
-          <div class="stat-sub" id="kpiScriptSub">452 of 607 classified</div>
+          <div class="stat-sub" id="kpiScriptSub">385 of 542 classified</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Unique payer addresses</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiPayers">1,286</span>
+            <span class="stat-value" id="kpiPayers">1,222</span>
             <span class="stat-spark" id="sparkPayers"></span>
           </div>
-          <div class="stat-sub" id="kpiPayersSub">607 classified · 679 &le; 2 txs</div>
+          <div class="stat-sub" id="kpiPayersSub">542 classified · 680 &le; 2 txs</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Settlements (30d)</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiPayments">8,736</span>
+            <span class="stat-value" id="kpiPayments">8,676</span>
             <span class="stat-spark" id="sparkPayments"></span>
           </div>
-          <div class="stat-sub" id="kpiPaymentsSub">7,724 classified · 1,012 &le; 2 txs</div>
+          <div class="stat-sub" id="kpiPaymentsSub">7,711 classified · 965 &le; 2 txs</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Sampled USDC</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiVolume">$348.93</span>
+            <span class="stat-value" id="kpiVolume">$192.97</span>
             <span class="stat-spark" id="sparkVolume"></span>
           </div>
-          <div class="stat-sub" id="kpiVolumeSub">Avg $0.0399 per tx</div>
+          <div class="stat-sub" id="kpiVolumeSub">Avg $0.0222 per tx</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Agent tx share</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiAgentShare">9.2%</span>
+            <span class="stat-value" id="kpiAgentShare">10.8%</span>
             <span class="stat-spark" id="sparkAgent"></span>
           </div>
-          <div class="stat-sub" id="kpiAgentSub">144 agent payer addresses · 11 human</div>
+          <div class="stat-sub" id="kpiAgentSub">143 agent · 1 operator test · 13 human</div>
         </div>
       </div>
 
@@ -188,7 +188,7 @@
         <div class="chart-tooltip" id="monthlyChartTooltip" hidden></div>
       </div>
       <div class="monthly-mom-row" id="monthlyMomRow"></div>
-      <p class="chart-footnote" id="monthlyChartFootnote">6 closed months sample 3,750 Base blocks each (15 &times; 250 stratified); Dec* is month-to-date with a smaller sample (1,967 blocks, 234 of 311 classified payer addresses), so its 12.5% agent share is provisional, not a confirmed jump. Heuristic estimate, not an accusation.</p>
+      <p class="chart-footnote" id="monthlyChartFootnote">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules (earlier published figures used v1). 6 closed months sample 3,750 Base blocks each (15 &times; 250 stratified); Dec* is month-to-date. Heuristic estimate, not an accusation.</p>
     </section>
 
     <section class="data-section">
@@ -275,6 +275,7 @@
       <div class="explorer-controls">
         <div class="filter-chips" id="classFilterChips" role="group" aria-label="Filter payers by class">
           <button type="button" class="filter-chip active" data-class="all">All</button>
+          <button type="button" class="filter-chip" data-class="operator_test">Operator test</button>
           <button type="button" class="filter-chip" data-class="script">Script</button>
           <button type="button" class="filter-chip" data-class="agent">Agent</button>
           <button type="button" class="filter-chip" data-class="human">Human</button>
@@ -311,7 +312,7 @@
       <div class="section-head">
         <div>
           <h2>Methodology</h2>
-          <p class="section-sub">Reproducible heuristic rules over public Base mainnet EIP-3009 USDC logs</p>
+          <p class="section-sub">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal (earlier published figures used v1)</p>
         </div>
       </div>
       <div class="method-columns">
@@ -320,8 +321,12 @@
           <p id="methodDataText">59 windows of 250 blocks (14,750 blocks, 1.14% coverage) across the rolling 30-day period, matching USDC AuthorizationUsed logs routed through 31 registered x402 facilitators (129 relayer addresses).</p>
         </div>
         <div class="method-block">
-          <h3>Minimum sample gate and scoring</h3>
-          <p id="methodCalibrationText">Payer addresses with 2 or fewer sampled payments stay in insufficient data and are excluded from human, agent, and script percentage shares. Classified payer addresses accumulate additive weights from six onchain signals, including UTC hour spread scaled to sampled hours.</p>
+          <h3>Operator-test bucket (checked first)</h3>
+          <p>Before human, agent, or script scoring, payers whose public Base USDC funding traces to the seller's operator (funded by payTo, sharing a non-CEX funder with payTo, or single-seller with a shared first-hop funder) land in operator test. Scoped on public RPC to qualifying sellers with &ge; 5 distinct payers.</p>
+        </div>
+        <div class="method-block">
+          <h3>Dependent-call proxy and timing/amount variance</h3>
+          <p id="methodCalibrationText">Remaining payers with &le; 2 payments stay in insufficient data. Classified payers combine seven signals, including timing regularity (gap CV and hour-of-day concentration), amount/payTo variance, and a dependent-call proxy (2+ different-amount payments to the same payTo within ~10s then a pause): regular fixed-amount calls lean script, varied dependent calls lean agent. Only payTo and amount—not endpoints—appear on-chain; known limit: failed calls never settle on-chain, so retry and fallback behaviour is out of scope.</p>
         </div>
         <div class="method-block">
           <h3>One address is not one customer</h3>
@@ -361,7 +366,7 @@
           <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </span>
-        <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v1.1.0</span>
+        <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v2.0.0</span>
       </div>
       <div class="footer-row">
         <span class="footer-links"><span>Contact: <a href="mailto:cipherhouse@ratingplay.cc">cipherhouse@ratingplay.cc</a></span></span>

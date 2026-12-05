@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urlparse
 
-ALL_CLASSES = ("human", "agent", "script", "insufficient_data")
+ALL_CLASSES = ("operator_test", "human", "agent", "script", "insufficient_data")
 DEFAULT_MIN_PAYERS = 5
 DEFAULT_TOP_LIMIT = 25
 CDP_DISCOVERY_URL = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources"
@@ -194,6 +194,7 @@ def aggregate_sellers(
                 "pay_to": pay_to,
                 "payers_by_class": {c: set() for c in ALL_CLASSES},
                 "settlement_counts": {c: 0 for c in ALL_CLASSES},
+                "payer_days": {},
                 "usdc_volume": 0.0,
                 "first_ts": ts,
                 "last_ts": ts,
@@ -203,6 +204,8 @@ def aggregate_sellers(
 
         b["payers_by_class"][cls].add(payer)
         b["settlement_counts"][cls] += 1
+        day_str = datetime.fromtimestamp(ts, tz=timezone.utc).date().isoformat()
+        b["payer_days"].setdefault(payer, set()).add(day_str)
         b["usdc_volume"] += amount
         if ts < b["first_ts"]:
             b["first_ts"] = ts
@@ -234,6 +237,8 @@ def aggregate_sellers(
         }
 
         dominant_payer_class = max(ALL_CLASSES, key=lambda c: payer_counts[c])
+        returning_payers = sum(1 for days_set in b["payer_days"].values() if len(days_set) >= 2)
+        returning_payers_share = round(returning_payers / distinct_payers, 4) if distinct_payers else 0.0
         info = dir_map.get(pay_to) or {}
         name = str(info.get("name") or "").strip() or None
         url = _safe_https_url(info.get("url"))
@@ -246,6 +251,8 @@ def aggregate_sellers(
                 "url": url,
                 "directory_source": source if name else None,
                 "distinct_payers": distinct_payers,
+                "returning_payers": returning_payers,
+                "returning_payers_share": returning_payers_share,
                 "classified_payers": classified_payers,
                 "settlements": total_settlements,
                 "classified_settlements": classified_settlements,

@@ -42,7 +42,7 @@
         </nav>
       </div>
       <div class="topbar-right">
-        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-05 13:09:56 UTC</div>
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-05 18:15:20 UTC</div>
         <a class="btn-primary" href="/">Payer overview</a>
       </div>
     </div>
@@ -106,6 +106,7 @@
               <th>Seller</th>
               <th>30d trend</th>
               <th class="num">Payer addresses</th>
+              <th class="num">Returning payers</th>
               <th class="num">Human-like</th>
               <th id="mixColHeader">Payer address bar</th>
               <th class="num">Settlements</th>
@@ -114,7 +115,7 @@
             </tr>
           </thead>
           <tbody id="sellersTableBody">
-            <tr><td colspan="9">Loading seller ranking…</td></tr>
+            <tr><td colspan="10">Loading seller ranking…</td></tr>
           </tbody>
         </table>
       </div>
@@ -125,17 +126,17 @@
       <div class="section-head">
         <div>
           <h2>Method and limits</h2>
-          <p class="section-sub">What this ranking measures and what it does not claim</p>
+          <p class="section-sub">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal (earlier published figures used v1)</p>
         </div>
       </div>
       <div class="method-columns">
         <div class="method-block">
-          <h3>Behaviour estimates, not identities</h3>
-          <p>Each payer address is grouped into human, agent, script, or insufficient data using public rules over bytecode, non-x402 Base nonce, payment cadence, UTC hour spread, amount uniformity, and counterparty diversity. Payer addresses with 2 or fewer sampled payments stay in insufficient data. See the <a href="/">payer overview</a> for the full rule set.</p>
+          <h3>Operator-test bucket and behaviour estimates</h3>
+          <p>Payers whose public Base USDC funding traces to a qualifying seller's (&ge; 5 payers) operator land in operator test first. Remaining payer addresses are grouped into human, agent, script, or insufficient data using seven public rules, including timing/amount/payTo variance and a dependent-call proxy (only payTo and amount appear on-chain; failed calls never settle, so retries/fallbacks are out of scope). See the <a href="/">payer overview</a> for the full rule set.</p>
         </div>
         <div class="method-block">
-          <h3>Automated callers are normal x402 traffic</h3>
-          <p>Polling scripts, scheduled jobs, health probes, and trading or data pipelines are ordinary x402 callers. A high script-like share describes payment cadence rather than seller quality.</p>
+          <h3>Returning payers and automated callers</h3>
+          <p>Returning payers counts distinct payer addresses that paid a seller on 2+ different UTC days in the 30-day window (count and % of that seller's payers). Polling scripts, scheduled jobs, and health probes are ordinary x402 callers; a high script-like share describes cadence rather than seller quality.</p>
         </div>
         <div class="method-block">
           <h3>Public Base mainnet logs only</h3>
@@ -168,7 +169,7 @@
           <a href="/data/payers.json" target="_blank" rel="noopener">payers.json</a>
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </span>
-        <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v1.1.0</span>
+        <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v2.0.0</span>
       </div>
       <div class="footer-row">
         <span class="footer-links"><span>Contact: <a href="mailto:cipherhouse@ratingplay.cc">cipherhouse@ratingplay.cc</a></span></span>

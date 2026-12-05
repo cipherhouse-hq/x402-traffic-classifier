@@ -1,0 +1,517 @@
+"""Incremental onchain USDC funder-link resolver for x402 operator-test detection.
+
+Uses keyless public Base JSON-RPC (`eth_getLogs` on USDC `Transfer`) to trace whether
+a payer address was funded by a seller's `payTo` address, shares a funder with `payTo`,
+or paid only that single `payTo` while sharing a first-hop funder with it.
+
+To stay well within public RPC and GitHub Actions free-tier limits, lookups are scoped
+to qualifying sellers (`>= 5` distinct payers in the sampled window) and cached
+incrementally in `.cache/funder_cache.json`.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+import json
+import os
+import time
+from pathlib import Path
+from typing import Any, Iterable
+
+from src.log_parser import TOPIC_AUTHORIZATION_USED, USDC_BASE
+
+# ERC-20 Transfer(address indexed from, address indexed to, uint256 value)
+TOPIC_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+
+# Publicnode allows up to 50,000 blocks per eth_getLogs call.
+DEFAULT_LOG_CHUNK_BLOCKS = 48_000
+DEFAULT_TOPIC_BATCH_SIZE = 300
+# Exclude CEX hot wallets / public routers with massive tx nonces from "shared funder" matches.
+HIGH_NONCE_FUNDER_CUTOFF = 50_000
+# Exclude any shared funder that funded >= 4 distinct qualifying sellers (bridge/router/CEX).
+MAX_SELLERS_PER_SHARED_FUNDER = 3
+
+
+def _pad_addr(addr: str) -> str:
+    clean = addr.lower().removeprefix("0x").rjust(40, "0")
+    return "0x" + ("0" * 24) + clean
+
+
+def _unpad_topic_addr(topic: str) -> str:
+    if not isinstance(topic, str) or len(topic) < 42:
+        return ""
+    return "0x" + topic[-40:].lower()
+
+
+@dataclass
+class OperatorTestMatch:
+    rule: str  # "direct_payto_funder" | "shared_funder" | "single_seller_first_hop"
+    pay_to: str
+    funder: str
+    reason: str
+
+
+def evaluate_operator_test(
+    payer: str,
+    paid_pay_tos: set[str],
+    payer_funders: set[str],
+    pay_to_funders_map: dict[str, set[str]],
+    pay_to_funded_map: dict[str, set[str]],
+    excluded_funders: set[str] | None = None,
+) -> OperatorTestMatch | None:
+    """Pure, deterministic check for whether a payer traces to a seller's operator.
+
+    Checked BEFORE human, agent, script, and insufficient_data:
+      1. Direct funding from `payTo` (`payTo -> payer`).
+      2. Funded from the same non-excluded address that funded `payTo` (`F -> payTo` and `F -> payer`).
+      3. Payer has only ever paid that one `payTo` (`len(paid_pay_tos) == 1`) AND shares a
+         first-hop funder with it (`payTo -> intermediary -> payer` or `F -> payTo` & `F -> payer`).
+    """
+    p = payer.lower()
+    excl = {ZERO_ADDRESS, USDC_BASE.lower(), p}
+    if excluded_funders:
+        excl.update(a.lower() for a in excluded_funders)
+
+    norm_paid = sorted({a.lower() for a in paid_pay_tos if a})
+    norm_payer_funders = {a.lower() for a in payer_funders if a}
+
+    # 1. Funded directly from any payTo address it paid
+    for pt in norm_paid:
+        pt_funded = {a.lower() for a in pay_to_funded_map.get(pt, set())}
+        if pt in norm_payer_funders or p in pt_funded:
+            return OperatorTestMatch(
+                rule="direct_payto_funder",
+                pay_to=pt,
+                funder=pt,
+                reason=f"Operator test: funded directly by seller payTo {pt[:8]}…{pt[-4:]}",
+            )
+
+    # 2. Funded from the same address that funded the payTo
+    for pt in norm_paid:
+        pt_funders = {a.lower() for a in pay_to_funders_map.get(pt, set())}
+        shared = sorted((norm_payer_funders & pt_funders) - excl - {pt})
+        if shared:
+            f = shared[0]
+            return OperatorTestMatch(
+                rule="shared_funder",
+                pay_to=pt,
+                funder=f,
+                reason=f"Operator test: shares funder {f[:8]}…{f[-4:]} with seller {pt[:8]}…{pt[-4:]}",
+            )
+
+    # 3. Single-seller payer sharing a first-hop funder (e.g. payTo -> intermediary -> payer)
+    if len(norm_paid) == 1:
+        pt = norm_paid[0]
+        pt_funded = {a.lower() for a in pay_to_funded_map.get(pt, set())}
+        via_intermediary = sorted((norm_payer_funders & pt_funded) - excl - {pt})
+        if via_intermediary:
+            f = via_intermediary[0]
+            return OperatorTestMatch(
+                rule="single_seller_first_hop",
+                pay_to=pt,
+                funder=f,
+                reason=(
+                    f"Operator test: pays only {pt[:8]}…{pt[-4:]} and shares first-hop funder "
+                    f"{f[:8]}…{f[-4:]} funded by payTo"
+                ),
+            )
+
+    return None
+
+
+def _merge_ranges(ranges: list[list[int]]) -> list[list[int]]:
+    if not ranges:
+        return []
+    ordered = sorted((int(a), int(b)) for a, b in ranges if int(a) <= int(b))
+    merged: list[list[int]] = [[ordered[0][0], ordered[0][1]]]
+    for s, e in ordered[1:]:
+        if s <= merged[-1][1] + 1:
+            if e > merged[-1][1]:
+                merged[-1][1] = e
+        else:
+            merged.append([s, e])
+    return merged
+
+
+def _missing_ranges(covered: list[list[int]], start_b: int, end_b: int) -> list[tuple[int, int]]:
+    if start_b > end_b:
+        return []
+    merged = _merge_ranges(covered)
+    missing: list[tuple[int, int]] = []
+    cur = start_b
+    for s, e in merged:
+        if e < cur:
+            continue
+        if s > end_b:
+            break
+        if s > cur:
+            missing.append((cur, min(end_b, s - 1)))
+        cur = max(cur, e + 1)
+        if cur > end_b:
+            break
+    if cur <= end_b:
+        missing.append((cur, end_b))
+    return missing
+
+
+def _chunk_range(start_b: int, end_b: int, step: int = DEFAULT_LOG_CHUNK_BLOCKS) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    cur = start_b
+    while cur <= end_b:
+        hi = min(end_b, cur + step - 1)
+        out.append((cur, hi))
+        cur = hi + 1
+    return out
+
+
+def load_funder_cache(path: Path | None) -> dict[str, Any]:
+    empty = {
+        "version": 1,
+        "payer_incoming": {},
+        "pay_to_outgoing": {},
+        "funder_to_payto": {},
+        "nonces": {},
+    }
+    if not path or not path.exists():
+        return empty
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and raw.get("version") == 1:
+            for k in ("payer_incoming", "pay_to_outgoing", "funder_to_payto", "nonces"):
+                if not isinstance(raw.get(k), dict):
+                    raw[k] = {}
+            return raw
+    except (OSError, json.JSONDecodeError):
+        pass
+    return empty
+
+
+def save_funder_cache(path: Path | None, cache: dict[str, Any]) -> None:
+    if not path:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(cache), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _rpc_get_transfer_logs(
+    rpc: Any,
+    from_topic: list[str] | str | None,
+    to_topic: list[str] | str | None,
+    start_b: int,
+    end_b: int,
+) -> list[dict[str, Any]]:
+    """Fetch USDC Transfer logs for [start_b, end_b], splitting range automatically on RPC errors."""
+    topics: list[Any] = [TOPIC_TRANSFER, from_topic, to_topic]
+    try:
+        res = rpc.single(
+            "eth_getLogs",
+            [
+                {
+                    "address": USDC_BASE,
+                    "topics": topics,
+                    "fromBlock": hex(start_b),
+                    "toBlock": hex(end_b),
+                }
+            ],
+        )
+        return res if isinstance(res, list) else []
+    except RuntimeError:
+        span = end_b - start_b + 1
+        if span <= 4_000:
+            return []
+        mid = (start_b + end_b) // 2
+        return _rpc_get_transfer_logs(rpc, from_topic, to_topic, start_b, mid) + _rpc_get_transfer_logs(
+            rpc, from_topic, to_topic, mid + 1, end_b
+        )
+
+
+def resolve_operator_test_links(
+    rpc: Any,
+    settlements: Iterable[Any],
+    fac_map: dict[str, str],
+    scan_from_block: int,
+    scan_to_block: int,
+    min_seller_payers: int = 5,
+    cache_path: Path | None = None,
+    workers: int = 3,
+    max_seconds: float = 240.0,
+) -> dict[str, Any]:
+    """Trace USDC funding links for qualifying sellers (`>= min_seller_payers` distinct payers).
+
+    Timeboxed by `max_seconds` and backed by incremental `.cache/funder_cache.json` so daily
+    GitHub Actions runs stay well within free-tier runtime.
+    """
+    deadline = time.monotonic() + max_seconds
+    by_seller_payers: dict[str, set[str]] = defaultdict(set)
+    by_payer_sellers: dict[str, set[str]] = defaultdict(set)
+    x402_tx_hashes: set[str] = set()
+
+    for s in settlements:
+        pt = (s.get("pay_to") if isinstance(s, dict) else getattr(s, "pay_to", "")).lower()
+        pr = (s.get("payer") if isinstance(s, dict) else getattr(s, "payer", "")).lower()
+        txh = (s.get("tx_hash") if isinstance(s, dict) else getattr(s, "tx_hash", "")).lower()
+        if not pt or not pr:
+            continue
+        by_seller_payers[pt].add(pr)
+        by_payer_sellers[pr].add(pt)
+        if txh:
+            x402_tx_hashes.add(txh)
+
+    qualifying_sellers = sorted(pt for pt, ps in by_seller_payers.items() if len(ps) >= min_seller_payers)
+    if not qualifying_sellers or scan_from_block > scan_to_block:
+        return {
+            "matches": {},
+            "scope_sellers": len(qualifying_sellers),
+            "scope_payers": 0,
+            "excluded_high_nonce": 0,
+        }
+
+    scope_payers = sorted({p for pt in qualifying_sellers for p in by_seller_payers[pt]})
+    cache = load_funder_cache(cache_path)
+    payer_inc_cache: dict[str, dict[str, Any]] = cache["payer_incoming"]
+    payto_out_cache: dict[str, dict[str, Any]] = cache["pay_to_outgoing"]
+    f2p_cache: dict[str, dict[str, Any]] = cache["funder_to_payto"]
+    nonce_cache: dict[str, int] = cache["nonces"]
+
+    # 1. Scan outgoing USDC transfers from qualifying payTo addresses
+    payto_missing_chunks: dict[tuple[int, int], list[str]] = defaultdict(list)
+    for pt in qualifying_sellers:
+        rec = payto_out_cache.get(pt, {"ranges": [], "recipients": []})
+        for ms, me in _missing_ranges(rec.get("ranges", []), scan_from_block, scan_to_block):
+            for cs, ce in _chunk_range(ms, me):
+                payto_missing_chunks[(cs, ce)].append(pt)
+
+    if payto_missing_chunks:
+        print(
+            f"[funding] Scanning outgoing USDC transfers for {len(qualifying_sellers)} qualifying sellers "
+            f"across {len(payto_missing_chunks)} block chunks...",
+            flush=True,
+        )
+
+        def _fetch_payto_out(item: tuple[tuple[int, int], list[str]]) -> tuple[tuple[int, int], list[str], dict[str, set[str]]]:
+            (cs, ce), pts = item
+            logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in pts], None, cs, ce)
+            found: dict[str, set[str]] = defaultdict(set)
+            for lg in logs:
+                topics = lg.get("topics") or []
+                if len(topics) >= 3:
+                    frm = _unpad_topic_addr(topics[1])
+                    to = _unpad_topic_addr(topics[2])
+                    if frm and to and to != ZERO_ADDRESS:
+                        found[frm].add(to)
+            return (cs, ce), pts, found
+
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for (cs, ce), pts, found in ex.map(_fetch_payto_out, list(payto_missing_chunks.items())):
+                for pt in pts:
+                    rec = payto_out_cache.setdefault(pt, {"ranges": [], "recipients": []})
+                    merged_rec = set(rec.get("recipients", [])) | found.get(pt, set())
+                    rec["recipients"] = sorted(merged_rec)
+                    rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
+
+    # 2. Scan incoming USDC transfers to scope payers (batched topic arrays)
+    payer_missing_chunks: dict[tuple[int, int], list[str]] = defaultdict(list)
+    for pr in scope_payers:
+        rec = payer_inc_cache.get(pr, {"ranges": [], "funders": []})
+        for ms, me in _missing_ranges(rec.get("ranges", []), scan_from_block, scan_to_block):
+            for cs, ce in _chunk_range(ms, me):
+                payer_missing_chunks[(cs, ce)].append(pr)
+
+    if payer_missing_chunks:
+        jobs: list[tuple[tuple[int, int], list[str]]] = []
+        for (cs, ce), prs in sorted(payer_missing_chunks.items()):
+            for i in range(0, len(prs), DEFAULT_TOPIC_BATCH_SIZE):
+                jobs.append(((cs, ce), prs[i : i + DEFAULT_TOPIC_BATCH_SIZE]))
+        print(
+            f"[funding] Scanning incoming USDC funders for {len(scope_payers)} payers "
+            f"({len(jobs)} batched eth_getLogs calls)...",
+            flush=True,
+        )
+
+        def _fetch_payer_in(item: tuple[tuple[int, int], list[str]]) -> tuple[tuple[int, int], list[str], dict[str, set[str]]]:
+            (cs, ce), prs = item
+            logs = _rpc_get_transfer_logs(rpc, None, [_pad_addr(a) for a in prs], cs, ce)
+            found: dict[str, set[str]] = defaultdict(set)
+            for lg in logs:
+                topics = lg.get("topics") or []
+                if len(topics) >= 3:
+                    frm = _unpad_topic_addr(topics[1])
+                    to = _unpad_topic_addr(topics[2])
+                    if frm and to and frm != ZERO_ADDRESS:
+                        found[to].add(frm)
+            return (cs, ce), prs, found
+
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for (cs, ce), prs, found in ex.map(_fetch_payer_in, jobs):
+                for pr in prs:
+                    rec = payer_inc_cache.setdefault(pr, {"ranges": [], "funders": []})
+                    merged_f = set(rec.get("funders", [])) | found.get(pr, set())
+                    rec["funders"] = sorted(merged_f)
+                    rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
+
+    # Build in-memory maps
+    pay_to_funded_map: dict[str, set[str]] = {
+        pt: set(payto_out_cache.get(pt, {}).get("recipients", [])) for pt in qualifying_sellers
+    }
+    payer_funders_map: dict[str, set[str]] = {
+        pr: set(payer_inc_cache.get(pr, {}).get("funders", [])) for pr in scope_payers
+    }
+
+    # 3. Collect candidate shared funders (addresses that funded any scope payer, excluding payTos, facilitators, zero)
+    fac_addrs = {a.lower() for a in fac_map.keys()}
+    qualifying_set = set(qualifying_sellers)
+    scope_payers_set = set(scope_payers)
+    candidate_funders_by_seller: dict[str, set[str]] = defaultdict(set)
+    for pt in qualifying_sellers:
+        for pr in by_seller_payers[pt]:
+            for f in payer_funders_map.get(pr, set()):
+                if f in (ZERO_ADDRESS, USDC_BASE.lower(), pt, pr) or f in fac_addrs:
+                    continue
+                candidate_funders_by_seller[pt].add(f)
+
+    all_candidate_funders = sorted({f for fs in candidate_funders_by_seller.values() for f in fs})
+
+    # Query Transfer(candidate_funders -> qualifying_sellers) to see which funders also funded a payTo
+    f2p_missing_chunks: dict[tuple[int, int], tuple[set[str], set[str]]] = {}
+    for pt in qualifying_sellers:
+        for f in candidate_funders_by_seller.get(pt, set()):
+            pair_key = f"{f}:{pt}"
+            rec = f2p_cache.get(pair_key, {"ranges": [], "funded": False})
+            for ms, me in _missing_ranges(rec.get("ranges", []), scan_from_block, scan_to_block):
+                for cs, ce in _chunk_range(ms, me):
+                    entry = f2p_missing_chunks.setdefault((cs, ce), (set(), set()))
+                    entry[0].add(f)
+                    entry[1].add(pt)
+
+    if f2p_missing_chunks:
+        f2p_jobs: list[tuple[tuple[int, int], list[str], list[str]]] = []
+        for (cs, ce), (f_set, pt_set) in sorted(f2p_missing_chunks.items()):
+            fs_list = sorted(f_set)
+            pts_list = sorted(pt_set)
+            for i in range(0, len(fs_list), DEFAULT_TOPIC_BATCH_SIZE):
+                f2p_jobs.append(((cs, ce), fs_list[i : i + DEFAULT_TOPIC_BATCH_SIZE], pts_list))
+        print(
+            f"[funding] Checking {len(all_candidate_funders)} candidate funders against {len(qualifying_sellers)} sellers "
+            f"({len(f2p_jobs)} calls)...",
+            flush=True,
+        )
+
+        def _fetch_f2p(
+            item: tuple[tuple[int, int], list[str], list[str]],
+        ) -> tuple[tuple[int, int], list[str], list[str], list[tuple[str, str, str]], bool]:
+            (cs, ce), fs, pts = item
+            if time.monotonic() >= deadline:
+                return (cs, ce), fs, pts, [], False
+            logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in fs], [_pad_addr(a) for a in pts], cs, ce)
+            hits: list[tuple[str, str, str]] = []
+            for lg in logs:
+                topics = lg.get("topics") or []
+                txh = str(lg.get("transactionHash") or "").lower()
+                if len(topics) >= 3 and txh not in x402_tx_hashes:
+                    frm = _unpad_topic_addr(topics[1])
+                    to = _unpad_topic_addr(topics[2])
+                    if frm and to and frm != to:
+                        hits.append((frm, to, txh))
+            return (cs, ce), fs, pts, hits, True
+
+        raw_hits: list[tuple[str, str, str]] = []
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for (cs, ce), fs, pts, hits, completed in ex.map(_fetch_f2p, f2p_jobs):
+                if not completed:
+                    continue
+                raw_hits.extend(hits)
+                for pt in pts:
+                    pt_cands = candidate_funders_by_seller.get(pt, set())
+                    for f in fs:
+                        if f in pt_cands:
+                            pair_key = f"{f}:{pt}"
+                            rec = f2p_cache.setdefault(pair_key, {"ranges": [], "funded": False})
+                            rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
+
+        # Verify hit txs are genuine non-x402 funding transfers (not facilitator EIP-3009 settlements)
+        if raw_hits:
+            unique_hit_txs = sorted({txh for _, _, txh in raw_hits if txh})
+            rcpts = rpc.batch([("eth_getTransactionReceipt", [h]) for h in unique_hit_txs], chunk_size=25, workers=2)
+            rcpt_by_tx = {h: r for h, r in zip(unique_hit_txs, rcpts) if isinstance(r, dict)}
+            for frm, to, txh in raw_hits:
+                rcpt = rcpt_by_tx.get(txh)
+                if not rcpt:
+                    continue
+                tx_from = str(rcpt.get("from") or "").lower()
+                if tx_from in fac_addrs:
+                    continue
+                has_auth_used = any(
+                    (lg.get("topics") or [""])[0].lower() == TOPIC_AUTHORIZATION_USED
+                    for lg in (rcpt.get("logs") or [])
+                    if isinstance(lg, dict)
+                )
+                if has_auth_used:
+                    continue
+                pair_key = f"{frm}:{to}"
+                rec = f2p_cache.setdefault(pair_key, {"ranges": [], "funded": False})
+                rec["funded"] = True
+
+    pay_to_funders_map: dict[str, set[str]] = defaultdict(set)
+    funder_seller_count: dict[str, set[str]] = defaultdict(set)
+    for pair_key, rec in f2p_cache.items():
+        if not rec.get("funded") or ":" not in pair_key:
+            continue
+        f, pt = pair_key.split(":", 1)
+        if pt in qualifying_set:
+            pay_to_funders_map[pt].add(f)
+            funder_seller_count[f].add(pt)
+
+    # Also collect intermediary funders (payTo -> M -> payer) for high-nonce filtering
+    candidate_check_nonces: set[str] = set()
+    for pt in qualifying_sellers:
+        candidate_check_nonces.update(pay_to_funders_map.get(pt, set()))
+        pt_funded = pay_to_funded_map.get(pt, set())
+        for pr in by_seller_payers[pt]:
+            candidate_check_nonces.update(payer_funders_map.get(pr, set()) & pt_funded)
+
+    uncached_nonces = sorted(a for a in candidate_check_nonces if a not in nonce_cache)
+    if uncached_nonces:
+        res_nonces = rpc.batch([("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces], chunk_size=40, workers=2)
+        for a, nhex in zip(uncached_nonces, res_nonces):
+            nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
+
+    excluded_funders: set[str] = {ZERO_ADDRESS, USDC_BASE.lower()} | fac_addrs
+    high_nonce_count = 0
+    for a in candidate_check_nonces:
+        if nonce_cache.get(a, 0) >= HIGH_NONCE_FUNDER_CUTOFF:
+            excluded_funders.add(a)
+            high_nonce_count += 1
+        elif len(funder_seller_count.get(a, set())) > MAX_SELLERS_PER_SHARED_FUNDER:
+            excluded_funders.add(a)
+
+    save_funder_cache(cache_path, cache)
+
+    matches: dict[str, OperatorTestMatch] = {}
+    for pr in scope_payers:
+        m = evaluate_operator_test(
+            payer=pr,
+            paid_pay_tos=by_payer_sellers[pr],
+            payer_funders=payer_funders_map.get(pr, set()),
+            pay_to_funders_map=pay_to_funders_map,
+            pay_to_funded_map=pay_to_funded_map,
+            excluded_funders=excluded_funders,
+        )
+        if m is not None:
+            matches[pr] = m
+
+    print(
+        f"[funding] Operator-test trace complete: {len(matches)} matched payers across "
+        f"{len(qualifying_sellers)} qualifying sellers ({len(scope_payers)} payers checked, "
+        f"{high_nonce_count} high-nonce CEX/router funders excluded).",
+        flush=True,
+    )
+    return {
+        "matches": matches,
+        "scope_sellers": len(qualifying_sellers),
+        "scope_payers": len(scope_payers),
+        "excluded_high_nonce": high_nonce_count,
+    }

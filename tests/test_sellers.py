@@ -80,11 +80,16 @@ class TestSellerAggregation(unittest.TestCase):
         self.assertEqual(first["distinct_payers"], 5)
         self.assertEqual(first["settlements"], 10)
         self.assertAlmostEqual(first["usdc_volume"], 4.8, places=4)
-        self.assertEqual(first["payer_shares"], {"human": 0.4, "agent": 0.2, "script": 0.2, "insufficient_data": 0.2})
+        self.assertEqual(
+            first["payer_shares"],
+            {"operator_test": 0.0, "human": 0.4, "agent": 0.2, "script": 0.2, "insufficient_data": 0.2},
+        )
         self.assertEqual(
             first["settlement_shares"],
-            {"human": 0.2, "agent": 0.2, "script": 0.5, "insufficient_data": 0.1},
+            {"operator_test": 0.0, "human": 0.2, "agent": 0.2, "script": 0.5, "insufficient_data": 0.1},
         )
+        self.assertEqual(first["returning_payers"], 0)
+        self.assertEqual(first["returning_payers_share"], 0.0)
         self.assertEqual(first["facilitators"], ["Coinbase CDP", "PayAI"])
         self.assertLess(first["first_seen"], first["last_seen"])
 
@@ -118,6 +123,42 @@ class TestSellerAggregation(unittest.TestCase):
         # Sorted descending by distinct_payers
         payer_counts = [s["distinct_payers"] for s in ds["sellers"]]
         self.assertEqual(payer_counts, sorted(payer_counts, reverse=True))
+
+    def test_returning_payers_and_operator_test_bucket(self):
+        seller = "0x9999999999999999999999999999999999999999"
+        # Day 1 = 2026-11-20 12:00 UTC, Day 2 = 2026-11-21 12:00 UTC
+        day1 = 1795176000
+        day2 = day1 + 86400
+        class_by_payer = {
+            "0xp1": "operator_test",
+            "0xp2": "agent",
+            "0xp3": "script",
+            "0xp4": "human",
+            "0xp5": "insufficient_data",
+        }
+        settlements = [
+            # p1 pays on day1 and day2 (returning + operator_test)
+            _mk_settlement(seller, "0xp1", 0.01, day1),
+            _mk_settlement(seller, "0xp1", 0.01, day2),
+            # p2 pays twice on day1 only (NOT returning)
+            _mk_settlement(seller, "0xp2", 0.05, day1),
+            _mk_settlement(seller, "0xp2", 0.05, day1 + 3600),
+            # p3 pays on day1 and day2 (returning)
+            _mk_settlement(seller, "0xp3", 0.01, day1),
+            _mk_settlement(seller, "0xp3", 0.01, day2),
+            # p4 and p5 pay once
+            _mk_settlement(seller, "0xp4", 1.0, day1),
+            _mk_settlement(seller, "0xp5", 0.1, day1),
+        ]
+        res = aggregate_sellers(settlements, class_by_payer, min_payers=5, limit=25)
+        row = res["sellers"][0]
+        self.assertEqual(row["distinct_payers"], 5)
+        self.assertEqual(row["returning_payers"], 2)
+        self.assertEqual(row["returning_payers_share"], 0.4)
+        self.assertEqual(row["payer_counts"]["operator_test"], 1)
+        self.assertEqual(row["settlement_counts"]["operator_test"], 2)
+        self.assertEqual(row["payer_shares"]["operator_test"], 0.2)
+        self.assertEqual(row["settlement_shares"]["operator_test"], 0.25)
 
 
 if __name__ == "__main__":

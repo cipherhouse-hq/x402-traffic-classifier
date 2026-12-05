@@ -3,6 +3,7 @@
     "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
 
   const CLASS_COLOR = {
+    operator_test: "#5B8EC9",
     script: "#E0963E",
     agent: "#6A8242",
     human: "#B2C0CC",
@@ -153,12 +154,15 @@
     tbody.innerHTML = sorted
       .map((s, idx) => {
         const shares = basis === "payers" ? s.payer_shares : s.settlement_shares;
+        const op = Number(shares?.operator_test || 0);
         const h = Number(shares?.human || 0);
         const a = Number(shares?.agent || 0);
         const sc = Number(shares?.script || 0);
         const u = Number(shares?.insufficient_data || 0);
         const dom = s.dominant_payer_class || "insufficient_data";
         const spark = buildSellerSparkline(s.pay_to);
+        const retCount = Number(s.returning_payers || 0);
+        const retShare = Number(s.returning_payers_share || 0);
 
         const targetHref = s.url || `https://basescan.org/address/${s.pay_to}`;
         const nameHtml = s.name
@@ -174,15 +178,17 @@
           <td>${nameHtml}</td>
           <td>${renderSparklineSvg(spark, dom)}</td>
           <td class="num">${fmtInt(s.distinct_payers)}</td>
+          <td class="num">${fmtInt(retCount)} (${fmtPct(retShare)})</td>
           <td class="num">${fmtPct(s.payer_shares?.human || 0)}</td>
           <td>
             <div class="mix-bar">
+              <span class="mix-seg-operator_test" style="width:${op * 100}%"></span>
               <span class="mix-seg-script" style="width:${sc * 100}%"></span>
               <span class="mix-seg-agent" style="width:${a * 100}%"></span>
               <span class="mix-seg-human" style="width:${h * 100}%"></span>
               <span class="mix-seg-insufficient_data" style="width:${u * 100}%"></span>
             </div>
-            <div class="mix-meta">S ${fmtPct(sc, 0)} · A ${fmtPct(a, 0)} · H ${fmtPct(h, 0)} · Insuff ${fmtPct(u, 0)}</div>
+            <div class="mix-meta">Op ${fmtPct(op, 0)} · S ${fmtPct(sc, 0)} · A ${fmtPct(a, 0)} · H ${fmtPct(h, 0)} · Insuff ${fmtPct(u, 0)}</div>
           </td>
           <td class="num">${fmtInt(s.settlements)}</td>
           <td class="num">${fmtUsd(s.usdc_volume)}</td>

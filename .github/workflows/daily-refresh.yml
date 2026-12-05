@@ -43,12 +43,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Restore incremental window cache
+      - name: Restore incremental window and funder caches
         uses: actions/cache@v4
         with:
-          path: .cache/window_cache.json
-          key: x402-window-cache-${{ github.run_id }}
+          path: |
+            .cache/window_cache.json
+            .cache/funder_cache.json
+          key: x402-cache-v2-${{ github.run_id }}
           restore-keys: |
+            x402-cache-v2-
             x402-window-cache-
 
       - name: Run x402 Base indexer and validate output

@@ -27,6 +27,7 @@ from src.classifier import (
     classify_payer,
     extract_payer_features,
 )
+from src.funding import resolve_operator_test_links
 from src.indexer import (
     BLOCKS_PER_DAY,
     BLOCKS_PER_HOUR,
@@ -97,19 +98,23 @@ def aggregate_month_from_settlements(
     method_label: str,
 ) -> dict[str, Any]:
     """Compute standardized monthly payer and settlement class shares from classified settlements."""
+    classified_keys = ("operator_test", "human", "agent", "script")
     payers_by_cls: dict[str, set[str]] = {
+        "operator_test": set(),
         "human": set(),
         "agent": set(),
         "script": set(),
         "insufficient_data": set(),
     }
     txs_by_cls: dict[str, int] = {
+        "operator_test": 0,
         "human": 0,
         "agent": 0,
         "script": 0,
         "insufficient_data": 0,
     }
     usdc_by_cls: dict[str, float] = {
+        "operator_test": 0.0,
         "human": 0.0,
         "agent": 0.0,
         "script": 0.0,
@@ -126,10 +131,10 @@ def aggregate_month_from_settlements(
 
     payer_counts = {k: len(v) for k, v in payers_by_cls.items()}
     unique_payers = sum(payer_counts.values())
-    classified_payers = payer_counts["human"] + payer_counts["agent"] + payer_counts["script"]
+    classified_payers = sum(payer_counts[k] for k in classified_keys)
 
     total_payments = sum(txs_by_cls.values())
-    classified_payments = txs_by_cls["human"] + txs_by_cls["agent"] + txs_by_cls["script"]
+    classified_payments = sum(txs_by_cls[k] for k in classified_keys)
 
     def share(num: int, den: int) -> float:
         return round(num / den, 4) if den > 0 else 0.0
@@ -149,12 +154,12 @@ def aggregate_month_from_settlements(
         "payer_counts": payer_counts,
         "payer_shares_all": {k: share(payer_counts[k], unique_payers) for k in payer_counts},
         "payer_shares_classified": {
-            k: share(payer_counts[k], classified_payers) for k in ("human", "agent", "script")
+            k: share(payer_counts[k], classified_payers) for k in classified_keys
         },
         "settlement_counts": dict(txs_by_cls),
         "settlement_shares_all": {k: share(txs_by_cls[k], total_payments) for k in txs_by_cls},
         "settlement_shares_classified": {
-            k: share(txs_by_cls[k], classified_payments) for k in ("human", "agent", "script")
+            k: share(txs_by_cls[k], classified_payments) for k in classified_keys
         },
         "method": method_label,
         "heuristic_version": HEURISTIC_VERSION,
@@ -170,6 +175,7 @@ def sample_historical_month(
     month: int,
     num_windows: int = DEFAULT_MONTHLY_WINDOWS,
     window_blocks: int = DEFAULT_MONTHLY_WINDOW_BLOCKS,
+    funder_cache_path: Path | None = None,
 ) -> dict[str, Any]:
     """Sample a single closed calendar month on Base mainnet and classify its observed payers."""
     month_key = f"{year:04d}-{month:02d}"
@@ -282,9 +288,24 @@ def sample_historical_month(
     code_map = {a: str(r or "0x") for a, r in zip(classifiable_payers, code_results)}
     nonce_map = {a: int(r, 16) if isinstance(r, str) and r.startswith("0x") else 0 for a, r in zip(classifiable_payers, nonce_results)}
 
+    op_result = resolve_operator_test_links(
+        rpc=rpc,
+        settlements=settlements,
+        fac_map=fac_map,
+        scan_from_block=max(1, start_block - 7 * BLOCKS_PER_DAY),
+        scan_to_block=end_block,
+        min_seller_payers=5,
+        cache_path=funder_cache_path,
+    )
+    op_matches = op_result["matches"]
+
     covered_utc_hours = compute_covered_utc_hours(settlements, windows, latest_block, latest_ts)
     class_by_payer: dict[str, str] = {}
     for addr, txs in by_payer.items():
+        op_match = op_matches.get(addr)
+        if op_match is not None:
+            class_by_payer[addr] = "operator_test"
+            continue
         if len(txs) < MIN_PAYMENTS_FOR_CLASSIFICATION:
             class_by_payer[addr] = "insufficient_data"
             continue
@@ -319,25 +340,38 @@ def update_monthly_history(
     rolling_windows: list[tuple[int, int]],
     history_path: Path = DEFAULT_HISTORY_PATH,
     backfill_months: int = DEFAULT_BACKFILL_MONTHS,
+    funder_cache_path: Path | None = None,
     allow_backfill: bool = True,
 ) -> list[dict[str, Any]]:
-    """Load cached closed months, backfill any missing closed months (incrementally), and update the open month."""
+    """Load cached closed months, backfill any missing or outdated closed months, and update the open month."""
     months_cache = load_monthly_history(history_path)
     now_dt = datetime.fromtimestamp(latest_ts, tz=timezone.utc)
     cur_year, cur_month = now_dt.year, now_dt.month
     cur_key = f"{cur_year:04d}-{cur_month:02d}"
 
-    # Ensure past closed months exist in cache (never re-scans already-closed months)
+    # Ensure past closed months exist in cache and match current HEURISTIC_VERSION
     dirty = False
     if allow_backfill and rpc is not None:
         for delta in range(-backfill_months, 0):
             y, m = shift_month(cur_year, cur_month, delta)
             mkey = f"{y:04d}-{m:02d}"
             existing = months_cache.get(mkey)
-            if existing and not existing.get("is_partial", False):
+            if (
+                existing
+                and not existing.get("is_partial", False)
+                and existing.get("heuristic_version") == HEURISTIC_VERSION
+            ):
                 continue
-            print(f"[monthly] Backfilling closed month {mkey}...", flush=True)
-            entry = sample_historical_month(rpc, fac_map, latest_block, latest_ts, y, m)
+            print(f"[monthly] Backfilling closed month {mkey} under v{HEURISTIC_VERSION}...", flush=True)
+            entry = sample_historical_month(
+                rpc,
+                fac_map,
+                latest_block,
+                latest_ts,
+                y,
+                m,
+                funder_cache_path=funder_cache_path,
+            )
             months_cache[mkey] = entry
             dirty = True
             save_monthly_history(months_cache, history_path)
@@ -352,14 +386,19 @@ def update_monthly_history(
         if e >= cur_start_block
     )
     elapsed_month_blocks = max(1, latest_block - cur_start_block + 1)
-    # Re-classify current-month wallets using only current-month payment counts for insufficient_data consistency
+    # Re-classify current-month wallets: operator_test always applies; others require >= 3 MTD payments
     cur_tx_counts: dict[str, int] = defaultdict(int)
     for s in cur_settlements:
         cur_tx_counts[s.payer] += 1
-    cur_class_by_payer = {
-        addr: (rolling_class_by_payer.get(addr, "insufficient_data") if cnt >= MIN_PAYMENTS_FOR_CLASSIFICATION else "insufficient_data")
-        for addr, cnt in cur_tx_counts.items()
-    }
+    cur_class_by_payer: dict[str, str] = {}
+    for addr, cnt in cur_tx_counts.items():
+        rolling_cls = rolling_class_by_payer.get(addr, "insufficient_data")
+        if rolling_cls == "operator_test":
+            cur_class_by_payer[addr] = "operator_test"
+        elif cnt >= MIN_PAYMENTS_FOR_CLASSIFICATION:
+            cur_class_by_payer[addr] = rolling_cls
+        else:
+            cur_class_by_payer[addr] = "insufficient_data"
     months_cache[cur_key] = aggregate_month_from_settlements(
         month_key=cur_key,
         settlements=cur_settlements,
@@ -400,16 +439,28 @@ def main() -> int:
         y, m = shift_month(cur_year, cur_month, delta)
         mkey = f"{y:04d}-{m:02d}"
         existing = months_cache.get(mkey)
-        if existing and not existing.get("is_partial", False):
+        if (
+            existing
+            and not existing.get("is_partial", False)
+            and existing.get("heuristic_version") == HEURISTIC_VERSION
+        ):
             print(f"[monthly] Cached closed month {mkey}: {existing['unique_payers']} payers, {existing['total_payments']} txs", flush=True)
             continue
-        print(f"[monthly] Sampling closed month {mkey}...", flush=True)
-        entry = sample_historical_month(rpc, fac_map, latest_block, latest_ts, y, m)
+        print(f"[monthly] Sampling closed month {mkey} under v{HEURISTIC_VERSION}...", flush=True)
+        entry = sample_historical_month(
+            rpc,
+            fac_map,
+            latest_block,
+            latest_ts,
+            y,
+            m,
+            funder_cache_path=ROOT / ".cache" / "funder_cache.json",
+        )
         months_cache[mkey] = entry
         save_monthly_history(months_cache, history_path)
         print(
             f"[monthly] Saved {mkey}: {entry['blocks_sampled']} blocks, {entry['classified_payers']}/{entry['unique_payers']} classified payers, "
-            f"{entry['total_payments']} txs (S={entry['settlement_shares_all']['script']*100:.1f}%, A={entry['settlement_shares_all']['agent']*100:.1f}%, H={entry['settlement_shares_all']['human']*100:.1f}%)",
+            f"{entry['total_payments']} txs (Op={entry['settlement_shares_all']['operator_test']*100:.1f}%, S={entry['settlement_shares_all']['script']*100:.1f}%, A={entry['settlement_shares_all']['agent']*100:.1f}%, H={entry['settlement_shares_all']['human']*100:.1f}%)",
             flush=True,
         )
 
@@ -423,16 +474,17 @@ def main() -> int:
             # Estimate MTD blocks sampled proportionally from dashboard meta
             total_days = max(1, len(dash.get("daily_trend", [])))
             est_blocks = round(dash["meta"]["total_blocks_scanned"] * (len(cur_days) / total_days))
+            txs_op = sum(int(d.get("operator_test_payments", 0)) for d in cur_days)
             txs_s = sum(int(d.get("script_payments", 0)) for d in cur_days)
             txs_a = sum(int(d.get("agent_payments", 0)) for d in cur_days)
             txs_h = sum(int(d.get("human_payments", 0)) for d in cur_days)
             txs_u = sum(int(d.get("insufficient_data_payments", 0)) for d in cur_days)
-            tot_tx = txs_s + txs_a + txs_h + txs_u
-            cls_tx = txs_s + txs_a + txs_h
+            tot_tx = txs_op + txs_s + txs_a + txs_h + txs_u
+            cls_tx = txs_op + txs_s + txs_a + txs_h
 
             # Count MTD payers from public/data/payers.json whose last_seen is in cur_key
             payers_path = ROOT / "public" / "data" / "payers.json"
-            p_counts = {"human": 0, "agent": 0, "script": 0, "insufficient_data": 0}
+            p_counts = {"operator_test": 0, "human": 0, "agent": 0, "script": 0, "insufficient_data": 0}
             if payers_path.exists():
                 payers_obj = json.loads(payers_path.read_text(encoding="utf-8"))
                 for p in payers_obj.get("payers", []):
@@ -442,7 +494,7 @@ def main() -> int:
                             c = "insufficient_data"
                         p_counts[c] += 1
             tot_p = sum(p_counts.values())
-            cls_p = p_counts["human"] + p_counts["agent"] + p_counts["script"]
+            cls_p = p_counts["operator_test"] + p_counts["human"] + p_counts["agent"] + p_counts["script"]
             sh = lambda n, d: round(n / d, 4) if d > 0 else 0.0
             cur_start_ts, _ = month_bounds_utc(cur_year, cur_month)
             elapsed_blocks = max(1, latest_block - max(1, latest_block - max(0, latest_ts - cur_start_ts) // 2) + 1)
@@ -458,15 +510,25 @@ def main() -> int:
                 "total_usdc_volume": round(sum(float(d.get("total_volume", 0)) for d in cur_days), 4),
                 "payer_counts": p_counts,
                 "payer_shares_all": {k: sh(p_counts[k], tot_p) for k in p_counts},
-                "payer_shares_classified": {k: sh(p_counts[k], cls_p) for k in ("human", "agent", "script")},
-                "settlement_counts": {"human": txs_h, "agent": txs_a, "script": txs_s, "insufficient_data": txs_u},
+                "payer_shares_classified": {
+                    k: sh(p_counts[k], cls_p) for k in ("operator_test", "human", "agent", "script")
+                },
+                "settlement_counts": {
+                    "operator_test": txs_op,
+                    "human": txs_h,
+                    "agent": txs_a,
+                    "script": txs_s,
+                    "insufficient_data": txs_u,
+                },
                 "settlement_shares_all": {
+                    "operator_test": sh(txs_op, tot_tx),
                     "human": sh(txs_h, tot_tx),
                     "agent": sh(txs_a, tot_tx),
                     "script": sh(txs_s, tot_tx),
                     "insufficient_data": sh(txs_u, tot_tx),
                 },
                 "settlement_shares_classified": {
+                    "operator_test": sh(txs_op, cls_tx),
                     "human": sh(txs_h, cls_tx),
                     "agent": sh(txs_a, cls_tx),
                     "script": sh(txs_s, cls_tx),

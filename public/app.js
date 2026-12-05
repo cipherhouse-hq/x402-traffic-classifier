@@ -3,6 +3,7 @@
     "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
 
   const CLASS_META = {
+    operator_test: { label: "Operator test", color: "#5B8EC9", ink: "#7AA8DC" },
     script: { label: "Script", color: "#E0963E", ink: "#E0963E" },
     agent: { label: "Agent", color: "#6A8242", ink: "#89A35B" },
     human: { label: "Human", color: "#B2C0CC", ink: "#B2C0CC" },
@@ -66,6 +67,7 @@
 
   function dominantClassOf(row) {
     const candidates = [
+      ["operator_test", Number(row.operator_test || 0)],
       ["script", Number(row.script || 0)],
       ["agent", Number(row.agent || 0)],
       ["human", Number(row.human || 0)],
@@ -111,12 +113,14 @@
   }
 
   function renderMixBar(counts) {
+    const op = Number(counts.operator_test || 0);
     const h = Number(counts.human || 0);
     const a = Number(counts.agent || 0);
     const s = Number(counts.script || 0);
     const u = Number(counts.insufficient_data || 0);
-    const total = h + a + s + u || 1;
-    return `<div class="mix-bar" title="Script ${fmtPct(s / total, 0)} · Agent ${fmtPct(a / total, 0)} · Human ${fmtPct(h / total, 0)} · Insufficient ${fmtPct(u / total, 0)}">
+    const total = op + h + a + s + u || 1;
+    return `<div class="mix-bar" title="Operator test ${fmtPct(op / total, 0)} · Script ${fmtPct(s / total, 0)} · Agent ${fmtPct(a / total, 0)} · Human ${fmtPct(h / total, 0)} · Insufficient ${fmtPct(u / total, 0)}">
+      <span class="mix-seg-operator_test" style="width:${(op / total) * 100}%"></span>
       <span class="mix-seg-script" style="width:${(s / total) * 100}%"></span>
       <span class="mix-seg-agent" style="width:${(a / total) * 100}%"></span>
       <span class="mix-seg-human" style="width:${(h / total) * 100}%"></span>
@@ -190,8 +194,9 @@
     set("kpiVolumeSub", `Avg ${fmtUsd(totals.total_usdc_volume / Math.max(1, totals.total_payments))} per tx`);
     setHtml("sparkVolume", renderMiniSparkSvg(volSeries, "#B2C0CC"));
 
+    const opPayers = Number(c.operator_test?.payers || 0);
     set("kpiAgentShare", fmtPct(c.agent.payments / Math.max(1, totals.total_payments)));
-    set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent payer addresses · ${fmtInt(c.human.payers)} human`);
+    set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent · ${fmtInt(opPayers)} operator test · ${fmtInt(c.human.payers)} human`);
     setHtml("sparkAgent", renderMiniSparkSvg(agentSeries, CLASS_META.agent.ink));
 
     const footnote = document.getElementById("chartFootnote");
@@ -213,18 +218,21 @@
     const { totals } = state.dashboard;
     const isVol = state.metric === "volume";
 
+    const opCls = totals.classes.operator_test || { usdc_volume: 0, payments: 0 };
     const keys = isVol
       ? [
-          { id: "script", k: "script_volume", share: totals.classes.script.usdc_volume / totals.total_usdc_volume },
-          { id: "agent", k: "agent_volume", share: totals.classes.agent.usdc_volume / totals.total_usdc_volume },
-          { id: "human", k: "human_volume", share: totals.classes.human.usdc_volume / totals.total_usdc_volume },
-          { id: "insufficient_data", k: "insufficient_data_volume", share: totals.classes.insufficient_data.usdc_volume / totals.total_usdc_volume },
+          { id: "operator_test", k: "operator_test_volume", share: opCls.usdc_volume / Math.max(0.0001, totals.total_usdc_volume) },
+          { id: "script", k: "script_volume", share: totals.classes.script.usdc_volume / Math.max(0.0001, totals.total_usdc_volume) },
+          { id: "agent", k: "agent_volume", share: totals.classes.agent.usdc_volume / Math.max(0.0001, totals.total_usdc_volume) },
+          { id: "human", k: "human_volume", share: totals.classes.human.usdc_volume / Math.max(0.0001, totals.total_usdc_volume) },
+          { id: "insufficient_data", k: "insufficient_data_volume", share: totals.classes.insufficient_data.usdc_volume / Math.max(0.0001, totals.total_usdc_volume) },
         ]
       : [
-          { id: "script", k: "script_payments", share: totals.classes.script.payments / totals.total_payments },
-          { id: "agent", k: "agent_payments", share: totals.classes.agent.payments / totals.total_payments },
-          { id: "human", k: "human_payments", share: totals.classes.human.payments / totals.total_payments },
-          { id: "insufficient_data", k: "insufficient_data_payments", share: totals.classes.insufficient_data.payments / totals.total_payments },
+          { id: "operator_test", k: "operator_test_payments", share: opCls.payments / Math.max(1, totals.total_payments) },
+          { id: "script", k: "script_payments", share: totals.classes.script.payments / Math.max(1, totals.total_payments) },
+          { id: "agent", k: "agent_payments", share: totals.classes.agent.payments / Math.max(1, totals.total_payments) },
+          { id: "human", k: "human_payments", share: totals.classes.human.payments / Math.max(1, totals.total_payments) },
+          { id: "insufficient_data", k: "insufficient_data_payments", share: totals.classes.insufficient_data.payments / Math.max(1, totals.total_payments) },
         ];
 
     if (phoneStrip) {
@@ -426,7 +434,7 @@
     const sharesKey = isPayers ? "payer_shares_all" : "settlement_shares_all";
     const clsSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_classified";
     const countsKey = isPayers ? "payer_counts" : "settlement_counts";
-    const order = ["script", "agent", "human", "insufficient_data"];
+    const order = ["operator_test", "script", "agent", "human", "insufficient_data"];
 
     if (subEl) {
       subEl.textContent = isPayers
@@ -479,6 +487,7 @@
         ? `${fmtMonthShort(partial.month, true, false)} is month-to-date with a smaller sample (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} of ${fmtInt(partial.unique_payers)} classified payer addresses), so its ${partialAgentShare} agent share is provisional, not a confirmed jump.`
         : "";
       footEl.textContent =
+        `Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules (earlier published figures used v1). ` +
         `${closedCount} closed months sample 3,750 Base blocks each (15 × 250 stratified); ${partialNote} ` +
         `Heuristic estimate, not an accusation.`;
     }
@@ -666,10 +675,10 @@
     const tbody = document.getElementById("classTableBody");
     if (!tbody) return;
     const c = state.dashboard.totals.classes;
-    const ordered = ["script", "agent", "human", "insufficient_data"];
+    const ordered = ["operator_test", "script", "agent", "human", "insufficient_data"];
     tbody.innerHTML = ordered
       .map((id) => {
-        const row = c[id];
+        const row = c[id] || { payers: 0, payers_share: 0, payments: 0, payments_share: 0, usdc_volume: 0, avg_confidence: 0 };
         const isInsuff = id === "insufficient_data";
         return `<tr class="${isInsuff ? "row-muted" : ""}">
           <td>${renderClassBadge(id)}${isInsuff ? " (&le; 2 txs)" : ""}</td>

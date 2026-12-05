@@ -86,32 +86,33 @@ export async function onRequest(context) {
     }
   }
 
-  // Serve latest GitHub-committed JSON for /data/*.json (fallback to static asset)
+  // Serve latest GitHub-committed JSON for /data/*.json on production; preview hosts serve their own bundled assets
+  const isPreviewHost = url.hostname !== "cipherhouse-x402-classifier.pages.dev";
   if (request.method === "GET" && isDataPath) {
+    if (isPreviewHost) {
+      return next();
+    }
     const filename = path.slice("/data/".length);
-    const isPreviewHost = url.hostname !== "cipherhouse-x402-classifier.pages.dev";
     const upstream = await fetchRemoteData(filename);
     if (upstream) {
       const body = await upstream.text();
-      if (!(isPreviewHost && filename === "dashboard.json" && !body.includes('"monthly_trend"'))) {
-        return new Response(body, {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "public, max-age=60",
-            "Access-Control-Allow-Origin": "*",
-            "X-Data-Source": "github-raw",
-          },
-        });
-      }
+      return new Response(body, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Access-Control-Allow-Origin": "*",
+          "X-Data-Source": "github-raw",
+        },
+      });
     }
     return next();
   }
 
   const response = await next();
 
-  // Keep server-rendered "Data as of ..." badge in sync with GitHub-hosted JSON
-  if (request.method === "GET" && (isHomePath || isSellersPath)) {
+  // Keep server-rendered "Data as of ..." badge in sync with GitHub-hosted JSON on production
+  if (!isPreviewHost && request.method === "GET" && (isHomePath || isSellersPath)) {
     const ct = response.headers.get("content-type") || "";
     if (ct.includes("text/html")) {
       const sourceFile = isSellersPath ? "sellers.json" : "dashboard.json";

@@ -6,6 +6,7 @@ import unittest
 from src.classifier import (
     classify_payer,
     classify_wallet_bytecode,
+    count_dependent_call_bursts,
     extract_payer_features,
     hour_spread_threshold,
 )
@@ -159,6 +160,94 @@ class TestClassifier(unittest.TestCase):
         for key in ("address", "class", "confidence", "payments", "usdc_volume", "first_seen", "last_seen", "facilitator"):
             self.assertIn(key, d)
         self.assertEqual(d["class"], "insufficient_data")
+
+    def test_operator_test_checked_before_script_and_insufficient_data(self):
+        # Even a mechanical 20-tx script lands in operator_test when operator_test_reason is set
+        base_ts = 1764000000
+        ts = [base_ts + i * 60 for i in range(20)]
+        amts = [0.005] * 20
+        pts = ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] * 20
+        reason = "Operator test: funded directly by seller payTo 0xaaaaaa…aaaa"
+        feats = extract_payer_features(
+            "0x8" * 20, _make_settlements(ts, amts, pts), "0x", non_x402_tx_count=0, operator_test_reason=reason
+        )
+        res = classify_payer(feats)
+        self.assertEqual(res.payer_class, "operator_test")
+        self.assertEqual(res.reasons, [reason])
+
+        # Even a 1-tx wallet lands in operator_test (before insufficient_data)
+        feats1 = extract_payer_features(
+            "0x9" * 20, _make_settlements([base_ts], [0.01], [pts[0]]), "0x", non_x402_tx_count=0, operator_test_reason=reason
+        )
+        res1 = classify_payer(feats1)
+        self.assertEqual(res1.payer_class, "operator_test")
+
+    def test_dependent_call_proxy_burst_detection_and_scoring(self):
+        # 2 search-then-detail bursts to the same payTo: ($0.01 then $0.05 within 6s), then 10-min pause
+        base_ts = 1764000000
+        pt = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ts = [base_ts, base_ts + 6, base_ts + 600, base_ts + 608]
+        amts = [0.01, 0.05, 0.01, 0.08]
+        pts = [pt, pt, pt, pt]
+        settlements = _make_settlements(ts, amts, pts)
+        self.assertEqual(count_dependent_call_bursts(settlements), 2)
+
+        feats = extract_payer_features("0xa" * 20, settlements, "0x", non_x402_tx_count=0)
+        self.assertEqual(feats.dependent_call_bursts, 2)
+        res = classify_payer(feats)
+        self.assertEqual(res.payer_class, "agent")
+        self.assertTrue(any(r.startswith("Dependent-call proxy") for r in res.reasons))
+
+    def test_dependent_call_proxy_negative_cases(self):
+        base_ts = 1764000000
+        pt_a = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        pt_b = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+        # Same amount within 5s -> NOT a dependent-call burst
+        same_amt = _make_settlements([base_ts, base_ts + 5], [0.01, 0.01], [pt_a, pt_a])
+        self.assertEqual(count_dependent_call_bursts(same_amt), 0)
+
+        # Different payTo within 5s -> NOT a dependent-call burst
+        diff_pt = _make_settlements([base_ts, base_ts + 5], [0.01, 0.05], [pt_a, pt_b])
+        self.assertEqual(count_dependent_call_bursts(diff_pt), 0)
+
+        # Gap > 12s -> NOT a dependent-call burst
+        too_slow = _make_settlements([base_ts, base_ts + 25], [0.01, 0.05], [pt_a, pt_a])
+        self.assertEqual(count_dependent_call_bursts(too_slow), 0)
+
+        # No pause after burst (another tx 15s later to another payTo) -> NOT a dependent-call burst
+        no_pause = _make_settlements([base_ts, base_ts + 5, base_ts + 20], [0.01, 0.05, 0.02], [pt_a, pt_a, pt_b])
+        self.assertEqual(count_dependent_call_bursts(no_pause), 0)
+
+    def test_cron_hour_concentration_and_fixed_amount_leans_script(self):
+        # Pays exact same $0.05 to same payTo at 09:00 UTC on 4 consecutive days
+        # 2026-11-20 09:00:00 UTC = 1795165200
+        base_ts = 1795165200
+        pt = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ts = [base_ts + d * 86400 for d in range(4)]
+        amts = [0.05, 0.05, 0.05, 0.05]
+        pts = [pt] * 4
+        feats = extract_payer_features("0xb" * 20, _make_settlements(ts, amts, pts), "0x", non_x402_tx_count=0)
+        self.assertEqual(feats.hour_concentration, 1.0)
+        self.assertEqual(feats.distinct_utc_days, 4)
+        self.assertEqual(feats.amount_cv, 0.0)
+        res = classify_payer(feats)
+        self.assertEqual(res.payer_class, "script")
+        self.assertTrue(any("Cron-like hour concentration" in r for r in res.reasons))
+
+    def test_varied_amount_and_payto_variance_leans_agent(self):
+        # Varied amounts (high amount_cv) across 2 payTos with irregular gaps -> leans agent
+        base_ts = 1795165200
+        pt_a = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        pt_b = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ts = [base_ts, base_ts + 420, base_ts + 5100, base_ts + 19000]
+        amts = [0.01, 0.12, 0.03, 0.25]
+        pts = [pt_a, pt_b, pt_a, pt_b]
+        feats = extract_payer_features("0xc" * 20, _make_settlements(ts, amts, pts), "0x", non_x402_tx_count=1)
+        self.assertGreaterEqual(feats.amount_cv, 0.25)
+        res = classify_payer(feats)
+        self.assertEqual(res.payer_class, "agent")
+        self.assertTrue(any("Varied amounts & endpoint/dependent calls" in r for r in res.reasons))
 
 
 if __name__ == "__main__":
