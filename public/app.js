@@ -448,8 +448,9 @@
     if (footEl) {
       const closedCount = months.filter((m) => !m.is_partial).length;
       const partial = months.find((m) => m.is_partial);
+      const partialAgentShare = partial ? fmtPct((partial[sharesKey] || {}).agent || 0) : "";
       const partialNote = partial
-        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} classified of ${fmtInt(partial.unique_payers)} payer addresses).`
+        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date with a smaller sample (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} classified of ${fmtInt(partial.unique_payers)} payer addresses), so its ${partialAgentShare} agent share is provisional, not a confirmed jump.`
         : "";
       footEl.textContent =
         `${closedCount} closed months sample 3,750 Base blocks each (15 × 250 stratified); ${partialNote} ` +
