@@ -160,6 +160,31 @@ class TestSellerAggregation(unittest.TestCase):
         self.assertEqual(row["payer_shares"]["operator_test"], 0.2)
         self.assertEqual(row["settlement_shares"]["operator_test"], 0.25)
 
+    def test_shared_payto_labeled_as_multi_agent_house_address(self):
+        payapi_house = "0xFFc458dB291b4ABcE020fE3de4f91F2770E537b1"
+        base_ts = 1795165200
+        settlements = [
+            _mk_settlement(payapi_house, f"0xp{i}", 0.002, base_ts + i * 60)
+            for i in range(6)
+        ]
+        class_by_payer = {f"0xp{i}": "agent" for i in range(6)}
+        # Even if a single-API directory entry exists for this address, shared_payto label takes precedence
+        directory = {
+            payapi_house.lower(): {
+                "name": "currency.payapi.market",
+                "url": "https://currency.payapi.market",
+                "source": "Coinbase CDP x402 Bazaar",
+            }
+        }
+        res = aggregate_sellers(settlements, class_by_payer, directory=directory, min_payers=5, limit=25)
+        self.assertEqual(len(res["sellers"]), 1)
+        row = res["sellers"][0]
+        self.assertEqual(row["pay_to"], payapi_house.lower())
+        self.assertEqual(row["name"], "Multi-agent house address (60 agents share it)")
+        self.assertTrue(row["is_shared_payto"])
+        self.assertEqual(row["shared_agent_count"], 60)
+        self.assertEqual(row["url"], "https://payapi.market")
+
 
 if __name__ == "__main__":
     unittest.main()

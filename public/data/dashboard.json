@@ -4206,7 +4206,7 @@
     {
       "id": "counterparty_diversity",
       "signal": "Counterparty (payTo) diversity",
-      "description": "Single-endpoint hammering (1 unique payTo over >= 6 payments) strongly signals a script or benchmark bot. Multi-service discovery (>= 3 unique payTo endpoints) with programmatic patterns signals an autonomous AI agent."
+      "description": "Single-endpoint hammering (1 unique payTo over >= 6 payments) strongly signals a script or benchmark bot. Multi-service discovery (>= 3 unique payTo endpoints) with programmatic patterns signals an autonomous AI agent. Some marketplaces route many agents to one shared receiving address (e.g. PayAPI House), so distinct payTo count is a lower bound and low payTo diversity is neutralized when >50% of spend goes to known shared addresses."
     },
     {
       "id": "dependent_call_proxy",

@@ -5,10 +5,46 @@ onchain data — NEVER real-world identities.
 """
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from typing import Any
+from pathlib import Path
+from typing import Any, Iterable
+
+DEFAULT_SHARED_PAYTO_PATH = Path(__file__).resolve().parent.parent / "data" / "shared_payto.json"
+SHARED_PAYTO_SPEND_THRESHOLD = 0.50
+
+
+def load_shared_payto(path: Path | None = DEFAULT_SHARED_PAYTO_PATH) -> dict[str, dict[str, Any]]:
+    """Load known shared multi-agent payTo addresses keyed by lowercase address."""
+    if not path or not path.exists():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    entries = raw.get("addresses", []) if isinstance(raw, dict) else []
+    if not isinstance(entries, list):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        addr = str(item.get("address") or "").strip().lower()
+        if not addr:
+            continue
+        out[addr] = {
+            "address": addr,
+            "name": str(item.get("name") or "").strip() or None,
+            "label": str(item.get("label") or "").strip() or "Multi-agent house address",
+            "agent_count": int(item["agent_count"]) if item.get("agent_count") is not None else None,
+            "network": str(item.get("network") or "eip155:8453").strip(),
+            "url": str(item.get("url") or "").strip() or None,
+            "evidence_urls": list(item.get("evidence_urls") or []),
+            "verified_date": str(item.get("verified_date") or "").strip() or None,
+        }
+    return out
 
 HEURISTIC_VERSION = "2.0.0"
 METHOD_VERSION_NOTE = (
@@ -107,7 +143,9 @@ HEURISTIC_RULES = [
         "description": (
             "Single-endpoint hammering (1 unique payTo over >= 6 payments) strongly signals a script "
             "or benchmark bot. Multi-service discovery (>= 3 unique payTo endpoints) with programmatic "
-            "patterns signals an autonomous AI agent."
+            "patterns signals an autonomous AI agent. Some marketplaces route many agents to one shared "
+            "receiving address (e.g. PayAPI House), so distinct payTo count is a lower bound and low "
+            "payTo diversity is neutralized when >50% of spend goes to known shared addresses."
         ),
     },
     {
@@ -149,6 +187,7 @@ class PayerFeatures:
     top_pay_to: str
     dependent_call_bursts: int = 0
     operator_test_reason: str | None = None
+    shared_payto_spend_share: float = 0.0
 
 
 @dataclass
@@ -241,6 +280,7 @@ def extract_payer_features(
     wallet_code: str | None = "0x",
     non_x402_tx_count: int = 0,
     operator_test_reason: str | None = None,
+    shared_payto_addresses: Iterable[str] | dict[str, Any] | None = None,
 ) -> PayerFeatures:
     """Compute behavioral features from a payer's list of settlement dicts."""
     ordered = sorted(settlements, key=lambda x: (x["timestamp"], x["block_number"]))
@@ -268,9 +308,21 @@ def extract_payer_features(
     utc_days: set[str] = set()
     timestamps: list[int] = []
 
+    if shared_payto_addresses is None:
+        shared_set = set(load_shared_payto().keys())
+    elif isinstance(shared_payto_addresses, dict):
+        shared_set = {str(k).lower() for k in shared_payto_addresses.keys()}
+    else:
+        shared_set = {str(a).lower() for a in shared_payto_addresses}
+
+    shared_spend = 0.0
+    shared_tx_count = 0
     for s in ordered:
         pt = s["pay_to"].lower()
         pay_to_counts[pt] = pay_to_counts.get(pt, 0) + 1
+        if pt in shared_set:
+            shared_spend += float(s["amount_usdc"])
+            shared_tx_count += 1
         fc = s["facilitator"]
         fac_counts[fc] = fac_counts.get(fc, 0) + 1
         ts = int(s["timestamp"])
@@ -278,6 +330,13 @@ def extract_payer_features(
         dt_utc = datetime.fromtimestamp(ts, tz=timezone.utc)
         utc_hour_counts[dt_utc.hour] = utc_hour_counts.get(dt_utc.hour, 0) + 1
         utc_days.add(dt_utc.date().isoformat())
+
+    if total_vol > 0:
+        shared_payto_spend_share = round(shared_spend / total_vol, 4)
+    elif n > 0:
+        shared_payto_spend_share = round(shared_tx_count / n, 4)
+    else:
+        shared_payto_spend_share = 0.0
 
     utc_hours = set(utc_hour_counts.keys())
     hour_concentration = round(max(utc_hour_counts.values()) / n, 4) if n and utc_hour_counts else 0.0
@@ -328,6 +387,7 @@ def extract_payer_features(
         top_pay_to=top_pay_to,
         dependent_call_bursts=dep_bursts,
         operator_test_reason=operator_test_reason,
+        shared_payto_spend_share=shared_payto_spend_share,
     )
 
 
@@ -464,7 +524,8 @@ def classify_payer(
         scores["script"] += 1.0
         scores["agent"] += 0.7
 
-    # 5. Counterparty (payTo) diversity
+    # 5. Counterparty (payTo) diversity (distinct payTo count is a lower bound for shared addresses)
+    mostly_shared_payto = features.shared_payto_spend_share > SHARED_PAYTO_SPEND_THRESHOLD
     if features.unique_pay_to >= 3:
         scores["agent"] += 2.4
         reasons.append(f"Multi-endpoint API consumer ({features.unique_pay_to} unique payTo)")
@@ -472,8 +533,13 @@ def classify_payer(
         scores["agent"] += 1.2
         reasons.append("Pays across 2 distinct endpoints")
     elif features.unique_pay_to == 1 and features.payments >= 6:
-        scores["script"] += 2.1
-        reasons.append(f"Single-endpoint loop ({features.payments} txs to 1 payTo)")
+        if mostly_shared_payto:
+            reasons.append(
+                f"Shared multi-agent payTo ({features.shared_payto_spend_share:.0%} spend; low payTo count neutralized)"
+            )
+        else:
+            scores["script"] += 2.1
+            reasons.append(f"Single-endpoint loop ({features.payments} txs to 1 payTo)")
 
     # 6. Sample-scaled UTC hour-of-day spread
     covered_hours = max(1, min(24, int(covered_utc_hours)))
@@ -506,7 +572,7 @@ def classify_payer(
         (features.gap_cv is not None and features.gap_cv <= 0.45 and features.payments >= 4)
         or (features.hour_concentration >= 0.70 and features.distinct_utc_days >= 2 and features.payments >= 3)
     )
-    if has_regular_timing and features.amount_cv <= 0.05 and features.unique_pay_to == 1:
+    if has_regular_timing and features.amount_cv <= 0.05 and features.unique_pay_to == 1 and not mostly_shared_payto:
         scores["script"] += 1.6
         if features.hour_concentration >= 0.70 and features.distinct_utc_days >= 2:
             reasons.append(

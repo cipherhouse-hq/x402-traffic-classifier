@@ -249,6 +249,68 @@ class TestClassifier(unittest.TestCase):
         self.assertEqual(res.payer_class, "agent")
         self.assertTrue(any("Varied amounts & endpoint/dependent calls" in r for r in res.reasons))
 
+    def test_shared_payto_list_loads_payapi_house(self):
+        from src.classifier import load_shared_payto
+
+        shared = load_shared_payto()
+        addr = "0xffc458db291b4abce020fe3de4f91f2770e537b1"
+        self.assertIn(addr, shared)
+        self.assertEqual(shared[addr]["agent_count"], 60)
+        self.assertEqual(shared[addr]["label"], "Multi-agent house address (60 agents share it)")
+        self.assertGreaterEqual(len(shared[addr]["evidence_urls"]), 4)
+
+    def test_shared_payto_neutralizes_low_diversity_script_penalty(self):
+        # 8 varied-amount task-paced payments to a single payTo:
+        # - For a normal single-API address, unique_pay_to==1 adds +2.1 to script (Single-endpoint loop).
+        # - For a known shared address (>50% spend), that single-payTo penalty is neutralized.
+        base_ts = 1795165200
+        shared_pt = "0xffc458db291b4abce020fe3de4f91f2770e537b1"
+        normal_pt = "0x9999999999999999999999999999999999999999"
+        ts = [base_ts, base_ts + 250, base_ts + 900, base_ts + 1200, base_ts + 3100, base_ts + 3500, base_ts + 7200, base_ts + 7500]
+        amts = [0.001, 0.002, 0.02, 0.005, 0.01, 0.002, 0.03, 0.001]
+
+        feats_normal = extract_payer_features(
+            "0xd" * 20, _make_settlements(ts, amts, [normal_pt] * len(ts)), "0x", non_x402_tx_count=0
+        )
+        res_normal = classify_payer(feats_normal)
+
+        feats_shared = extract_payer_features(
+            "0xd" * 20, _make_settlements(ts, amts, [shared_pt] * len(ts)), "0x", non_x402_tx_count=0
+        )
+        res_shared = classify_payer(feats_shared)
+
+        self.assertEqual(feats_normal.shared_payto_spend_share, 0.0)
+        self.assertEqual(feats_shared.shared_payto_spend_share, 1.0)
+        self.assertTrue(any("Single-endpoint loop" in r for r in res_normal.reasons))
+        self.assertFalse(any("Single-endpoint loop" in r for r in res_shared.reasons))
+        self.assertTrue(any("Shared multi-agent payTo" in r for r in res_shared.reasons))
+        self.assertAlmostEqual(res_normal.scores["script"] - res_shared.scores["script"], 2.1, places=2)
+        self.assertEqual(res_shared.payer_class, "agent")
+
+    def test_shared_payto_threshold_requires_over_50_percent_spend(self):
+        # 50% spend to shared address, 50% to normal -> <=50% is NOT neutralized
+        base_ts = 1795165200
+        shared_pt = "0xffc458db291b4abce020fe3de4f91f2770e537b1"
+        normal_pt = "0x8888888888888888888888888888888888888888"
+        ts = [base_ts + i * 86400 for i in range(4)]
+        amts = [0.05, 0.05, 0.05, 0.05]
+
+        # 100% shared -> cron single-payTo +1.6 penalty neutralized
+        feats_shared = extract_payer_features(
+            "0xe" * 20, _make_settlements(ts, amts, [shared_pt] * 4), "0x", non_x402_tx_count=0
+        )
+        res_shared = classify_payer(feats_shared)
+        self.assertFalse(any("Cron-like hour concentration" in r for r in res_shared.reasons))
+
+        # 50% shared / 50% normal -> shared_payto_spend_share == 0.50 (not > 0.50)
+        feats_half = extract_payer_features(
+            "0xe" * 20,
+            _make_settlements(ts, amts, [shared_pt, shared_pt, normal_pt, normal_pt]),
+            "0x",
+            non_x402_tx_count=0,
+        )
+        self.assertEqual(feats_half.shared_payto_spend_share, 0.5)
+
 
 if __name__ == "__main__":
     unittest.main()

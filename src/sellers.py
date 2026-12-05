@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urlparse
 
+from src.classifier import load_shared_payto
+
 ALL_CLASSES = ("operator_test", "human", "agent", "script", "insufficient_data")
 DEFAULT_MIN_PAYERS = 5
 DEFAULT_TOP_LIMIT = 25
@@ -164,6 +166,7 @@ def aggregate_sellers(
     directory: dict[str, dict[str, Any]] | None = None,
     min_payers: int = DEFAULT_MIN_PAYERS,
     limit: int | None = DEFAULT_TOP_LIMIT,
+    shared_payto: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Aggregate settlement and payer-cohort metrics per seller (payTo address).
 
@@ -173,6 +176,8 @@ def aggregate_sellers(
       - `summary`: counts of observed, qualifying, hidden, and identified sellers.
     """
     dir_map = {k.lower(): v for k, v in (directory or {}).items()}
+    shared_raw = load_shared_payto() if shared_payto is None else shared_payto
+    shared_map = {k.lower(): v for k, v in shared_raw.items()}
     norm_classes = {k.lower(): v for k, v in class_by_payer.items()}
 
     buckets: dict[str, dict[str, Any]] = {}
@@ -240,33 +245,44 @@ def aggregate_sellers(
         returning_payers = sum(1 for days_set in b["payer_days"].values() if len(days_set) >= 2)
         returning_payers_share = round(returning_payers / distinct_payers, 4) if distinct_payers else 0.0
         info = dir_map.get(pay_to) or {}
-        name = str(info.get("name") or "").strip() or None
-        url = _safe_https_url(info.get("url"))
-        source = str(info.get("source") or "").strip() or None
+        shared_info = shared_map.get(pay_to)
+        if shared_info:
+            name = str(shared_info.get("label") or "").strip() or "Multi-agent house address"
+            url = _safe_https_url(shared_info.get("url") or info.get("url"))
+            source = "Known shared payTo (HTTP 402 verified)"
+            is_shared = True
+            shared_agent_count = shared_info.get("agent_count")
+        else:
+            name = str(info.get("name") or "").strip() or None
+            url = _safe_https_url(info.get("url"))
+            source = str(info.get("source") or "").strip() or None
+            is_shared = False
+            shared_agent_count = None
 
-        qualifying.append(
-            {
-                "pay_to": pay_to,
-                "name": name,
-                "url": url,
-                "directory_source": source if name else None,
-                "distinct_payers": distinct_payers,
-                "returning_payers": returning_payers,
-                "returning_payers_share": returning_payers_share,
-                "classified_payers": classified_payers,
-                "settlements": total_settlements,
-                "classified_settlements": classified_settlements,
-                "usdc_volume": round(b["usdc_volume"], 4),
-                "first_seen": _format_iso_utc(b["first_ts"]),
-                "last_seen": _format_iso_utc(b["last_ts"]),
-                "facilitators": sorted(b["facilitators"]),
-                "dominant_payer_class": dominant_payer_class,
-                "payer_counts": payer_counts,
-                "payer_shares": payer_shares,
-                "settlement_counts": settlement_counts,
-                "settlement_shares": settlement_shares,
-            }
-        )
+        row: dict[str, Any] = {
+            "pay_to": pay_to,
+            "name": name,
+            "url": url,
+            "directory_source": source if name else None,
+            "is_shared_payto": is_shared,
+            "shared_agent_count": shared_agent_count,
+            "distinct_payers": distinct_payers,
+            "returning_payers": returning_payers,
+            "returning_payers_share": returning_payers_share,
+            "classified_payers": classified_payers,
+            "settlements": total_settlements,
+            "classified_settlements": classified_settlements,
+            "usdc_volume": round(b["usdc_volume"], 4),
+            "first_seen": _format_iso_utc(b["first_ts"]),
+            "last_seen": _format_iso_utc(b["last_ts"]),
+            "facilitators": sorted(b["facilitators"]),
+            "dominant_payer_class": dominant_payer_class,
+            "payer_counts": payer_counts,
+            "payer_shares": payer_shares,
+            "settlement_counts": settlement_counts,
+            "settlement_shares": settlement_shares,
+        }
+        qualifying.append(row)
 
     qualifying.sort(
         key=lambda r: (
@@ -310,6 +326,7 @@ def build_sellers_dataset(
     directory: dict[str, dict[str, Any]] | None = None,
     min_payers: int = DEFAULT_MIN_PAYERS,
     limit: int = DEFAULT_TOP_LIMIT,
+    shared_payto: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build the complete public/data/sellers.json payload."""
     agg = aggregate_sellers(
@@ -318,6 +335,7 @@ def build_sellers_dataset(
         directory=directory,
         min_payers=min_payers,
         limit=limit,
+        shared_payto=shared_payto,
     )
     return {
         "meta": {
