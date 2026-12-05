@@ -108,6 +108,11 @@ def main() -> int:
                     rf"\g<1>Data as of {generated_at_label}\g<2>",
                     html,
                 )
+                updated_html = re.sub(
+                    r'("dateModified"\s*:\s*")[^"]*(")',
+                    rf"\g<1>{generated_at_iso}\g<2>",
+                    updated_html,
+                )
                 html_path.write_text(updated_html, encoding="utf-8")
 
         elapsed = time.monotonic() - started

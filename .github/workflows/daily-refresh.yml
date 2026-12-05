@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: x402-daily-refresh
+  group: daily-refresh
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +35,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          ref: main
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -75,4 +76,5 @@ jobs:
           fi
           GENERATED_AT=$(python -c "import json; print(json.load(open('public/data/dashboard.json'))['meta']['generated_at'])")
           git commit -m "chore(data): daily x402 refresh (${GENERATED_AT})"
+          git pull --rebase -X theirs origin main
           git push origin HEAD:main

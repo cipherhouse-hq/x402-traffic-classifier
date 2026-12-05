@@ -5,12 +5,81 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Base x402 payer traffic — CipherHouse</title>
   <meta name="description" content="Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://cipherhouse-x402-classifier.pages.dev/" />
+  <meta property="og:title" content="Base x402 payer traffic — CipherHouse" />
+  <meta property="og:description" content="Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
+  <meta property="og:image" content="https://cipherhouse-x402-classifier.pages.dev/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Base x402 payer traffic — CipherHouse" />
+  <meta name="twitter:description" content="Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
+  <meta name="twitter:image" content="https://cipherhouse-x402-classifier.pages.dev/og.png" />
   <link rel="canonical" href="https://cipherhouse-x402-classifier.pages.dev/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="/styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://cipherhouse-x402-classifier.pages.dev/#organization",
+        "name": "CipherHouse",
+        "url": "https://cipherhouse-hq.github.io/",
+        "email": "cipherhouse@ratingplay.cc",
+        "sameAs": [
+          "https://github.com/cipherhouse-hq",
+          "https://x.com/cipher__house"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://cipherhouse-x402-classifier.pages.dev/#website",
+        "name": "Base x402 payer traffic — CipherHouse",
+        "url": "https://cipherhouse-x402-classifier.pages.dev/",
+        "description": "Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts.",
+        "publisher": {
+          "@id": "https://cipherhouse-x402-classifier.pages.dev/#organization"
+        }
+      },
+      {
+        "@type": "Dataset",
+        "@id": "https://cipherhouse-x402-classifier.pages.dev/#dataset",
+        "name": "Base x402 Payer Classification Dataset",
+        "description": "Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts from a rolling 30-day stratified block sample.",
+        "url": "https://cipherhouse-x402-classifier.pages.dev/",
+        "creator": {
+          "@id": "https://cipherhouse-x402-classifier.pages.dev/#organization"
+        },
+        "dateModified": "2026-12-05T13:09:56+00:00",
+        "isAccessibleForFree": true,
+        "license": "https://github.com/cipherhouse-hq/x402-traffic-classifier/blob/main/LICENSE",
+        "distribution": [
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/json",
+            "contentUrl": "https://cipherhouse-x402-classifier.pages.dev/data/dashboard.json"
+          },
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/json",
+            "contentUrl": "https://cipherhouse-x402-classifier.pages.dev/data/payers.json"
+          },
+          {
+            "@type": "DataDownload",
+            "encodingFormat": "application/json",
+            "contentUrl": "https://cipherhouse-x402-classifier.pages.dev/data/sellers.json"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <header class="site-header">
@@ -293,6 +362,9 @@
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </span>
         <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v1.1.0</span>
+      </div>
+      <div class="footer-row">
+        <span class="footer-links"><span>Contact: <a href="mailto:cipherhouse@ratingplay.cc">cipherhouse@ratingplay.cc</a></span></span>
       </div>
     </div>
   </footer>
