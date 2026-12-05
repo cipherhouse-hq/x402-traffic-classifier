@@ -120,10 +120,10 @@
     };
     set(
       "sellersDeck",
-      `${fmtInt(meta.displayed_sellers)} sellers with ≥ ${meta.min_payers} distinct payers out of ${fmtInt(meta.total_sellers_observed)} observed · ${meta.coverage_pct}% sample (${meta.start_date} to ${meta.end_date})`
+      `${fmtInt(meta.displayed_sellers)} sellers with ≥ ${meta.min_payers} distinct payer addresses out of ${fmtInt(meta.total_sellers_observed)} observed · ${meta.coverage_pct}% sample (${meta.start_date} to ${meta.end_date})`
     );
     set("kpiRanked", fmtInt(meta.displayed_sellers));
-    set("kpiRankedSub", `Minimum ${meta.min_payers} distinct payers (${fmtInt(meta.hidden_below_min_payers)} below floor)`);
+    set("kpiRankedSub", `Minimum ${meta.min_payers} distinct payer addresses (${fmtInt(meta.hidden_below_min_payers)} below floor)`);
     set("kpiNamed", fmtInt(meta.identified_sellers));
     set("kpiSettlements", fmtInt(totalSettlements));
     set("kpiVolume", fmtUsd(totalVolume));
@@ -138,7 +138,7 @@
 
     const basis = state.shareBasis;
     if (mixHeader) {
-      mixHeader.textContent = basis === "payers" ? "Payer class bar" : "Settlement class bar";
+      mixHeader.textContent = basis === "payers" ? "Payer address bar" : "Settlement class bar";
     }
 
     const sorted = state.data.sellers.slice().sort((a, b) => {
@@ -197,7 +197,7 @@
 
     if (footer) {
       const m = state.data.meta;
-      footer.textContent = `Showing ${fmtInt(sorted.length)} qualifying sellers (${fmtInt(m.hidden_below_min_payers)} below ${m.min_payers}-payer floor hidden).`;
+      footer.textContent = `Showing ${fmtInt(sorted.length)} qualifying sellers (${fmtInt(m.hidden_below_min_payers)} below ${m.min_payers}-payer-address floor hidden).`;
     }
   }
 

@@ -164,7 +164,7 @@
 
     set(
       "contextSummary",
-      `${fmtPct(c.script.payers_share)} of classified payers (${fmtInt(c.script.payers)} / ${fmtInt(totals.classified_payers)}) behave like scripts · ${meta.coverage_pct}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks`
+      `${fmtPct(c.script.payers_share)} of classified payer addresses (${fmtInt(c.script.payers)} / ${fmtInt(totals.classified_payers)}) behave like scripts · ${meta.coverage_pct}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks`
     );
 
     const dates = trend.map((d) => d.date);
@@ -191,13 +191,13 @@
     setHtml("sparkVolume", renderMiniSparkSvg(volSeries, "#B2C0CC"));
 
     set("kpiAgentShare", fmtPct(c.agent.payments / Math.max(1, totals.total_payments)));
-    set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent wallets · ${fmtInt(c.human.payers)} human`);
+    set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent addresses · ${fmtInt(c.human.payers)} human`);
     setHtml("sparkAgent", renderMiniSparkSvg(agentSeries, CLASS_META.agent.ink));
 
     const footnote = document.getElementById("chartFootnote");
     if (footnote) {
       footnote.innerHTML =
-        `${esc(meta.coverage_pct)}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks (${fmtInt(totals.classified_payers)} classified of ${fmtInt(totals.unique_payers)} payers); ` +
+        `${esc(meta.coverage_pct)}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks (${fmtInt(totals.classified_payers)} classified of ${fmtInt(totals.unique_payers)} payer addresses); ` +
         `strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a>`;
     }
     set("footerMeta", `Base mainnet · USDC EIP-3009 · Heuristic v${meta.heuristic_version}`);
@@ -430,7 +430,7 @@
 
     if (subEl) {
       subEl.textContent = isPayers
-        ? "Monthly share of all sampled Base x402 payers by behavioural class"
+        ? "Monthly share of all sampled Base x402 payer addresses by behavioural class"
         : "Monthly share of all sampled Base x402 settlements by behavioural class";
     }
 
@@ -449,7 +449,7 @@
       const closedCount = months.filter((m) => !m.is_partial).length;
       const partial = months.find((m) => m.is_partial);
       const partialNote = partial
-        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} classified of ${fmtInt(partial.unique_payers)} payers).`
+        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} classified of ${fmtInt(partial.unique_payers)} payer addresses).`
         : "";
       footEl.textContent =
         `${closedCount} closed months sample 3,750 Base blocks each (15 × 250 stratified); ${partialNote} ` +
@@ -597,7 +597,7 @@
       const shares = m[sharesKey] || {};
       const clsShares = m[clsSharesKey] || {};
       const counts = m[countsKey] || {};
-      const unit = isPayers ? "payers" : "txs";
+      const unit = isPayers ? "payer addresses" : "txs";
       const cx = margin.left + slotW * (idx + 0.5);
       const rowsHtml = order
         .slice()
@@ -611,7 +611,7 @@
         .join("");
       tooltip.innerHTML =
         `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${fmtInt(m.blocks_sampled)} blk</div>` +
-        `<div>${fmtInt(m.classified_payers)} classified / ${fmtInt(m.unique_payers)} payers · ${fmtInt(m.total_payments)} txs</div>` +
+        `<div>${fmtInt(m.classified_payers)} classified / ${fmtInt(m.unique_payers)} payer addresses · ${fmtInt(m.total_payments)} txs</div>` +
         rowsHtml;
       tooltip.hidden = false;
       const tipW = 240;
@@ -732,7 +732,7 @@
       .join("");
 
     if (footer) {
-      footer.innerHTML = `<span>Showing ${fmtInt(shown.length)} of ${fmtInt(filtered.length)} matching wallets</span>` +
+      footer.innerHTML = `<span>Showing ${fmtInt(shown.length)} of ${fmtInt(filtered.length)} matching payer addresses</span>` +
         (shown.length < filtered.length
           ? `<button type="button" class="btn-ghost" id="loadMorePayers">Show 40 more</button>`
           : "");

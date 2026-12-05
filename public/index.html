@@ -41,7 +41,7 @@
     <div class="context-bar">
       <div class="context-title">
         <h1>Base x402 payer traffic</h1>
-        <p class="context-summary" id="contextSummary">74.5% of classified payers (452 / 607) behave like scripts · 1.14% sample of 14,750 blocks</p>
+        <p class="context-summary" id="contextSummary">74.5% of classified payer addresses (452 / 607) behave like scripts · 1.14% sample of 14,750 blocks</p>
       </div>
       <div class="segmented" id="trendToggle" role="group" aria-label="Chart metric">
         <button type="button" class="active" data-metric="payments">Settlements</button>
@@ -52,7 +52,7 @@
     <section class="dashboard-frame" aria-label="Primary metrics and 30-day chart">
       <div class="stats-strip">
         <div class="stat-cell">
-          <div class="stat-label">Script payers (classified)</div>
+          <div class="stat-label">Script payer addresses</div>
           <div class="stat-line">
             <span class="stat-value" id="kpiScriptShare">74.5%</span>
             <span class="stat-spark" id="sparkScript"></span>
@@ -60,7 +60,7 @@
           <div class="stat-sub" id="kpiScriptSub">452 of 607 classified</div>
         </div>
         <div class="stat-cell">
-          <div class="stat-label">Unique payers</div>
+          <div class="stat-label">Unique payer addresses</div>
           <div class="stat-line">
             <span class="stat-value" id="kpiPayers">1,286</span>
             <span class="stat-spark" id="sparkPayers"></span>
@@ -89,7 +89,7 @@
             <span class="stat-value" id="kpiAgentShare">9.2%</span>
             <span class="stat-spark" id="sparkAgent"></span>
           </div>
-          <div class="stat-sub" id="kpiAgentSub">144 agent wallets · 11 human</div>
+          <div class="stat-sub" id="kpiAgentSub">144 agent addresses · 11 human</div>
         </div>
       </div>
 
@@ -100,7 +100,7 @@
       </div>
     </section>
 
-    <p class="chart-footnote" id="chartFootnote">1.14% sample of 14,750 blocks (607 classified of 1,286 payers); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
+    <p class="chart-footnote" id="chartFootnote">1.14% sample of 14,750 blocks (607 classified of 1,286 payer addresses); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
 
     <section class="data-section" id="monthlyTrendSection" aria-label="Monthly share trend">
       <div class="section-head">
@@ -110,7 +110,7 @@
         </div>
         <div class="segmented" id="monthlyMetricToggle" role="group" aria-label="Monthly trend metric">
           <button type="button" class="active" data-monthly-metric="settlements">Settlements</button>
-          <button type="button" data-monthly-metric="payers">Payers</button>
+          <button type="button" data-monthly-metric="payers">Payer addresses</button>
         </div>
       </div>
       <div class="monthly-chart-body">
@@ -125,7 +125,7 @@
       <div class="section-head">
         <div>
           <h2>Class summary</h2>
-          <p class="section-sub">Classified shares exclude wallets with &le; 2 sampled payments</p>
+          <p class="section-sub">Counts are payer addresses, not people or companies; one operator can control many addresses. Classified shares exclude addresses with &le; 2 sampled payments.</p>
         </div>
       </div>
       <div class="table-wrap">
@@ -133,8 +133,8 @@
           <thead>
             <tr>
               <th>Class</th>
-              <th class="num">Payers</th>
-              <th class="num">Payer share</th>
+              <th class="num">Payer addresses</th>
+              <th class="num">Address share</th>
               <th class="num">Settlements</th>
               <th class="num">Settlement share</th>
               <th class="num">USDC volume</th>
@@ -186,7 +186,7 @@
                 <th>30d trend</th>
                 <th>Dominant</th>
                 <th class="num">Settlements</th>
-                <th class="num">Payers</th>
+                <th class="num">Payer addresses</th>
               </tr>
             </thead>
             <tbody id="payToTableBody"></tbody>
@@ -199,7 +199,7 @@
       <div class="section-head">
         <div>
           <h2>Payer explorer</h2>
-          <p class="section-sub">Filter sampled Base wallets by behavioural class, facilitator, or address</p>
+          <p class="section-sub">Filter sampled Base payer addresses by behavioural class, facilitator, or address</p>
         </div>
       </div>
       <div class="explorer-controls">
@@ -251,7 +251,11 @@
         </div>
         <div class="method-block">
           <h3>Minimum sample gate and scoring</h3>
-          <p id="methodCalibrationText">Wallets with 2 or fewer sampled payments stay in insufficient data and are excluded from human, agent, and script percentage shares. Classified wallets accumulate additive weights from six onchain signals, including UTC hour spread scaled to sampled hours.</p>
+          <p id="methodCalibrationText">Payer addresses with 2 or fewer sampled payments stay in insufficient data and are excluded from human, agent, and script percentage shares. Classified payer addresses accumulate additive weights from six onchain signals, including UTC hour spread scaled to sampled hours.</p>
+        </div>
+        <div class="method-block">
+          <h3>One address is not one customer</h3>
+          <p>One seed phrase or custody system can derive many addresses, so counts measure distinct payer addresses, not people or companies. One operator can control many addresses.</p>
         </div>
       </div>
       <div class="table-wrap">

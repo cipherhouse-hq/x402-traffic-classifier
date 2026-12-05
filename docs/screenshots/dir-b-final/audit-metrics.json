@@ -298,7 +298,7 @@
     "families": [
       [
         "Instrument Sans",
-        452
+        454
       ],
       [
         "Roboto Mono",
@@ -344,16 +344,17 @@
       "Payer explorer",
       "Methodology",
       "Stratified Base mainnet sample",
-      "Minimum sample gate and scoring"
+      "Minimum sample gate and scoring",
+      "One address is not one customer"
     ],
     "arrows": 0,
     "forbidden": [
       "100%"
     ],
     "canvas": "rgb(20, 20, 19)",
-    "docH": 4806,
+    "docH": 4893,
     "payersToggle": {
-      "sub": "Monthly share of all sampled Base x402 payers by behavioural class",
+      "sub": "Monthly share of all sampled Base x402 payer addresses by behavioural class",
       "bars": 7,
       "overflowX": false
     }
@@ -375,7 +376,7 @@
     "families": [
       [
         "Instrument Sans",
-        460
+        462
       ],
       [
         "Roboto Mono",
@@ -421,16 +422,17 @@
       "Payer explorer",
       "Methodology",
       "Stratified Base mainnet sample",
-      "Minimum sample gate and scoring"
+      "Minimum sample gate and scoring",
+      "One address is not one customer"
     ],
     "arrows": 0,
     "forbidden": [
       "100%"
     ],
     "canvas": "rgb(20, 20, 19)",
-    "docH": 9788,
+    "docH": 10102,
     "payersToggle": {
-      "sub": "Monthly share of all sampled Base x402 payers by behavioural class",
+      "sub": "Monthly share of all sampled Base x402 payer addresses by behavioural class",
       "bars": 7,
       "overflowX": false
     }
