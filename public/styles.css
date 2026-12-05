@@ -1,9 +1,9 @@
 /* CipherHouse x402 Payer Classifier — Direction B r2 ("The explorer", dark dense Plausible/ETHBEAT)
    Color derivation (G5): Neutral carbon-charcoal canvas (#141413, zero navy/slate cast) and
-   elevated charcoal surface (#1B1A18) paired with steel-blue operator test (#5B8EC9, L=0.258),
-   amber scripts (#E0963E, L=0.380), deep olive agents (#6A8242 fill / #89A35B label, L=0.194),
-   dusty slate humans (#B2C0CC, L=0.510), and hatched charcoal gray for insufficient data —
-   separated in lightness and verified under deuteranopia (min Delta-E >= 37.9). */
+   elevated charcoal surface (#1B1A18) paired with muted teal-grey operator test (#5B8E8A fill /
+   #78ABA7 ink, L=0.234, non-blue), amber scripts (#E0963E, L=0.380), deep olive agents (#6A8242
+   fill / #89A35B label, L=0.194), dusty slate humans (#B2C0CC, L=0.510), and hatched charcoal gray
+   for insufficient data — separated in lightness and verified under deuteranopia (min Delta-E >= 14.9). */
 
 :root {
   --bg: #141413;
@@ -18,8 +18,8 @@
   --accent-hover: #EBA652;
   --accent-ink: #141413;
 
-  --optest: #5B8EC9;
-  --optest-ink: #7AA8DC;
+  --optest: #5B8E8A;
+  --optest-ink: #78ABA7;
   --script: #E0963E;
   --agent: #6A8242;
   --agent-ink: #89A35B;

@@ -74,6 +74,18 @@ class TestFundingOperatorTest(unittest.TestCase):
         )
         self.assertIsNone(m)
 
+    def test_excluded_high_fanout_payto_does_not_trigger_direct_rule(self):
+        # E.g. high-fan-out rewards/faucet distributor payTo excluded via excluded_funders
+        m = evaluate_operator_test(
+            payer=self.PAYER,
+            paid_pay_tos={self.PAY_TO_A},
+            payer_funders={self.PAY_TO_A},
+            pay_to_funders_map={},
+            pay_to_funded_map={self.PAY_TO_A: {self.PAYER}},
+            excluded_funders={self.PAY_TO_A},
+        )
+        self.assertIsNone(m)
+
     def test_range_merging_and_missing_ranges(self):
         merged = _merge_ranges([[100, 200], [201, 300], [400, 500]])
         self.assertEqual(merged, [[100, 300], [400, 500]])

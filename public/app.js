@@ -3,7 +3,7 @@
     "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
 
   const CLASS_META = {
-    operator_test: { label: "Operator test", color: "#5B8EC9", ink: "#7AA8DC" },
+    operator_test: { label: "Operator test", color: "#5B8E8A", ink: "#78ABA7" },
     script: { label: "Script", color: "#E0963E", ink: "#E0963E" },
     agent: { label: "Agent", color: "#6A8242", ink: "#89A35B" },
     human: { label: "Human", color: "#B2C0CC", ink: "#B2C0CC" },

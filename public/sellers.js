@@ -3,7 +3,7 @@
     "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
 
   const CLASS_COLOR = {
-    operator_test: "#5B8EC9",
+    operator_test: "#5B8E8A",
     script: "#E0963E",
     agent: "#6A8242",
     human: "#B2C0CC",

@@ -28,10 +28,13 @@ ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 # Publicnode allows up to 50,000 blocks per eth_getLogs call.
 DEFAULT_LOG_CHUNK_BLOCKS = 48_000
 DEFAULT_TOPIC_BATCH_SIZE = 300
-# Exclude CEX hot wallets / public routers with massive tx nonces from "shared funder" matches.
+# Exclude CEX hot wallets / public routers / high-fan-out faucets from operator-test matches.
 HIGH_NONCE_FUNDER_CUTOFF = 50_000
 # Exclude any shared funder that funded >= 4 distinct qualifying sellers (bridge/router/CEX).
 MAX_SELLERS_PER_SHARED_FUNDER = 3
+# Exclude any funder that funded > 20 unrelated addresses (or a payTo with > 500 outgoing recipients, e.g. faucet/distributor).
+MAX_UNRELATED_FUNDER_FANOUT = 20
+MAX_PAYTO_OUTGOING_RECIPIENTS = 500
 
 
 def _pad_addr(addr: str) -> str:
@@ -77,8 +80,10 @@ def evaluate_operator_test(
     norm_paid = sorted({a.lower() for a in paid_pay_tos if a})
     norm_payer_funders = {a.lower() for a in payer_funders if a}
 
-    # 1. Funded directly from any payTo address it paid
+    # 1. Funded directly from any payTo address it paid (excluding high-fan-out faucet/distributor payTos)
     for pt in norm_paid:
+        if pt in excl:
+            continue
         pt_funded = {a.lower() for a in pay_to_funded_map.get(pt, set())}
         if pt in norm_payer_funders or p in pt_funded:
             return OperatorTestMatch(
@@ -465,8 +470,8 @@ def resolve_operator_test_links(
             pay_to_funders_map[pt].add(f)
             funder_seller_count[f].add(pt)
 
-    # Also collect intermediary funders (payTo -> M -> payer) for high-nonce filtering
-    candidate_check_nonces: set[str] = set()
+    # Also collect qualifying sellers and intermediary funders (payTo -> M -> payer) for high-nonce / fan-out filtering
+    candidate_check_nonces: set[str] = set(qualifying_sellers)
     for pt in qualifying_sellers:
         candidate_check_nonces.update(pay_to_funders_map.get(pt, set()))
         pt_funded = pay_to_funded_map.get(pt, set())
@@ -479,6 +484,12 @@ def resolve_operator_test_links(
         for a, nhex in zip(uncached_nonces, res_nonces):
             nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
 
+    # Count distinct payers funded by each funder across the cache to catch high-fan-out faucets/CEXs/bridges
+    funder_total_payers: dict[str, set[str]] = defaultdict(set)
+    for pr_addr, rec in payer_inc_cache.items():
+        for f_addr in rec.get("funders", []):
+            funder_total_payers[f_addr].add(pr_addr)
+
     excluded_funders: set[str] = {ZERO_ADDRESS, USDC_BASE.lower()} | fac_addrs
     high_nonce_count = 0
     for a in candidate_check_nonces:
@@ -487,6 +498,17 @@ def resolve_operator_test_links(
             high_nonce_count += 1
         elif len(funder_seller_count.get(a, set())) > MAX_SELLERS_PER_SHARED_FUNDER:
             excluded_funders.add(a)
+        elif a in qualifying_set and len(pay_to_funded_map.get(a, set())) > MAX_PAYTO_OUTGOING_RECIPIENTS:
+            excluded_funders.add(a)
+            high_nonce_count += 1
+        elif a not in qualifying_set:
+            # Exclude shared/intermediary funders that funded > 20 unrelated addresses (payers outside the linked seller)
+            linked_sellers = {pt for pt in qualifying_sellers if a in pay_to_funders_map.get(pt, set()) or a in pay_to_funded_map.get(pt, set())}
+            linked_payers = set().union(*(by_seller_payers[pt] for pt in linked_sellers)) if linked_sellers else set()
+            unrelated_funded = funder_total_payers.get(a, set()) - linked_payers
+            if len(unrelated_funded) > MAX_UNRELATED_FUNDER_FANOUT:
+                excluded_funders.add(a)
+                high_nonce_count += 1
 
     save_funder_cache(cache_path, cache)
 
