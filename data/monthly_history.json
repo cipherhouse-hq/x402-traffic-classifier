@@ -1,7 +1,7 @@
 {
   "version": 1,
   "heuristic_version": "1.1.0",
-  "updated_at": "2026-12-05T05:15:08+00:00",
+  "updated_at": "2026-12-05T13:09:56+00:00",
   "months": {
     "2026-06": {
       "month": "2026-06",
@@ -288,48 +288,48 @@
     "2026-12": {
       "month": "2026-12",
       "is_partial": true,
-      "blocks_sampled": 1967,
-      "coverage_pct": 1.08,
-      "unique_payers": 311,
-      "classified_payers": 234,
-      "total_payments": 964,
-      "classified_payments": 865,
-      "total_usdc_volume": 13.6459,
+      "blocks_sampled": 2250,
+      "coverage_pct": 1.15,
+      "unique_payers": 611,
+      "classified_payers": 161,
+      "total_payments": 3030,
+      "classified_payments": 2471,
+      "total_usdc_volume": 89.2412,
       "payer_counts": {
-        "human": 0,
-        "agent": 47,
-        "script": 187,
-        "insufficient_data": 77
+        "human": 3,
+        "agent": 49,
+        "script": 109,
+        "insufficient_data": 450
       },
       "payer_shares_all": {
-        "human": 0.0,
-        "agent": 0.1511,
-        "script": 0.6013,
-        "insufficient_data": 0.2476
+        "human": 0.0049,
+        "agent": 0.0802,
+        "script": 0.1784,
+        "insufficient_data": 0.7365
       },
       "payer_shares_classified": {
-        "human": 0.0,
-        "agent": 0.2009,
-        "script": 0.7991
+        "human": 0.0186,
+        "agent": 0.3043,
+        "script": 0.677
       },
       "settlement_counts": {
-        "human": 0,
-        "agent": 120,
-        "script": 745,
-        "insufficient_data": 99
+        "human": 10,
+        "agent": 230,
+        "script": 2231,
+        "insufficient_data": 559
       },
       "settlement_shares_all": {
-        "human": 0.0,
-        "agent": 0.1245,
-        "script": 0.7728,
-        "insufficient_data": 0.1027
+        "human": 0.0033,
+        "agent": 0.0759,
+        "script": 0.7363,
+        "insufficient_data": 0.1845
       },
       "settlement_shares_classified": {
-        "human": 0.0,
-        "agent": 0.1387,
-        "script": 0.8613
+        "human": 0.004,
+        "agent": 0.0931,
+        "script": 0.9029
       },
-      "method": "MTD rolling sample (4d), heuristic v1.1.0",
+      "method": "MTD rolling sample, heuristic v1.1.0",
       "heuristic_version": "1.1.0"
     }
   }
