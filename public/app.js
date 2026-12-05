@@ -191,7 +191,7 @@
     setHtml("sparkVolume", renderMiniSparkSvg(volSeries, "#B2C0CC"));
 
     set("kpiAgentShare", fmtPct(c.agent.payments / Math.max(1, totals.total_payments)));
-    set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent addresses · ${fmtInt(c.human.payers)} human`);
+    set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent payer addresses · ${fmtInt(c.human.payers)} human`);
     setHtml("sparkAgent", renderMiniSparkSvg(agentSeries, CLASS_META.agent.ink));
 
     const footnote = document.getElementById("chartFootnote");
@@ -445,12 +445,38 @@
         .join("");
     }
 
+    const fmtPpDelta = (curVal, prevVal) => {
+      const pp = (Number(curVal || 0) - Number(prevVal || 0)) * 100;
+      if (Math.abs(pp) < 0.05) return "0.0pp";
+      return `${pp > 0 ? "+" : ""}${pp.toFixed(1)}pp`;
+    };
+
+    const momRow = document.getElementById("monthlyMomRow");
+    if (momRow) {
+      if (months.length >= 2) {
+        const prevM = months[months.length - 2];
+        const prevShares = prevM[sharesKey] || {};
+        const curLbl = fmtMonthShort(latest.month, latest.is_partial, false);
+        const prevLbl = fmtMonthShort(prevM.month, prevM.is_partial, false);
+        const itemsHtml = order
+          .map(
+            (id) =>
+              `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(latestShares[id], prevShares[id])}</span>`
+          )
+          .join("");
+        momRow.innerHTML = `<span class="monthly-mom-label">vs prior month (${esc(curLbl)} vs ${esc(prevLbl)}):</span>${itemsHtml}`;
+        momRow.hidden = false;
+      } else {
+        momRow.hidden = true;
+      }
+    }
+
     if (footEl) {
       const closedCount = months.filter((m) => !m.is_partial).length;
       const partial = months.find((m) => m.is_partial);
       const partialAgentShare = partial ? fmtPct((partial[sharesKey] || {}).agent || 0) : "";
       const partialNote = partial
-        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date with a smaller sample (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} classified of ${fmtInt(partial.unique_payers)} payer addresses), so its ${partialAgentShare} agent share is provisional, not a confirmed jump.`
+        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date with a smaller sample (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} of ${fmtInt(partial.unique_payers)} classified payer addresses), so its ${partialAgentShare} agent share is provisional, not a confirmed jump.`
         : "";
       footEl.textContent =
         `${closedCount} closed months sample 3,750 Base blocks each (15 × 250 stratified); ${partialNote} ` +
@@ -523,10 +549,10 @@
         }
 
         const mLbl = fmtMonthShort(m.month, m.is_partial, !isPhone);
-        const blkLbl = isPhone ? `${(m.blocks_sampled / 1000).toFixed(1)}k b` : `${fmtInt(m.blocks_sampled)} blk`;
+        const blkLbl = isPhone ? `${(m.blocks_sampled / 1000).toFixed(1)}k` : `${fmtInt(m.blocks_sampled)} blocks`;
         const clsLbl = isPhone
-          ? `${fmtInt(m.classified_payers)} cls`
-          : `${fmtInt(m.classified_payers)} cls / ${fmtInt(m.unique_payers)} p`;
+          ? `${fmtInt(m.classified_payers)}/${fmtInt(m.unique_payers)}`
+          : `${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified`;
         const subFontSize = isPhone ? 11 : 12;
 
         return `<g class="monthly-bar-group" data-midx="${i}" tabindex="0" role="button" aria-label="${esc(m.month)} monthly breakdown">
@@ -580,7 +606,7 @@
         .join("");
     }
 
-    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="100% stacked monthly share chart of Base x402 ${isPayers ? "payers" : "settlements"} by behavioural class">
+    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="100% stacked monthly share chart of Base x402 ${isPayers ? "payer addresses" : "settlements"} by behavioural class">
       <defs>
         <pattern id="hatch-monthly-insuff" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" fill="#262522" />
@@ -595,7 +621,9 @@
     const showTip = (idx) => {
       const m = months[idx];
       if (!m || !tooltip) return;
+      const prevM = idx > 0 ? months[idx - 1] : null;
       const shares = m[sharesKey] || {};
+      const prevShares = prevM ? prevM[sharesKey] || {} : null;
       const clsShares = m[clsSharesKey] || {};
       const counts = m[countsKey] || {};
       const unit = isPayers ? "payer addresses" : "txs";
@@ -606,17 +634,18 @@
         .map((id) => {
           const allPct = fmtPct(shares[id] || 0);
           const cnt = fmtInt(counts[id] || 0);
-          const clsExtra = id !== "insufficient_data" ? ` (${fmtPct(clsShares[id] || 0)} cls)` : "";
-          return `<div>${CLASS_META[id].label}: ${allPct} · ${cnt} ${unit}${clsExtra}</div>`;
+          const delta = prevShares ? ` (${fmtPpDelta(shares[id], prevShares[id])} vs prior mo)` : " (first month)";
+          const clsExtra = id !== "insufficient_data" ? ` · ${fmtPct(clsShares[id] || 0)} cls` : "";
+          return `<div>${CLASS_META[id].label}: ${allPct}${delta} · ${cnt} ${unit}${clsExtra}</div>`;
         })
         .join("");
       tooltip.innerHTML =
-        `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${fmtInt(m.blocks_sampled)} blk</div>` +
-        `<div>${fmtInt(m.classified_payers)} classified / ${fmtInt(m.unique_payers)} payer addresses · ${fmtInt(m.total_payments)} txs</div>` +
+        `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${fmtInt(m.blocks_sampled)} blocks</div>` +
+        `<div>${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified payer addresses · ${fmtInt(m.total_payments)} txs</div>` +
         rowsHtml;
       tooltip.hidden = false;
-      const tipW = 240;
-      const leftPos = cx > W * 0.55 ? Math.max(8, cx - tipW - 10) : Math.min(W - tipW - 8, cx + 14);
+      const tipW = 280;
+      const leftPos = cx > W * 0.52 ? Math.max(8, cx - tipW - 10) : Math.min(W - tipW - 8, cx + 14);
       tooltip.style.left = `${leftPos}px`;
       tooltip.style.top = `${margin.top + 6}px`;
     };

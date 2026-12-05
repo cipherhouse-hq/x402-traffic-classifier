@@ -298,14 +298,14 @@
     "families": [
       [
         "Instrument Sans",
-        454
+        459
       ],
       [
         "Roboto Mono",
         46
       ]
     ],
-    "monoPct": 9.2,
+    "monoPct": 9.1,
     "sizeN": 5,
     "sizes": [
       "15px",
@@ -352,7 +352,7 @@
       "100%"
     ],
     "canvas": "rgb(20, 20, 19)",
-    "docH": 4911,
+    "docH": 4966,
     "payersToggle": {
       "sub": "Monthly share of all sampled Base x402 payer addresses by behavioural class",
       "bars": 7,
@@ -376,14 +376,14 @@
     "families": [
       [
         "Instrument Sans",
-        462
+        467
       ],
       [
         "Roboto Mono",
         46
       ]
     ],
-    "monoPct": 9.1,
+    "monoPct": 9,
     "sizeN": 5,
     "sizes": [
       "15px",
@@ -430,7 +430,7 @@
       "100%"
     ],
     "canvas": "rgb(20, 20, 19)",
-    "docH": 10138,
+    "docH": 10223,
     "payersToggle": {
       "sub": "Monthly share of all sampled Base x402 payer addresses by behavioural class",
       "bars": 7,

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Base x402 payer traffic — CipherHouse</title>
-  <meta name="description" content="Public onchain analytics classifying x402 USDC payers on Base mainnet into human, agent, and script behaviour cohorts." />
+  <meta name="description" content="Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
   <link rel="canonical" href="https://cipherhouse-x402-classifier.pages.dev/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -89,7 +89,7 @@
             <span class="stat-value" id="kpiAgentShare">9.2%</span>
             <span class="stat-spark" id="sparkAgent"></span>
           </div>
-          <div class="stat-sub" id="kpiAgentSub">144 agent addresses · 11 human</div>
+          <div class="stat-sub" id="kpiAgentSub">144 agent payer addresses · 11 human</div>
         </div>
       </div>
 
@@ -118,7 +118,8 @@
         <div id="monthlyChartWrap"></div>
         <div class="chart-tooltip" id="monthlyChartTooltip" hidden></div>
       </div>
-      <p class="chart-footnote" id="monthlyChartFootnote">6 closed months sample 3,750 Base blocks each (15 &times; 250 stratified); Dec* is month-to-date with a smaller sample (1,967 blocks, 234 classified of 311 payer addresses), so its 12.5% agent share is provisional, not a confirmed jump. Heuristic estimate, not an accusation.</p>
+      <div class="monthly-mom-row" id="monthlyMomRow"></div>
+      <p class="chart-footnote" id="monthlyChartFootnote">6 closed months sample 3,750 Base blocks each (15 &times; 250 stratified); Dec* is month-to-date with a smaller sample (1,967 blocks, 234 of 311 classified payer addresses), so its 12.5% agent share is provisional, not a confirmed jump. Heuristic estimate, not an accusation.</p>
     </section>
 
     <section class="data-section">

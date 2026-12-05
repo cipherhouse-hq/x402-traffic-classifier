@@ -355,6 +355,31 @@ h1 {
   stroke-opacity: 0.7;
 }
 
+.monthly-mom-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 0 10px;
+  border-top: 1px solid var(--hairline);
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.monthly-mom-label {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.monthly-mom-item {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: var(--t-xs);
+  font-weight: 500;
+}
+
 .phone-series-strip {
   display: none;
 }
