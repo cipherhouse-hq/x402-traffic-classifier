@@ -40,7 +40,7 @@ HEURISTIC_RULES = [
         "id": "operator_test",
         "signal": "Operator-test funding trace (checked first)",
         "description": (
-            "Checked before human, agent, and script: a payer lands in operator_test when public Base USDC "
+            "Checked before human, agent, and script: a payer lands in operator test when public Base USDC "
             "funding traces to the seller's own operator (funded directly by payTo, funded by the same non-CEX "
             "address that funded payTo, or pays only that one payTo while sharing a first-hop funder with it). "
             "Scoped on public RPC to qualifying sellers with >= 5 distinct payers."
@@ -48,10 +48,10 @@ HEURISTIC_RULES = [
     },
     {
         "id": "minimum_sample_gate",
-        "signal": "Minimum sample gate (insufficient_data)",
+        "signal": "Minimum sample gate (insufficient data)",
         "description": (
-            "Payers with <= 2 observed payments in the sampled window are labeled insufficient_data "
-            "and excluded from human / agent / script percentage shares to prevent low-frequency "
+            "Payers with <= 2 observed payments in the sampled window are labeled insufficient data "
+            "and excluded from human / agent / script / operator test percentage shares to prevent low-frequency "
             "default bias from inflating any behavioral class."
         ),
     },

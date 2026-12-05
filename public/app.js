@@ -681,7 +681,7 @@
     const tbody = document.getElementById("classTableBody");
     if (!tbody) return;
     const c = state.dashboard.totals.classes;
-    const ordered = ["operator_test", "script", "agent", "human", "insufficient_data"];
+    const ordered = ["script", "agent", "human", "operator_test", "insufficient_data"];
     tbody.innerHTML = ordered
       .map((id) => {
         const row = c[id] || { payers: 0, payers_share: 0, payments: 0, payments_share: 0, usdc_volume: 0, avg_confidence: 0 };

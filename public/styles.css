@@ -873,3 +873,31 @@ h2 {
     width: auto;
   }
 }
+
+@media (max-width: 600px) {
+  .rules-table,
+  .rules-table tbody,
+  .rules-table tr,
+  .rules-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .rules-table thead {
+    display: none;
+  }
+
+  .rules-table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .rules-table td {
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .rules-table td:first-child {
+    margin-bottom: 4px;
+  }
+}
