@@ -1,370 +1,888 @@
 (() => {
-  const fmtInt = (n) => Number(n || 0).toLocaleString("en-US");
-  const fmtUsdc = (n) => {
-    const v = Number(n || 0);
-    if (v >= 1000) return "$" + v.toLocaleString("en-US", { maximumFractionDigits: 2 });
-    if (v >= 1) return "$" + v.toFixed(2);
-    return "$" + v.toFixed(4);
-  };
-  const fmtPct = (v) => (Number(v || 0) * 100).toFixed(1) + "%";
-  const fmtUtcTimestamp = (iso) => {
-    if (!iso) return "Unknown UTC";
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return String(iso);
-    return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
-  };
-  const shortAddr = (a) => (a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a || "");
-  const basescan = (a) => `https://basescan.org/address/${a}`;
-
-  let dashboardData = null;
-  let allPayers = [];
-  let trendMetric = "payments";
-
-  function badgeHtml(cls) {
-    const label = cls === "insufficient_data" ? "insufficient data" : cls;
-    return `<span class="badge badge-${cls}">${label}</span>`;
-  }
-
-  function renderOverview(data) {
-    const { meta, totals, facilitators } = data;
-    const insuff = totals.classes.insufficient_data || {
-      payers: 0,
-      payers_share: 0,
-      payments: 0,
-      payments_share: 0,
-      usdc_volume: 0,
-      volume_share: 0,
-      avg_confidence: 0,
-    };
-    const classifiedPayers = totals.classified_payers ?? (totals.unique_payers - insuff.payers);
-    const classifiedPayments = totals.classified_payments ?? (totals.total_payments - insuff.payments);
-
-    const dataAsOfUtc = fmtUtcTimestamp(meta.generated_at);
-    const dataAsOfEl = document.getElementById("dataAsOfBadge");
-    if (dataAsOfEl) {
-      dataAsOfEl.textContent = `Data as of ${dataAsOfUtc}`;
-    }
-
-    document.getElementById("windowBadge").textContent =
-      `${meta.start_date} → ${meta.end_date} (${meta.window_days}d rolling · ${meta.coverage_pct}% sampled)`;
-
-    document.getElementById("kpiPayers").textContent = fmtInt(totals.unique_payers);
-    document.getElementById("kpiPayersSub").textContent =
-      `${fmtInt(classifiedPayers)} classified (${fmtInt(totals.classes.human.payers)} H · ${fmtInt(totals.classes.agent.payers)} A · ${fmtInt(totals.classes.script.payers)} S) · ${fmtInt(insuff.payers)} insufficient`;
-
-    document.getElementById("kpiPayments").textContent = fmtInt(totals.total_payments);
-    document.getElementById("kpiPaymentsSub").textContent =
-      `From ${fmtInt(meta.raw_auth_logs_scanned)} EIP-3009 logs across ${fmtInt(meta.total_blocks_scanned)} blocks`;
-
-    document.getElementById("kpiVolume").textContent = fmtUsdc(totals.total_usdc_volume);
-    document.getElementById("kpiVolumeSub").textContent =
-      `Avg ${fmtUsdc(totals.total_payments ? totals.total_usdc_volume / totals.total_payments : 0)} / settlement`;
-
-    document.getElementById("kpiFacilitators").textContent = `${facilitators.length} / ${meta.facilitator_registry_count}`;
-    document.getElementById("kpiFacilitatorsSub").textContent =
-      `${meta.facilitator_address_count} known relayer addresses tracked`;
-
-    // Share bar 1: classified settlements (human / agent / script, excluding insufficient_data)
-    document.getElementById("classifiedBarLabel").textContent =
-      `Share of Classified Settlements — ${fmtInt(classifiedPayments)} settlements from ${fmtInt(classifiedPayers)} payers (excl. insufficient_data)`;
-    const bar = document.getElementById("paymentsShareBar");
-    bar.innerHTML = ["human", "agent", "script"]
-      .map((c) => {
-        const pct = (totals.classes[c].payments_share * 100).toFixed(2);
-        return `<div class="share-seg-${c}" style="width:${pct}%" title="${c}: ${pct}% of classified settlements"></div>`;
-      })
-      .join("");
-
-    // Share bar 2: insufficient_data own bar (classified vs insufficient_data across all sampled payers)
-    const insuffPayerPct = (insuff.payers_share * 100).toFixed(1);
-    const classifiedPayerPct = (100 - Number(insuffPayerPct)).toFixed(1);
-    document.getElementById("insufficientBarLabel").textContent =
-      `Sample Coverage by Payers — ${fmtInt(classifiedPayers)} classified (${classifiedPayerPct}%) vs ${fmtInt(insuff.payers)} insufficient_data (${insuffPayerPct}%, ≤ 2 payments)`;
-    document.getElementById("insufficientShareBar").innerHTML =
-      `<div class="share-seg-classified" style="width:${classifiedPayerPct}%" title="Classified (>= 3 payments): ${classifiedPayerPct}% of payers"></div>` +
-      `<div class="share-seg-insufficient_data" style="width:${insuffPayerPct}%" title="insufficient_data (<= 2 payments): ${insuffPayerPct}% of payers"></div>`;
-
-    // Class cards (3 behavioral classes + separate insufficient_data card)
-    const labels = {
-      human: "Likely Human",
-      agent: "Likely AI Agent",
-      script: "Likely Automated Script",
-      insufficient_data: "Insufficient Data (≤ 2 txs)",
-    };
-    document.getElementById("classCards").innerHTML = ["human", "agent", "script", "insufficient_data"]
-      .map((c) => {
-        const s = totals.classes[c] || insuff;
-        const isInsuff = c === "insufficient_data";
-        const shareNote = isInsuff ? "of total" : "of classified";
-        const confText = isInsuff ? "Excluded from shares" : `${Math.round(s.avg_confidence * 100)}%`;
-        return `
-          <div class="class-card${isInsuff ? " class-card-muted" : ""}">
-            <div class="class-card-head">
-              <strong>${labels[c]}</strong>
-              ${badgeHtml(c)}
-            </div>
-            <div class="class-stat-row"><span>Unique Payers</span><span>${fmtInt(s.payers)} (${fmtPct(s.payers_share)} ${shareNote})</span></div>
-            <div class="class-stat-row"><span>Settlements</span><span>${fmtInt(s.payments)} (${fmtPct(s.payments_share)} ${shareNote})</span></div>
-            <div class="class-stat-row"><span>USDC Volume</span><span>${fmtUsdc(s.usdc_volume)} (${fmtPct(s.volume_share)} ${shareNote})</span></div>
-            <div class="class-stat-row"><span>${isInsuff ? "Status" : "Avg Heuristic Conf."}</span><span>${confText}</span></div>
-          </div>`;
-      })
-      .join("");
-
-    // Methodology text & rules
-    document.getElementById("methodDataText").innerHTML =
-      `We query public Base mainnet JSON-RPC (<code>eth_getLogs</code>) for USDC (<code>${shortAddr(meta.usdc_contract)}</code>) ` +
-      `<code>AuthorizationUsed</code> events across ${meta.windows_sampled} stratified windows (${fmtInt(meta.total_blocks_scanned)} blocks, ` +
-      `${meta.coverage_pct}% of the ${meta.window_days}-day rolling window; covering <strong>${meta.sample_covered_utc_hours ?? 24}/24</strong> distinct UTC hours). ` +
-      `Transactions are filtered to ${meta.facilitator_address_count} relayer addresses across ${meta.facilitator_registry_count} facilitators sourced from <code>${meta.facilitator_source}</code>.`;
-
-    const coveredH = meta.sample_covered_utc_hours ?? 24;
-    const spreadThresh = meta.hour_spread_threshold ?? 15;
-    const spreadFired = meta.hour_spread_fired_payers ?? 0;
-    document.getElementById("methodCalibrationText").innerHTML =
-      `Payers with <code>&le; 2</code> sampled payments are labeled <code>insufficient_data</code> and excluded from <code>human / agent / script</code> shares so low-frequency wallets do not inflate human counts. ` +
-      `Classified payers (&ge; 3 payments) start with neutral prior scores and receive additive weights from 6 signals. ` +
-      `<strong>Scaled UTC Hour-Spread Formula (Heuristic 4):</strong> <code>distinct_utc_hours &ge; min(H, max(4, ceil(0.60 * H)))</code> with <code>payments &ge; 6</code>, ` +
-      `where <code>H = ${coveredH}</code> distinct UTC hours covered by this sample &rarr; threshold <strong>&ge; ${spreadThresh}/${coveredH} hours</strong> (fired on <strong>${fmtInt(spreadFired)}</strong> wallets in this sample).`;
-
-    document.getElementById("rulesGrid").innerHTML = (data.heuristics || [])
-      .map(
-        (r) => `
-          <div class="rule-card">
-            <h3>${r.signal}</h3>
-            <p>${r.description}</p>
-          </div>`
-      )
-      .join("");
-
-    document.getElementById("footerMeta").textContent =
-      `Base Mainnet · Block ${fmtInt(meta.latest_block)} · Data as of ${dataAsOfUtc} · Heuristic v${meta.heuristic_version}`;
-  }
-
-  function renderDailyChart(daily) {
-    const wrap = document.getElementById("dailyChartWrap");
-    const tooltip = document.getElementById("chartTooltip");
-    if (!daily || !daily.length) {
-      wrap.innerHTML = "<p class='panel-sub'>No daily data available.</p>";
-      return;
-    }
-
-    const W = 960;
-    const H = 220;
-    const pad = { top: 14, right: 12, bottom: 28, left: 48 };
-    const plotW = W - pad.left - pad.right;
-    const plotH = H - pad.top - pad.bottom;
-
-    const getVal = (d, cls) => (trendMetric === "volume" ? Number(d[`${cls}_volume`] || 0) : Number(d[`${cls}_payments`] || 0));
-    const totals = daily.map(
-      (d) => getVal(d, "human") + getVal(d, "agent") + getVal(d, "script") + getVal(d, "insufficient_data")
-    );
-    const maxVal = Math.max(1, ...totals);
-
-    const barGap = 4;
-    const barW = Math.max(8, (plotW - barGap * (daily.length - 1)) / daily.length);
-
-    const yTicks = [0, 0.5, 1].map((t) => {
-      const val = maxVal * t;
-      const y = pad.top + plotH * (1 - t);
-      const lbl = trendMetric === "volume" ? fmtUsdc(val) : fmtInt(Math.round(val));
-      return `
-        <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="rgba(255,255,255,0.07)" />
-        <text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" fill="#8ea0b5" font-size="10" font-family="monospace">${lbl}</text>
-      `;
-    });
-
-    const bars = daily.map((d, i) => {
-      const x = pad.left + i * (barW + barGap);
-      let yCur = pad.top + plotH;
-      const segs = [
-        ["human", "#38bdf8"],
-        ["agent", "#a78bfa"],
-        ["script", "#f59e0b"],
-        ["insufficient_data", "#64748b"],
-      ].map(([cls, color]) => {
-        const v = getVal(d, cls);
-        const h = (v / maxVal) * plotH;
-        yCur -= h;
-        return `<rect x="${x}" y="${yCur}" width="${barW}" height="${Math.max(0, h)}" fill="${color}" rx="1" />`;
-      });
-      const showLabel = i === 0 || i === daily.length - 1 || i % 5 === 0;
-      const lbl = showLabel
-        ? `<text x="${x + barW / 2}" y="${H - 8}" text-anchor="middle" fill="#8ea0b5" font-size="10" font-family="monospace">${d.date.slice(5)}</text>`
-        : "";
-      return `
-        <g class="day-col" data-idx="${i}">
-          <rect x="${x}" y="${pad.top}" width="${barW}" height="${plotH}" fill="transparent" />
-          ${segs.join("")}
-          ${lbl}
-        </g>`;
-    });
-
-    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${yTicks.join("")}${bars.join("")}</svg>`;
-
-    wrap.querySelectorAll(".day-col").forEach((el) => {
-      el.addEventListener("mouseenter", (e) => {
-        const d = daily[Number(el.dataset.idx)];
-        const fmt = trendMetric === "volume" ? fmtUsdc : fmtInt;
-        tooltip.innerHTML =
-          `<strong>${d.date}</strong><br>` +
-          `Human: ${fmt(getVal(d, "human"))}<br>` +
-          `Agent: ${fmt(getVal(d, "agent"))}<br>` +
-          `Script: ${fmt(getVal(d, "script"))}<br>` +
-          `Insufficient: ${fmt(getVal(d, "insufficient_data"))}`;
-        tooltip.hidden = false;
-      });
-      el.addEventListener("mousemove", (e) => {
-        const rect = wrap.closest(".panel").getBoundingClientRect();
-        tooltip.style.left = Math.min(rect.width - 170, Math.max(12, e.clientX - rect.left + 12)) + "px";
-        tooltip.style.top = Math.max(12, e.clientY - rect.top - 70) + "px";
-      });
-      el.addEventListener("mouseleave", () => {
-        tooltip.hidden = true;
-      });
-    });
-  }
-
-  function renderFacilitators(facilitators) {
-    const tbody = document.getElementById("facilitatorTableBody");
-    const select = document.getElementById("filterFacilitator");
-    tbody.innerHTML = facilitators
-      .map((f) => {
-        const tot = Math.max(1, f.payments);
-        const hPct = ((f.human / tot) * 100).toFixed(1);
-        const aPct = ((f.agent / tot) * 100).toFixed(1);
-        const sPct = ((f.script / tot) * 100).toFixed(1);
-        const iPct = (((f.insufficient_data || 0) / tot) * 100).toFixed(1);
-        return `
-          <tr>
-            <td><strong>${f.name}</strong></td>
-            <td class="num">${fmtInt(f.payments)}</td>
-            <td class="num">${fmtUsdc(f.usdc_volume)}</td>
-            <td class="num">${fmtInt(f.unique_payers)}</td>
-            <td>
-              <div class="mini-bar" title="Human ${hPct}% / Agent ${aPct}% / Script ${sPct}% / Insufficient ${iPct}%">
-                <div class="share-seg-human" style="width:${hPct}%"></div>
-                <div class="share-seg-agent" style="width:${aPct}%"></div>
-                <div class="share-seg-script" style="width:${sPct}%"></div>
-                <div class="share-seg-insufficient_data" style="width:${iPct}%"></div>
-              </div>
-            </td>
-          </tr>`;
-      })
-      .join("");
-
-    facilitators.forEach((f) => {
-      const opt = document.createElement("option");
-      opt.value = f.name;
-      opt.textContent = f.name;
-      select.appendChild(opt);
-    });
-  }
-
-  function renderTopPayTo(items) {
-    document.getElementById("payToTableBody").innerHTML = items
-      .slice(0, 15)
-      .map(
-        (p) => `
-          <tr>
-            <td class="addr"><a href="${basescan(p.pay_to)}" target="_blank" rel="noopener">${shortAddr(p.pay_to)}</a></td>
-            <td>${badgeHtml(p.dominant_class)}</td>
-            <td class="num">${fmtInt(p.payments)}</td>
-            <td class="num">${fmtUsdc(p.usdc_volume)}</td>
-            <td class="num">${fmtInt(p.unique_payers)}</td>
-          </tr>`
-      )
-      .join("");
-  }
-
-  function renderPayersTable() {
-    const clsFilter = document.getElementById("filterClass").value;
-    const facFilter = document.getElementById("filterFacilitator").value;
-    const search = document.getElementById("filterSearch").value.trim().toLowerCase();
-
-    const filtered = allPayers.filter((p) => {
-      if (clsFilter !== "all" && p.class !== clsFilter) return false;
-      if (facFilter !== "all" && p.facilitator !== facFilter && !(p.facilitators || []).includes(facFilter)) return false;
-      if (search && !p.address.toLowerCase().includes(search)) return false;
-      return true;
-    });
-
-    const visible = filtered.slice(0, 50);
-    document.getElementById("payersTableBody").innerHTML = visible
-      .map(
-        (p) => `
-          <tr>
-            <td class="addr"><a href="${basescan(p.address)}" target="_blank" rel="noopener">${shortAddr(p.address)}</a></td>
-            <td>${badgeHtml(p.class)}</td>
-            <td class="num">${p.class === "insufficient_data" ? "—" : Math.round(p.confidence * 100) + "%"}</td>
-            <td class="num">${fmtInt(p.payments)}</td>
-            <td class="num">${fmtUsdc(p.usdc_volume)}</td>
-            <td class="addr">${p.wallet_type} · n=${fmtInt(p.non_x402_tx_count)}</td>
-            <td>${p.facilitator}</td>
-            <td class="reason-list">${(p.reasons || []).slice(0, 2).join("; ")}</td>
-          </tr>`
-      )
-      .join("");
-
-    document.getElementById("payersFooter").textContent =
-      `Showing ${visible.length} of ${fmtInt(filtered.length)} matching payers (${fmtInt(allPayers.length)} total indexed)`;
-  }
-
   const REMOTE_DATA_BASE =
     "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
 
+  const CLASS_META = {
+    script: { label: "Script", color: "#E0963E", ink: "#E0963E" },
+    agent: { label: "Agent", color: "#6A8242", ink: "#89A35B" },
+    human: { label: "Human", color: "#B2C0CC", ink: "#B2C0CC" },
+    insufficient_data: { label: "Insufficient data", color: "#6E6A61", ink: "#A39E93" },
+  };
+
+  const state = {
+    dashboard: null,
+    payers: [],
+    sellersByAddr: new Map(),
+    metric: "payments",
+    monthlyMetric: "settlements",
+    classFilter: "all",
+    facilitatorFilter: "all",
+    searchQuery: "",
+    visibleRows: 40,
+  };
+
+  const fmtInt = (n) => Number(n || 0).toLocaleString("en-US");
+  const fmtPct = (v, digits = 1) => `${(Number(v || 0) * 100).toFixed(digits)}%`;
+  const fmtUsd = (n) => {
+    const v = Number(n || 0);
+    if (v >= 1000) return `$${v.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
+    if (v >= 1) return `$${v.toFixed(2)}`;
+    if (v >= 0.01) return `$${v.toFixed(3)}`;
+    return `$${v.toFixed(4)}`;
+  };
+  const shortAddr = (a) => (a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a || "—");
+  const esc = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  function fmtUtcTimestamp(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso || "");
+    return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
+  }
+
+  function fmtShortDate(isoDate) {
+    const [y, m, day] = String(isoDate || "").split("-").map(Number);
+    if (!y || !m || !day) return isoDate;
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${months[m - 1]} ${day}`;
+  }
+
   async function fetchJsonWithFallback(filename) {
-    const urls = [`${REMOTE_DATA_BASE}/${filename}`, `/data/${filename}`];
+    const urls = [`/data/${filename}`, `${REMOTE_DATA_BASE}/${filename}`];
     for (const url of urls) {
       try {
         const resp = await fetch(url, { cache: "no-cache" });
-        if (resp && resp.ok) {
-          return await resp.json();
-        }
+        if (resp && resp.ok) return await resp.json();
       } catch {
-        // Fall through to next source
+        // Fallback
       }
     }
     return null;
   }
 
-  async function init() {
-    const [dashData, payersData] = await Promise.all([
-      fetchJsonWithFallback("dashboard.json"),
-      fetchJsonWithFallback("payers.json"),
-    ]);
-    if (!dashData) {
-      throw new Error("Unable to load dashboard.json from GitHub or local fallback");
+  function dominantClassOf(row) {
+    const candidates = [
+      ["script", Number(row.script || 0)],
+      ["agent", Number(row.agent || 0)],
+      ["human", Number(row.human || 0)],
+    ].sort((a, b) => b[1] - a[1]);
+    if (candidates[0][1] > 0) return candidates[0][0];
+    return "insufficient_data";
+  }
+
+  function buildDailySparkSeries(dates, filterFn) {
+    const idxByDate = new Map(dates.map((d, i) => [d, i]));
+    const buckets = new Array(dates.length).fill(0);
+    for (const p of state.payers) {
+      if (!filterFn(p)) continue;
+      const startDay = String(p.first_seen || "").slice(0, 10);
+      const endDay = String(p.last_seen || "").slice(0, 10);
+      let sIdx = idxByDate.has(startDay) ? idxByDate.get(startDay) : 0;
+      let eIdx = idxByDate.has(endDay) ? idxByDate.get(endDay) : dates.length - 1;
+      if (eIdx < sIdx) [sIdx, eIdx] = [eIdx, sIdx];
+      const span = Math.max(1, eIdx - sIdx + 1);
+      const perDay = Number(p.payments || 1) / span;
+      for (let i = sIdx; i <= eIdx; i++) buckets[i] += perDay;
     }
-    dashboardData = dashData;
-    if (payersData && Array.isArray(payersData.payers)) {
-      allPayers = payersData.payers;
-    } else {
-      allPayers = dashboardData.sample_payers || [];
+    return buckets;
+  }
+
+  function renderSparklineSvg(values, cls) {
+    const w = 84;
+    const h = 22;
+    const pad = 2;
+    const max = Math.max(...values, 0.0001);
+    const n = values.length;
+    const stroke = (CLASS_META[cls] || CLASS_META.insufficient_data).color;
+    const pts = values.map((v, i) => {
+      const x = pad + (n > 1 ? (i / (n - 1)) * (w - pad * 2) : 0);
+      const y = h - pad - (v / max) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const areaPts = `${pad},${h - pad} ${pts.join(" ")} ${(w - pad).toFixed(1)},${h - pad}`;
+    return `<svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
+      <polygon points="${areaPts}" fill="${stroke}" fill-opacity="0.18"></polygon>
+      <polyline points="${pts.join(" ")}" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></polyline>
+    </svg>`;
+  }
+
+  function renderMixBar(counts) {
+    const h = Number(counts.human || 0);
+    const a = Number(counts.agent || 0);
+    const s = Number(counts.script || 0);
+    const u = Number(counts.insufficient_data || 0);
+    const total = h + a + s + u || 1;
+    return `<div class="mix-bar" title="Script ${fmtPct(s / total, 0)} · Agent ${fmtPct(a / total, 0)} · Human ${fmtPct(h / total, 0)} · Insufficient ${fmtPct(u / total, 0)}">
+      <span class="mix-seg-script" style="width:${(s / total) * 100}%"></span>
+      <span class="mix-seg-agent" style="width:${(a / total) * 100}%"></span>
+      <span class="mix-seg-human" style="width:${(h / total) * 100}%"></span>
+      <span class="mix-seg-insufficient_data" style="width:${(u / total) * 100}%"></span>
+    </div>`;
+  }
+
+  function renderClassBadge(cls) {
+    const m = CLASS_META[cls] || CLASS_META.insufficient_data;
+    return `<span class="class-label class-${esc(cls)}"><span class="swatch swatch-${esc(cls)}"></span>${esc(m.label)}</span>`;
+  }
+
+  function renderMiniSparkSvg(values, stroke) {
+    const w = 64;
+    const h = 18;
+    const pad = 2;
+    const max = Math.max(...values, 0.0001);
+    const n = values.length;
+    if (!n) return "";
+    const pts = values.map((v, i) => {
+      const x = pad + (n > 1 ? (i / (n - 1)) * (w - pad * 2) : 0);
+      const y = h - pad - (v / max) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
+      <polyline points="${pts.join(" ")}" fill="none" stroke="${stroke}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"></polyline>
+    </svg>`;
+  }
+
+  function renderHeaderAndStats() {
+    const { meta, totals, daily_trend: trend } = state.dashboard;
+    const c = totals.classes;
+    const dataAsOfUtc = fmtUtcTimestamp(meta.generated_at);
+    const badgeEl = document.getElementById("dataAsOfBadge");
+    if (badgeEl) badgeEl.textContent = `Data as of ${dataAsOfUtc}`;
+
+    const set = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    const setHtml = (id, html) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    };
+
+    set(
+      "contextSummary",
+      `${fmtPct(c.script.payers_share)} of classified payer addresses (${fmtInt(c.script.payers)} / ${fmtInt(totals.classified_payers)}) behave like scripts · ${meta.coverage_pct}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks`
+    );
+
+    const dates = trend.map((d) => d.date);
+    const scriptSeries = trend.map((d) => Number(d.script_payments || 0) / Math.max(1, Number(d.total_payments || 1)));
+    const payerSeries = buildDailySparkSeries(dates, () => true);
+    const paySeries = trend.map((d) => Number(d.total_payments || 0));
+    const volSeries = trend.map((d) => Number(d.total_volume || 0));
+    const agentSeries = trend.map((d) => Number(d.agent_payments || 0) / Math.max(1, Number(d.total_payments || 1)));
+
+    set("kpiScriptShare", fmtPct(c.script.payers_share));
+    set("kpiScriptSub", `${fmtInt(c.script.payers)} of ${fmtInt(totals.classified_payers)} classified`);
+    setHtml("sparkScript", renderMiniSparkSvg(scriptSeries, CLASS_META.script.color));
+
+    set("kpiPayers", fmtInt(totals.unique_payers));
+    set("kpiPayersSub", `${fmtInt(totals.classified_payers)} classified · ${fmtInt(c.insufficient_data.payers)} ≤ 2 txs`);
+    setHtml("sparkPayers", renderMiniSparkSvg(payerSeries, "#A39E93"));
+
+    set("kpiPayments", fmtInt(totals.total_payments));
+    set("kpiPaymentsSub", `${fmtInt(totals.classified_payments)} classified · ${fmtInt(c.insufficient_data.payments)} ≤ 2 txs`);
+    setHtml("sparkPayments", renderMiniSparkSvg(paySeries, CLASS_META.script.color));
+
+    set("kpiVolume", fmtUsd(totals.total_usdc_volume));
+    set("kpiVolumeSub", `Avg ${fmtUsd(totals.total_usdc_volume / Math.max(1, totals.total_payments))} per tx`);
+    setHtml("sparkVolume", renderMiniSparkSvg(volSeries, "#B2C0CC"));
+
+    set("kpiAgentShare", fmtPct(c.agent.payments / Math.max(1, totals.total_payments)));
+    set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent payer addresses · ${fmtInt(c.human.payers)} human`);
+    setHtml("sparkAgent", renderMiniSparkSvg(agentSeries, CLASS_META.agent.ink));
+
+    const footnote = document.getElementById("chartFootnote");
+    if (footnote) {
+      footnote.innerHTML =
+        `${esc(meta.coverage_pct)}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks (${fmtInt(totals.classified_payers)} classified of ${fmtInt(totals.unique_payers)} payer addresses); ` +
+        `strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a>`;
+    }
+    set("footerMeta", `Base mainnet · USDC EIP-3009 · Heuristic v${meta.heuristic_version}`);
+  }
+
+  function renderStackedChart() {
+    const wrap = document.getElementById("dailyChartWrap");
+    const tooltip = document.getElementById("chartTooltip");
+    const phoneStrip = document.getElementById("phoneSeriesStrip");
+    if (!wrap || !state.dashboard) return;
+
+    const trend = state.dashboard.daily_trend || [];
+    const { totals } = state.dashboard;
+    const isVol = state.metric === "volume";
+
+    const keys = isVol
+      ? [
+          { id: "script", k: "script_volume", share: totals.classes.script.usdc_volume / totals.total_usdc_volume },
+          { id: "agent", k: "agent_volume", share: totals.classes.agent.usdc_volume / totals.total_usdc_volume },
+          { id: "human", k: "human_volume", share: totals.classes.human.usdc_volume / totals.total_usdc_volume },
+          { id: "insufficient_data", k: "insufficient_data_volume", share: totals.classes.insufficient_data.usdc_volume / totals.total_usdc_volume },
+        ]
+      : [
+          { id: "script", k: "script_payments", share: totals.classes.script.payments / totals.total_payments },
+          { id: "agent", k: "agent_payments", share: totals.classes.agent.payments / totals.total_payments },
+          { id: "human", k: "human_payments", share: totals.classes.human.payments / totals.total_payments },
+          { id: "insufficient_data", k: "insufficient_data_payments", share: totals.classes.insufficient_data.payments / totals.total_payments },
+        ];
+
+    if (phoneStrip) {
+      phoneStrip.innerHTML = keys
+        .map(
+          (s) =>
+            `<span class="class-label class-${s.id}"><span class="swatch swatch-${s.id}"></span>${CLASS_META[s.id].label} ${fmtPct(s.share)}</span>`
+        )
+        .join("");
     }
 
-    renderOverview(dashboardData);
-    renderDailyChart(dashboardData.daily_trend);
-    renderFacilitators(dashboardData.facilitators);
-    renderTopPayTo(dashboardData.top_pay_to);
-    renderPayersTable();
+    const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
+    const isPhone = containerW <= 600;
+    const W = containerW;
+    const H = isPhone ? 224 : 320;
+    const margin = isPhone
+      ? { top: 12, right: 10, bottom: 30, left: 38 }
+      : { top: 14, right: 176, bottom: 30, left: 48 };
+    const plotW = W - margin.left - margin.right;
+    const plotH = H - margin.top - margin.bottom;
 
-    document.getElementById("trendToggle").addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-metric]");
-      if (!btn) return;
-      trendMetric = btn.dataset.metric;
-      document.querySelectorAll("#trendToggle button").forEach((b) => b.classList.toggle("active", b === btn));
-      renderDailyChart(dashboardData.daily_trend);
+    const stacked = trend.map((d) => {
+      let acc = 0;
+      const layers = {};
+      for (const s of keys) {
+        const val = Number(d[s.k] || 0);
+        layers[s.id] = [acc, acc + val, val];
+        acc += val;
+      }
+      return { date: d.date, total: acc, layers };
     });
 
-    ["filterClass", "filterFacilitator", "filterSearch"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", renderPayersTable);
-      document.getElementById(id).addEventListener("change", renderPayersTable);
+    const maxY = Math.max(...stacked.map((d) => d.total), 1);
+    const niceStep = isVol ? (maxY > 80 ? 25 : 10) : maxY > 500 ? 200 : 100;
+    const yTop = Math.ceil(maxY / niceStep) * niceStep;
+
+    const xAt = (i) => margin.left + (stacked.length > 1 ? (i / (stacked.length - 1)) * plotW : 0);
+    const yAt = (v) => margin.top + plotH - (v / yTop) * plotH;
+
+    const yTicks = [];
+    for (let v = 0; v <= yTop; v += niceStep) yTicks.push(v);
+
+    const gridLines = yTicks
+      .map((v) => {
+        const y = yAt(v).toFixed(1);
+        const lbl = isVol ? `$${v}` : fmtInt(v);
+        return `<line x1="${margin.left}" y1="${y}" x2="${W - margin.right}" y2="${y}" stroke="#2B2A26" stroke-width="1" />
+          <text x="${margin.left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" fill="#B5B0A4" font-size="12" font-family="Instrument Sans, sans-serif">${lbl}</text>`;
+      })
+      .join("");
+
+    const areaPaths = keys
+      .map((s) => {
+        const topPts = stacked.map((d, i) => `${xAt(i).toFixed(1)},${yAt(d.layers[s.id][1]).toFixed(1)}`);
+        const botPts = stacked
+          .slice()
+          .reverse()
+          .map((d, idx) => {
+            const i = stacked.length - 1 - idx;
+            return `${xAt(i).toFixed(1)},${yAt(d.layers[s.id][0]).toFixed(1)}`;
+          });
+        const fill = s.id === "insufficient_data" ? "url(#hatch-insuff-dark)" : CLASS_META[s.id].color;
+        const opacity = s.id === "insufficient_data" ? "1" : "0.78";
+        const stroke = s.id === "insufficient_data" ? "#6E6A61" : CLASS_META[s.id].color;
+        return `<path d="M ${topPts.join(" L ")} L ${botPts.join(" L ")} Z" fill="${fill}" fill-opacity="${opacity}" stroke="${stroke}" stroke-width="1.2" />`;
+      })
+      .join("");
+
+    const xTickIndices = isPhone
+      ? [0, Math.floor((stacked.length - 1) / 2), stacked.length - 1]
+      : [0, 7, 14, 21, stacked.length - 1];
+    const xTicks = xTickIndices
+      .map((i) => {
+        const x = xAt(i).toFixed(1);
+        const anchor = i === 0 ? "start" : i === stacked.length - 1 ? "end" : "middle";
+        return `<text x="${x}" y="${H - 6}" text-anchor="${anchor}" fill="#B5B0A4" font-size="12" font-family="Instrument Sans, sans-serif">${fmtShortDate(stacked[i].date)}</text>`;
+      })
+      .join("");
+
+    let rightLabels = "";
+    if (!isPhone && stacked.length > 0) {
+      const last = stacked[stacked.length - 1];
+      const rawLabels = keys.map((s) => {
+        const [y0, y1] = last.layers[s.id];
+        const midY = yAt((y0 + y1) / 2);
+        return {
+          id: s.id,
+          targetY: midY,
+          y: midY,
+          text: `${CLASS_META[s.id].label} · ${fmtPct(s.share)}`,
+          ink: CLASS_META[s.id].ink,
+          color: CLASS_META[s.id].color,
+        };
+      });
+      rawLabels.sort((a, b) => a.targetY - b.targetY);
+      const minGap = 22;
+      for (let i = 1; i < rawLabels.length; i++) {
+        if (rawLabels[i].y < rawLabels[i - 1].y + minGap) rawLabels[i].y = rawLabels[i - 1].y + minGap;
+      }
+      const maxLabelY = margin.top + plotH - 4;
+      if (rawLabels[rawLabels.length - 1].y > maxLabelY) {
+        rawLabels[rawLabels.length - 1].y = maxLabelY;
+        for (let i = rawLabels.length - 2; i >= 0; i--) {
+          if (rawLabels[i].y > rawLabels[i + 1].y - minGap) rawLabels[i].y = rawLabels[i + 1].y - minGap;
+        }
+      }
+      const xEnd = W - margin.right;
+      rightLabels = rawLabels
+        .map((lb) => {
+          const swatchFill = lb.id === "insufficient_data" ? "url(#hatch-insuff-dark)" : lb.color;
+          return `<line x1="${xEnd}" y1="${lb.targetY.toFixed(1)}" x2="${xEnd + 10}" y2="${lb.y.toFixed(1)}" stroke="#4A4740" stroke-width="1" />
+            <rect x="${xEnd + 14}" y="${(lb.y - 5).toFixed(1)}" width="8" height="8" fill="${swatchFill}" stroke="${lb.id === "insufficient_data" ? "#6E6A61" : "none"}" />
+            <text x="${xEnd + 27}" y="${(lb.y + 3).toFixed(1)}" fill="${lb.ink}" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${lb.text}</text>`;
+        })
+        .join("");
+    }
+
+    const hitRects = stacked
+      .map((d, i) => {
+        const sliceW = plotW / Math.max(1, stacked.length - 1);
+        const x = Math.max(margin.left, xAt(i) - sliceW / 2);
+        const rw = i === 0 || i === stacked.length - 1 ? sliceW / 2 : sliceW;
+        return `<rect class="chart-hit" data-idx="${i}" x="${x.toFixed(1)}" y="${margin.top}" width="${Math.max(4, rw).toFixed(1)}" height="${plotH}" fill="transparent" />`;
+      })
+      .join("");
+
+    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="30-day stacked area chart of Base x402 settlements by payer class">
+      <defs>
+        <pattern id="hatch-insuff-dark" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="#262522" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#6E6A61" stroke-width="2" />
+        </pattern>
+      </defs>
+      ${gridLines}
+      ${areaPaths}
+      <line id="chartHoverLine" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + plotH}" stroke="#EDEAE2" stroke-width="1" stroke-dasharray="3,3" opacity="0" />
+      ${xTicks}
+      ${rightLabels}
+      ${hitRects}
+    </svg>`;
+
+    const hoverLine = wrap.querySelector("#chartHoverLine");
+    wrap.querySelectorAll(".chart-hit").forEach((rect) => {
+      rect.addEventListener("mouseenter", () => {
+        const idx = Number(rect.getAttribute("data-idx"));
+        const d = stacked[idx];
+        const x = xAt(idx);
+        if (hoverLine) {
+          hoverLine.setAttribute("x1", x.toFixed(1));
+          hoverLine.setAttribute("x2", x.toFixed(1));
+          hoverLine.setAttribute("opacity", "0.75");
+        }
+        const fmtVal = (v) => (isVol ? fmtUsd(v) : fmtInt(v));
+        tooltip.innerHTML =
+          `<div><strong>${d.date}</strong> · ${fmtVal(d.total)}</div>` +
+          keys
+            .slice()
+            .reverse()
+            .map((s) => `<div>${CLASS_META[s.id].label}: ${fmtVal(d.layers[s.id][2])}</div>`)
+            .join("");
+        tooltip.hidden = false;
+        const leftPos = x > W * 0.62 ? Math.max(8, x - 190) : x + 12;
+        tooltip.style.left = `${leftPos}px`;
+        tooltip.style.top = `${margin.top + 8}px`;
+      });
+    });
+
+    wrap.addEventListener("mouseleave", () => {
+      if (hoverLine) hoverLine.setAttribute("opacity", "0");
+      tooltip.hidden = true;
     });
   }
 
-  init().catch((err) => {
-    document.getElementById("windowBadge").textContent = "Error loading dataset";
-    console.error(err);
-  });
+  function fmtMonthShort(ym, isPartial, includeYear) {
+    const [y, m] = String(ym || "").split("-").map(Number);
+    const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    if (!y || !m) return String(ym || "");
+    const base = includeYear ? `${names[m - 1]} '${String(y).slice(-2)}` : names[m - 1];
+    return isPartial ? `${base}*` : base;
+  }
+
+  function renderMonthlyChart() {
+    const section = document.getElementById("monthlyTrendSection");
+    const wrap = document.getElementById("monthlyChartWrap");
+    const tooltip = document.getElementById("monthlyChartTooltip");
+    const phoneStrip = document.getElementById("monthlyPhoneStrip");
+    const subEl = document.getElementById("monthlyTrendSub");
+    const footEl = document.getElementById("monthlyChartFootnote");
+    if (!section || !wrap || !state.dashboard) return;
+
+    const months = Array.isArray(state.dashboard.monthly_trend) ? state.dashboard.monthly_trend : [];
+    if (!months.length) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+
+    const isPayers = state.monthlyMetric === "payers";
+    const sharesKey = isPayers ? "payer_shares_all" : "settlement_shares_all";
+    const clsSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_classified";
+    const countsKey = isPayers ? "payer_counts" : "settlement_counts";
+    const order = ["script", "agent", "human", "insufficient_data"];
+
+    if (subEl) {
+      subEl.textContent = isPayers
+        ? "Monthly share of all sampled Base x402 payer addresses by behavioural class"
+        : "Monthly share of all sampled Base x402 settlements by behavioural class";
+    }
+
+    const latest = months[months.length - 1];
+    const latestShares = latest[sharesKey] || {};
+    if (phoneStrip) {
+      phoneStrip.innerHTML = order
+        .map(
+          (id) =>
+            `<span class="class-label class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPct(latestShares[id] || 0)}</span>`
+        )
+        .join("");
+    }
+
+    const fmtPpDelta = (curVal, prevVal) => {
+      const pp = (Number(curVal || 0) - Number(prevVal || 0)) * 100;
+      if (Math.abs(pp) < 0.05) return "0.0pp";
+      return `${pp > 0 ? "+" : ""}${pp.toFixed(1)}pp`;
+    };
+
+    const momRow = document.getElementById("monthlyMomRow");
+    if (momRow) {
+      if (months.length >= 2) {
+        const prevM = months[months.length - 2];
+        const prevShares = prevM[sharesKey] || {};
+        const curLbl = fmtMonthShort(latest.month, latest.is_partial, false);
+        const prevLbl = fmtMonthShort(prevM.month, prevM.is_partial, false);
+        const itemsHtml = order
+          .map(
+            (id) =>
+              `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(latestShares[id], prevShares[id])}</span>`
+          )
+          .join("");
+        momRow.innerHTML = `<span class="monthly-mom-label">vs prior month (${esc(curLbl)} vs ${esc(prevLbl)}):</span>${itemsHtml}`;
+        momRow.hidden = false;
+      } else {
+        momRow.hidden = true;
+      }
+    }
+
+    if (footEl) {
+      const closedCount = months.filter((m) => !m.is_partial).length;
+      const partial = months.find((m) => m.is_partial);
+      const partialAgentShare = partial ? fmtPct((partial[sharesKey] || {}).agent || 0) : "";
+      const partialNote = partial
+        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date with a smaller sample (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} of ${fmtInt(partial.unique_payers)} classified payer addresses), so its ${partialAgentShare} agent share is provisional, not a confirmed jump.`
+        : "";
+      footEl.textContent =
+        `${closedCount} closed months sample 3,750 Base blocks each (15 × 250 stratified); ${partialNote} ` +
+        `Heuristic estimate, not an accusation.`;
+    }
+
+    const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
+    const isPhone = containerW <= 600;
+    const W = containerW;
+    const H = isPhone ? 256 : 292;
+    const margin = isPhone
+      ? { top: 14, right: 8, bottom: 56, left: 38 }
+      : { top: 16, right: 176, bottom: 54, left: 48 };
+    const plotW = W - margin.left - margin.right;
+    const plotH = H - margin.top - margin.bottom;
+
+    const yAt = (share) => margin.top + plotH - Math.max(0, Math.min(1, share)) * plotH;
+    const yTicks = [0, 0.25, 0.5, 0.75, 1];
+    const gridLines = yTicks
+      .map((v) => {
+        const y = yAt(v).toFixed(1);
+        return `<line x1="${margin.left}" y1="${y}" x2="${W - margin.right}" y2="${y}" stroke="#2B2A26" stroke-width="1" />
+          <text x="${margin.left - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" fill="#B5B0A4" font-size="${isPhone ? 11 : 12}" font-family="Instrument Sans, sans-serif">${Math.round(v * 100)}%</text>`;
+      })
+      .join("");
+
+    const slotW = plotW / months.length;
+    const barW = isPhone ? Math.min(34, Math.max(22, slotW * 0.68)) : Math.min(76, Math.max(38, slotW * 0.54));
+
+    const barGroups = months
+      .map((m, i) => {
+        const cx = margin.left + slotW * (i + 0.5);
+        const x = cx - barW / 2;
+        const shares = m[sharesKey] || {};
+        let acc = 0;
+        const segs = [];
+        const directLbls = [];
+
+        for (const id of order) {
+          const val = Number(shares[id] || 0);
+          const y0 = yAt(acc);
+          const y1 = yAt(acc + val);
+          const segH = Math.max(0, y0 - y1);
+          acc += val;
+
+          const fill = id === "insufficient_data" ? "url(#hatch-monthly-insuff)" : CLASS_META[id].color;
+          const opacity = id === "insufficient_data" ? "1" : "0.86";
+          const stroke = id === "insufficient_data" ? "#6E6A61" : "#141413";
+          if (segH > 0.4) {
+            segs.push(
+              `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${barW.toFixed(1)}" height="${segH.toFixed(1)}" fill="${fill}" fill-opacity="${opacity}" stroke="${stroke}" stroke-width="0.75" />`
+            );
+          }
+
+          const minH = isPhone ? 18 : 20;
+          if (segH >= minH && val >= 0.075) {
+            const midY = (y0 + y1) / 2 + 4;
+            const txt = isPhone ? `${Math.round(val * 100)}%` : fmtPct(val, 1);
+            if (id === "insufficient_data") {
+              directLbls.push(
+                `<text x="${cx.toFixed(1)}" y="${midY.toFixed(1)}" text-anchor="middle" fill="#EDEAE2" stroke="#141413" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" font-size="${isPhone ? 11 : 12}" font-weight="500" font-family="Instrument Sans, sans-serif">${txt}</text>`
+              );
+            } else {
+              const txtFill = id === "agent" ? "#EDEAE2" : "#141413";
+              directLbls.push(
+                `<text x="${cx.toFixed(1)}" y="${midY.toFixed(1)}" text-anchor="middle" fill="${txtFill}" font-size="${isPhone ? 11 : 12}" font-weight="600" font-family="Instrument Sans, sans-serif">${txt}</text>`
+              );
+            }
+          }
+        }
+
+        const mLbl = fmtMonthShort(m.month, m.is_partial, !isPhone);
+        const blkLbl = isPhone ? `${(m.blocks_sampled / 1000).toFixed(1)}k` : `${fmtInt(m.blocks_sampled)} blocks`;
+        const clsLbl = isPhone
+          ? `${fmtInt(m.classified_payers)}/${fmtInt(m.unique_payers)}`
+          : `${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified`;
+        const subFontSize = isPhone ? 11 : 12;
+
+        return `<g class="monthly-bar-group" data-midx="${i}" tabindex="0" role="button" aria-label="${esc(m.month)} monthly breakdown">
+          ${segs.join("")}
+          <rect class="monthly-bar-outline" x="${x.toFixed(1)}" y="${margin.top}" width="${barW.toFixed(1)}" height="${plotH}" fill="transparent" stroke="transparent" stroke-width="1.2" />
+          ${directLbls.join("")}
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 17).toFixed(1)}" text-anchor="middle" fill="#EDEAE2" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${esc(mLbl)}</text>
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(blkLbl)}</text>
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 48).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(clsLbl)}</text>
+        </g>`;
+      })
+      .join("");
+
+    let rightLabels = "";
+    if (!isPhone && months.length > 0) {
+      let acc = 0;
+      const rawLabels = order.map((id) => {
+        const val = Number(latestShares[id] || 0);
+        const midY = yAt(acc + val / 2);
+        acc += val;
+        return {
+          id,
+          targetY: midY,
+          y: midY,
+          text: `${CLASS_META[id].label} · ${fmtPct(val)}`,
+          ink: CLASS_META[id].ink,
+          color: CLASS_META[id].color,
+        };
+      });
+      rawLabels.sort((a, b) => a.targetY - b.targetY);
+      const minGap = 22;
+      for (let i = 1; i < rawLabels.length; i++) {
+        if (rawLabels[i].y < rawLabels[i - 1].y + minGap) rawLabels[i].y = rawLabels[i - 1].y + minGap;
+      }
+      const maxLabelY = margin.top + plotH - 4;
+      if (rawLabels[rawLabels.length - 1].y > maxLabelY) {
+        rawLabels[rawLabels.length - 1].y = maxLabelY;
+        for (let i = rawLabels.length - 2; i >= 0; i--) {
+          if (rawLabels[i].y > rawLabels[i + 1].y - minGap) rawLabels[i].y = rawLabels[i + 1].y - minGap;
+        }
+      }
+      const xEnd = W - margin.right;
+      const lastBarRight = margin.left + slotW * (months.length - 0.5) + barW / 2;
+      rightLabels = rawLabels
+        .map((lb) => {
+          const swatchFill = lb.id === "insufficient_data" ? "url(#hatch-monthly-insuff)" : lb.color;
+          return `<line x1="${lastBarRight.toFixed(1)}" y1="${lb.targetY.toFixed(1)}" x2="${(xEnd + 10).toFixed(1)}" y2="${lb.y.toFixed(1)}" stroke="#4A4740" stroke-width="1" />
+            <rect x="${(xEnd + 14).toFixed(1)}" y="${(lb.y - 5).toFixed(1)}" width="8" height="8" fill="${swatchFill}" stroke="${lb.id === "insufficient_data" ? "#6E6A61" : "none"}" />
+            <text x="${(xEnd + 27).toFixed(1)}" y="${(lb.y + 3).toFixed(1)}" fill="${lb.ink}" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${lb.text}</text>`;
+        })
+        .join("");
+    }
+
+    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="100% stacked monthly share chart of Base x402 ${isPayers ? "payer addresses" : "settlements"} by behavioural class">
+      <defs>
+        <pattern id="hatch-monthly-insuff" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="#262522" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#6E6A61" stroke-width="2" />
+        </pattern>
+      </defs>
+      ${gridLines}
+      ${barGroups}
+      ${rightLabels}
+    </svg>`;
+
+    const showTip = (idx) => {
+      const m = months[idx];
+      if (!m || !tooltip) return;
+      const prevM = idx > 0 ? months[idx - 1] : null;
+      const shares = m[sharesKey] || {};
+      const prevShares = prevM ? prevM[sharesKey] || {} : null;
+      const clsShares = m[clsSharesKey] || {};
+      const counts = m[countsKey] || {};
+      const unit = isPayers ? "payer addresses" : "txs";
+      const cx = margin.left + slotW * (idx + 0.5);
+      const rowsHtml = order
+        .slice()
+        .reverse()
+        .map((id) => {
+          const allPct = fmtPct(shares[id] || 0);
+          const cnt = fmtInt(counts[id] || 0);
+          const delta = prevShares ? ` (${fmtPpDelta(shares[id], prevShares[id])} vs prior mo)` : " (first month)";
+          const clsExtra = id !== "insufficient_data" ? ` · ${fmtPct(clsShares[id] || 0)} cls` : "";
+          return `<div>${CLASS_META[id].label}: ${allPct}${delta} · ${cnt} ${unit}${clsExtra}</div>`;
+        })
+        .join("");
+      tooltip.innerHTML =
+        `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${fmtInt(m.blocks_sampled)} blocks</div>` +
+        `<div>${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified payer addresses · ${fmtInt(m.total_payments)} txs</div>` +
+        rowsHtml;
+      tooltip.hidden = false;
+      const tipW = 280;
+      const leftPos = cx > W * 0.52 ? Math.max(8, cx - tipW - 10) : Math.min(W - tipW - 8, cx + 14);
+      tooltip.style.left = `${leftPos}px`;
+      tooltip.style.top = `${margin.top + 6}px`;
+    };
+
+    wrap.querySelectorAll(".monthly-bar-group").forEach((grp) => {
+      const idx = Number(grp.getAttribute("data-midx"));
+      grp.addEventListener("mouseenter", () => showTip(idx));
+      grp.addEventListener("focus", () => showTip(idx));
+      grp.addEventListener("click", () => showTip(idx));
+    });
+
+    wrap.addEventListener("mouseleave", () => {
+      if (tooltip) tooltip.hidden = true;
+    });
+  }
+
+  function renderClassTable() {
+    const tbody = document.getElementById("classTableBody");
+    if (!tbody) return;
+    const c = state.dashboard.totals.classes;
+    const ordered = ["script", "agent", "human", "insufficient_data"];
+    tbody.innerHTML = ordered
+      .map((id) => {
+        const row = c[id];
+        const isInsuff = id === "insufficient_data";
+        return `<tr class="${isInsuff ? "row-muted" : ""}">
+          <td>${renderClassBadge(id)}${isInsuff ? " (&le; 2 txs)" : ""}</td>
+          <td class="num">${fmtInt(row.payers)}</td>
+          <td class="num">${isInsuff ? `${fmtPct(row.payers_share)} of all` : fmtPct(row.payers_share)}</td>
+          <td class="num">${fmtInt(row.payments)}</td>
+          <td class="num">${isInsuff ? `${fmtPct(row.payments_share)} of all` : fmtPct(row.payments_share)}</td>
+          <td class="num">${fmtUsd(row.usdc_volume)}</td>
+          <td class="num">${isInsuff ? "Excluded" : `${Math.round(row.avg_confidence * 100)}%`}</td>
+        </tr>`;
+      })
+      .join("");
+  }
+
+  function renderFacilitatorsAndSellers() {
+    const dates = (state.dashboard.daily_trend || []).map((d) => d.date);
+
+    const fBody = document.getElementById("facilitatorTableBody");
+    if (fBody) {
+      fBody.innerHTML = (state.dashboard.facilitators || [])
+        .map((f) => {
+          const dom = dominantClassOf(f);
+          const spark = buildDailySparkSeries(dates, (p) => (p.facilitators || [p.facilitator]).includes(f.name));
+          return `<tr>
+            <td>${esc(f.name)}</td>
+            <td>${renderSparklineSvg(spark, dom)}</td>
+            <td class="num">${fmtInt(f.payments)}</td>
+            <td class="num">${fmtUsd(f.usdc_volume)}</td>
+            <td>${renderMixBar(f)}</td>
+          </tr>`;
+        })
+        .join("");
+    }
+
+    const sBody = document.getElementById("payToTableBody");
+    if (sBody) {
+      const rows = (state.dashboard.top_pay_to || []).slice(0, 6);
+      sBody.innerHTML = rows
+        .map((r) => {
+          const seller = state.sellersByAddr.get(String(r.pay_to || "").toLowerCase());
+          const dom = r.dominant_class || dominantClassOf(r);
+          const spark = buildDailySparkSeries(dates, (p) => String(p.top_pay_to || "").toLowerCase() === String(r.pay_to || "").toLowerCase());
+          const label = seller && seller.name
+            ? `<span class="seller-name">${esc(seller.name)}</span><span class="seller-addr mono">${shortAddr(r.pay_to)}</span>`
+            : `<a class="mono" href="https://basescan.org/address/${esc(r.pay_to)}" target="_blank" rel="noopener noreferrer">${shortAddr(r.pay_to)}</a>`;
+          return `<tr>
+            <td>${label}</td>
+            <td>${renderSparklineSvg(spark, dom)}</td>
+            <td>${renderClassBadge(dom)}</td>
+            <td class="num">${fmtInt(r.payments)}</td>
+            <td class="num">${fmtInt(r.unique_payers)}</td>
+          </tr>`;
+        })
+        .join("");
+    }
+  }
+
+  function renderPayersTable() {
+    const tbody = document.getElementById("payersTableBody");
+    const footer = document.getElementById("payersFooter");
+    if (!tbody) return;
+
+    const q = state.searchQuery.trim().toLowerCase();
+    const filtered = state.payers.filter((p) => {
+      if (state.classFilter !== "all" && p.class !== state.classFilter) return false;
+      if (state.facilitatorFilter !== "all") {
+        const facs = p.facilitators || [p.facilitator];
+        if (!facs.includes(state.facilitatorFilter)) return false;
+      }
+      if (q && !String(p.address || "").toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const shown = filtered.slice(0, state.visibleRows);
+    tbody.innerHTML = shown
+      .map((p) => {
+        const conf = p.class === "insufficient_data" ? "—" : `${Math.round(Number(p.confidence || 0) * 100)}%`;
+        const signals = (p.reasons || []).slice(0, 2).join(" · ");
+        return `<tr>
+          <td><a class="mono" href="https://basescan.org/address/${esc(p.address)}" target="_blank" rel="noopener noreferrer">${shortAddr(p.address)}</a></td>
+          <td>${renderClassBadge(p.class)}</td>
+          <td class="num">${conf}</td>
+          <td class="num">${fmtInt(p.payments)}</td>
+          <td class="num">${fmtUsd(p.usdc_volume)}</td>
+          <td>${esc(String(p.wallet_type || "eoa").toUpperCase())} · nonce ${fmtInt(p.non_x402_tx_count)}</td>
+          <td>${esc(p.facilitator || "—")}</td>
+          <td><div class="signals-text">${esc(signals)}</div></td>
+        </tr>`;
+      })
+      .join("");
+
+    if (footer) {
+      footer.innerHTML = `<span>Showing ${fmtInt(shown.length)} of ${fmtInt(filtered.length)} matching payer addresses</span>` +
+        (shown.length < filtered.length
+          ? `<button type="button" class="btn-ghost" id="loadMorePayers">Show 40 more</button>`
+          : "");
+      const btn = document.getElementById("loadMorePayers");
+      if (btn) {
+        btn.addEventListener("click", () => {
+          state.visibleRows += 40;
+          renderPayersTable();
+        });
+      }
+    }
+  }
+
+  function renderMethodology() {
+    const tbody = document.getElementById("rulesTableBody");
+    if (!tbody) return;
+    const rules = state.dashboard.heuristics || [];
+    tbody.innerHTML = rules
+      .map(
+        (r) => `<tr>
+          <td><strong>${esc(r.signal)}</strong></td>
+          <td>${esc(r.description)}</td>
+        </tr>`
+      )
+      .join("");
+  }
+
+  function bindControls() {
+    const toggle = document.getElementById("trendToggle");
+    if (toggle) {
+      toggle.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.metric = btn.getAttribute("data-metric") || "payments";
+          toggle.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+          renderStackedChart();
+        });
+      });
+    }
+
+    const monthlyToggle = document.getElementById("monthlyMetricToggle");
+    if (monthlyToggle) {
+      monthlyToggle.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.monthlyMetric = btn.getAttribute("data-monthly-metric") || "settlements";
+          monthlyToggle.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+          renderMonthlyChart();
+        });
+      });
+    }
+
+    const chips = document.getElementById("classFilterChips");
+    if (chips) {
+      chips.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.classFilter = btn.getAttribute("data-class") || "all";
+          state.visibleRows = 40;
+          chips.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+          renderPayersTable();
+        });
+      });
+    }
+
+    const facSelect = document.getElementById("filterFacilitator");
+    if (facSelect && state.dashboard) {
+      for (const f of state.dashboard.facilitators || []) {
+        const opt = document.createElement("option");
+        opt.value = f.name;
+        opt.textContent = `${f.name} (${fmtInt(f.payments)})`;
+        facSelect.appendChild(opt);
+      }
+      facSelect.addEventListener("change", () => {
+        state.facilitatorFilter = facSelect.value;
+        state.visibleRows = 40;
+        renderPayersTable();
+      });
+    }
+
+    const search = document.getElementById("filterSearch");
+    if (search) {
+      search.addEventListener("input", () => {
+        state.searchQuery = search.value;
+        state.visibleRows = 40;
+        renderPayersTable();
+      });
+    }
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        renderStackedChart();
+        renderMonthlyChart();
+      }, 120);
+    });
+  }
+
+  async function init() {
+    const [dashboard, payersData, sellersData] = await Promise.all([
+      fetchJsonWithFallback("dashboard.json"),
+      fetchJsonWithFallback("payers.json"),
+      fetchJsonWithFallback("sellers.json"),
+    ]);
+    if (!dashboard) return;
+    state.dashboard = dashboard;
+    state.payers = Array.isArray(payersData?.payers) ? payersData.payers : [];
+    if (Array.isArray(sellersData?.sellers)) {
+      for (const s of sellersData.sellers) {
+        state.sellersByAddr.set(String(s.pay_to || "").toLowerCase(), s);
+      }
+    }
+
+    renderHeaderAndStats();
+    renderStackedChart();
+    renderMonthlyChart();
+    renderClassTable();
+    renderFacilitatorsAndSellers();
+    bindControls();
+    renderPayersTable();
+    renderMethodology();
+  }
+
+  init();
 })();

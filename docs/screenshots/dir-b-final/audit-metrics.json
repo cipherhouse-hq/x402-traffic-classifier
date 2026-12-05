@@ -1,0 +1,440 @@
+{
+  "home1440": {
+    "url": "https://preview-dir-b.cipherhouse-x402-classifier.pages.dev/",
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": false,
+    "scrollW": 1425,
+    "loadedFonts": [
+      "Instrument Sans:400",
+      "Instrument Sans:500",
+      "Instrument Sans:600",
+      "Roboto Mono:400"
+    ],
+    "wordmarkFont": "\"Instrument Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif (500, 15px)",
+    "families": [
+      [
+        "Instrument Sans",
+        455
+      ],
+      [
+        "Roboto Mono",
+        46
+      ]
+    ],
+    "monoPct": 9.2,
+    "sizeN": 5,
+    "sizes": [
+      "15px",
+      "13px",
+      "12px",
+      "28px",
+      "22px"
+    ],
+    "h1": {
+      "text": "Base x402 payer traffic",
+      "words": 4,
+      "size": "28px",
+      "weight": "500",
+      "tracking": "-0.56px",
+      "align": "start"
+    },
+    "bodyPx": 12,
+    "h1Ratio": 2.33,
+    "upperTracked": 0,
+    "upperSamples": [],
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 0,
+    "firstFoldSvgs": 1,
+    "minSvgTextPx": 12,
+    "numberedHeads": 0,
+    "heads": [
+      "Base x402 payer traffic",
+      "Class summary",
+      "Facilitators",
+      "Top sellers",
+      "Payer explorer",
+      "Methodology",
+      "Stratified Base mainnet sample",
+      "Minimum sample gate and scoring"
+    ],
+    "arrows": 0,
+    "forbidden": [],
+    "canvas": "rgb(20, 20, 19)",
+    "docH": 4380
+  },
+  "home390": {
+    "url": "https://preview-dir-b.cipherhouse-x402-classifier.pages.dev/",
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "overflowX": false,
+    "scrollW": 390,
+    "loadedFonts": [
+      "Instrument Sans:400",
+      "Instrument Sans:500",
+      "Instrument Sans:600",
+      "Roboto Mono:400"
+    ],
+    "wordmarkFont": "\"Instrument Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif (500, 15px)",
+    "families": [
+      [
+        "Instrument Sans",
+        453
+      ],
+      [
+        "Roboto Mono",
+        46
+      ]
+    ],
+    "monoPct": 9.2,
+    "sizeN": 5,
+    "sizes": [
+      "15px",
+      "13px",
+      "12px",
+      "28px",
+      "22px"
+    ],
+    "h1": {
+      "text": "Base x402 payer traffic",
+      "words": 4,
+      "size": "28px",
+      "weight": "500",
+      "tracking": "-0.56px",
+      "align": "start"
+    },
+    "bodyPx": 12,
+    "h1Ratio": 2.33,
+    "upperTracked": 0,
+    "upperSamples": [],
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 0,
+    "firstFoldSvgs": 1,
+    "minSvgTextPx": 12,
+    "numberedHeads": 0,
+    "heads": [
+      "Base x402 payer traffic",
+      "Class summary",
+      "Facilitators",
+      "Top sellers",
+      "Payer explorer",
+      "Methodology",
+      "Stratified Base mainnet sample",
+      "Minimum sample gate and scoring"
+    ],
+    "arrows": 0,
+    "forbidden": [],
+    "canvas": "rgb(20, 20, 19)",
+    "docH": 9340
+  },
+  "sellers1440": {
+    "url": "https://preview-dir-b.cipherhouse-x402-classifier.pages.dev/sellers/",
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": false,
+    "scrollW": 1425,
+    "loadedFonts": [
+      "Instrument Sans:400",
+      "Instrument Sans:500",
+      "Instrument Sans:600",
+      "Roboto Mono:400"
+    ],
+    "wordmarkFont": "\"Instrument Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif (500, 15px)",
+    "families": [
+      [
+        "Instrument Sans",
+        137
+      ],
+      [
+        "Roboto Mono",
+        13
+      ]
+    ],
+    "monoPct": 8.7,
+    "sizeN": 5,
+    "sizes": [
+      "15px",
+      "13px",
+      "12px",
+      "28px",
+      "22px"
+    ],
+    "h1": {
+      "text": "Top Base x402 sellers",
+      "words": 4,
+      "size": "28px",
+      "weight": "500",
+      "tracking": "-0.56px",
+      "align": "start"
+    },
+    "bodyPx": 12,
+    "h1Ratio": 2.33,
+    "upperTracked": 0,
+    "upperSamples": [],
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 0,
+    "firstFoldSvgs": 0,
+    "minSvgTextPx": null,
+    "numberedHeads": 0,
+    "heads": [
+      "Top Base x402 sellers",
+      "Seller leaderboard",
+      "Method and limits",
+      "Behaviour estimates, not identities",
+      "Automated callers are normal x402 traffic",
+      "Public Base mainnet logs only",
+      "Minimum payer floor and names"
+    ],
+    "arrows": 0,
+    "forbidden": [],
+    "canvas": "rgb(20, 20, 19)",
+    "docH": 1506
+  },
+  "sellers390": {
+    "url": "https://preview-dir-b.cipherhouse-x402-classifier.pages.dev/sellers/",
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "overflowX": false,
+    "scrollW": 390,
+    "loadedFonts": [
+      "Instrument Sans:400",
+      "Instrument Sans:500",
+      "Instrument Sans:600",
+      "Roboto Mono:400"
+    ],
+    "wordmarkFont": "\"Instrument Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif (500, 15px)",
+    "families": [
+      [
+        "Instrument Sans",
+        137
+      ],
+      [
+        "Roboto Mono",
+        13
+      ]
+    ],
+    "monoPct": 8.7,
+    "sizeN": 5,
+    "sizes": [
+      "15px",
+      "13px",
+      "12px",
+      "28px",
+      "22px"
+    ],
+    "h1": {
+      "text": "Top Base x402 sellers",
+      "words": 4,
+      "size": "28px",
+      "weight": "500",
+      "tracking": "-0.56px",
+      "align": "start"
+    },
+    "bodyPx": 12,
+    "h1Ratio": 2.33,
+    "upperTracked": 0,
+    "upperSamples": [],
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 0,
+    "firstFoldSvgs": 0,
+    "minSvgTextPx": null,
+    "numberedHeads": 0,
+    "heads": [
+      "Top Base x402 sellers",
+      "Seller leaderboard",
+      "Method and limits",
+      "Behaviour estimates, not identities",
+      "Automated callers are normal x402 traffic",
+      "Public Base mainnet logs only",
+      "Minimum payer floor and names"
+    ],
+    "arrows": 0,
+    "forbidden": [],
+    "canvas": "rgb(20, 20, 19)",
+    "docH": 2430
+  },
+  "trend1440": {
+    "url": "https://preview-dir-b.cipherhouse-x402-classifier.pages.dev/",
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": false,
+    "scrollW": 1440,
+    "loadedFonts": [
+      "Instrument Sans:400",
+      "Instrument Sans:500",
+      "Instrument Sans:600",
+      "Roboto Mono:400"
+    ],
+    "families": [
+      [
+        "Instrument Sans",
+        459
+      ],
+      [
+        "Roboto Mono",
+        46
+      ]
+    ],
+    "monoPct": 9.1,
+    "sizeN": 5,
+    "sizes": [
+      "15px",
+      "13px",
+      "12px",
+      "28px",
+      "22px"
+    ],
+    "h1": {
+      "text": "Base x402 payer traffic",
+      "words": 4,
+      "size": "28px",
+      "weight": "500",
+      "tracking": "-0.56px",
+      "align": "start"
+    },
+    "upperTracked": 0,
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 6,
+    "minSvgTextPx": 12,
+    "monthlyBars": 7,
+    "monthlyMinSvgText": 12,
+    "monthlyOverlaps": 0,
+    "numberedHeads": 0,
+    "heads": [
+      "Base x402 payer traffic",
+      "Monthly share trend",
+      "Class summary",
+      "Facilitators",
+      "Top sellers",
+      "Payer explorer",
+      "Methodology",
+      "Stratified Base mainnet sample",
+      "Minimum sample gate and scoring",
+      "One address is not one customer"
+    ],
+    "arrows": 0,
+    "forbidden": [
+      "100%"
+    ],
+    "canvas": "rgb(20, 20, 19)",
+    "docH": 4966,
+    "payersToggle": {
+      "sub": "Monthly share of all sampled Base x402 payer addresses by behavioural class",
+      "bars": 7,
+      "overflowX": false
+    }
+  },
+  "trend390": {
+    "url": "https://preview-dir-b.cipherhouse-x402-classifier.pages.dev/",
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "overflowX": false,
+    "scrollW": 390,
+    "loadedFonts": [
+      "Instrument Sans:400",
+      "Instrument Sans:500",
+      "Instrument Sans:600",
+      "Roboto Mono:400"
+    ],
+    "families": [
+      [
+        "Instrument Sans",
+        467
+      ],
+      [
+        "Roboto Mono",
+        46
+      ]
+    ],
+    "monoPct": 9,
+    "sizeN": 5,
+    "sizes": [
+      "15px",
+      "13px",
+      "12px",
+      "28px",
+      "22px"
+    ],
+    "h1": {
+      "text": "Base x402 payer traffic",
+      "words": 4,
+      "size": "28px",
+      "weight": "500",
+      "tracking": "-0.56px",
+      "align": "start"
+    },
+    "upperTracked": 0,
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 6,
+    "minSvgTextPx": 11,
+    "monthlyBars": 7,
+    "monthlyMinSvgText": 11,
+    "monthlyOverlaps": 0,
+    "numberedHeads": 0,
+    "heads": [
+      "Base x402 payer traffic",
+      "Monthly share trend",
+      "Class summary",
+      "Facilitators",
+      "Top sellers",
+      "Payer explorer",
+      "Methodology",
+      "Stratified Base mainnet sample",
+      "Minimum sample gate and scoring",
+      "One address is not one customer"
+    ],
+    "arrows": 0,
+    "forbidden": [
+      "100%"
+    ],
+    "canvas": "rgb(20, 20, 19)",
+    "docH": 10223,
+    "payersToggle": {
+      "sub": "Monthly share of all sampled Base x402 payer addresses by behavioural class",
+      "bars": 7,
+      "overflowX": false
+    }
+  }
+}

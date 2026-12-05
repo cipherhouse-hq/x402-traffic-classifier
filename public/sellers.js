@@ -1,21 +1,32 @@
 (() => {
+  const REMOTE_DATA_BASE =
+    "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
+
+  const CLASS_COLOR = {
+    script: "#E0963E",
+    agent: "#6A8242",
+    human: "#B2C0CC",
+    insufficient_data: "#6E6A61",
+  };
+
+  const state = {
+    data: null,
+    payers: [],
+    dates: [],
+    sortBy: "payers",
+    shareBasis: "payers",
+  };
+
   const fmtInt = (n) => Number(n || 0).toLocaleString("en-US");
-  const fmtUsdc = (n) => {
+  const fmtPct = (v, digits = 1) => `${(Number(v || 0) * 100).toFixed(digits)}%`;
+  const fmtUsd = (n) => {
     const v = Number(n || 0);
-    if (v >= 1000) return "$" + v.toLocaleString("en-US", { maximumFractionDigits: 2 });
-    if (v >= 1) return "$" + v.toFixed(2);
-    return "$" + v.toFixed(4);
+    if (v >= 1000) return `$${v.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
+    if (v >= 1) return `$${v.toFixed(2)}`;
+    if (v >= 0.01) return `$${v.toFixed(3)}`;
+    return `$${v.toFixed(4)}`;
   };
-  const fmtPct = (v) => (Number(v || 0) * 100).toFixed(1) + "%";
-  const fmtUtcTimestamp = (iso) => {
-    if (!iso) return "Unknown UTC";
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return String(iso);
-    return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
-  };
-  const fmtShortDate = (iso) => (iso ? String(iso).slice(0, 10) : "—");
-  const shortAddr = (a) => (a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a || "");
-  const basescan = (a) => `https://basescan.org/address/${a}`;
+  const shortAddr = (a) => (a && a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a || "—");
   const esc = (s) =>
     String(s ?? "")
       .replace(/&/g, "&amp;")
@@ -23,12 +34,11 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
 
-  const REMOTE_DATA_BASE =
-    "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data";
-
-  let dataset = null;
-  let sortMode = "payers"; // "payers" | "human"
-  let shareBasis = "payers"; // "payers" | "settlements"
+  function fmtUtcTimestamp(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso || "");
+    return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
+  }
 
   function sendOutboundClickBeacon() {
     try {
@@ -42,196 +52,194 @@
     }
   }
 
-  function sortedSellers(rows) {
-    const copy = rows.slice();
-    if (sortMode === "human") {
-      copy.sort(
-        (a, b) =>
-          (b.payer_shares?.human || 0) - (a.payer_shares?.human || 0) ||
-          (b.settlement_shares?.human || 0) - (a.settlement_shares?.human || 0) ||
-          b.distinct_payers - a.distinct_payers ||
-          b.settlements - a.settlements ||
-          a.pay_to.localeCompare(b.pay_to)
-      );
-    } else {
-      copy.sort(
-        (a, b) =>
-          b.distinct_payers - a.distinct_payers ||
-          (b.payer_shares?.human || 0) - (a.payer_shares?.human || 0) ||
-          b.settlements - a.settlements ||
-          b.usdc_volume - a.usdc_volume ||
-          a.pay_to.localeCompare(b.pay_to)
-      );
-    }
-    return copy.slice(0, 25);
-  }
-
-  function renderHeaderAndKpis(data) {
-    const { meta, sellers } = data;
-    const dataAsOfUtc = fmtUtcTimestamp(meta.generated_at);
-    const dataAsOfEl = document.getElementById("dataAsOfBadge");
-    if (dataAsOfEl) {
-      dataAsOfEl.textContent = `Data as of ${dataAsOfUtc}`;
-    }
-
-    document.getElementById("windowBadge").textContent =
-      `${meta.start_date} to ${meta.end_date} (${meta.window_days}d rolling · ${meta.coverage_pct}% sampled)`;
-
-    const displayed = sellers.slice(0, 25);
-    const namedCount = displayed.filter((s) => s.name).length;
-    const totalSettlements = displayed.reduce((acc, s) => acc + Number(s.settlements || 0), 0);
-    const totalVolume = displayed.reduce((acc, s) => acc + Number(s.usdc_volume || 0), 0);
-
-    document.getElementById("kpiRanked").textContent = fmtInt(displayed.length);
-    document.getElementById("kpiRankedSub").textContent =
-      `>= ${meta.min_payers} payers · ${fmtInt(meta.hidden_below_min_payers)} hidden below floor`;
-
-    document.getElementById("kpiNamed").textContent = `${fmtInt(namedCount)} / ${fmtInt(displayed.length)}`;
-    document.getElementById("kpiNamedSub").textContent = "Matched in public x402 directories";
-
-    document.getElementById("kpiSettlements").textContent = fmtInt(totalSettlements);
-    document.getElementById("kpiSettlementsSub").textContent =
-      `Across top ${displayed.length} qualifying sellers`;
-
-    document.getElementById("kpiVolume").textContent = fmtUsdc(totalVolume);
-    document.getElementById("kpiVolumeSub").textContent = "Base mainnet EIP-3009 USDC";
-
-    document.getElementById("rankingSub").textContent =
-      `Showing top ${displayed.length} of ${fmtInt(meta.qualifying_sellers)} qualifying sellers (>= ${meta.min_payers} distinct payers; ${fmtInt(meta.hidden_below_min_payers)} smaller addresses hidden to reduce noise).`;
-
-    document.getElementById("footerMeta").textContent =
-      `Base Mainnet · Block ${fmtInt(meta.latest_block)} · Data as of ${dataAsOfUtc} · Heuristic v${meta.heuristic_version}`;
-  }
-
-  function renderTable() {
-    if (!dataset) return;
-    const rows = sortedSellers(dataset.sellers || []);
-    const tbody = document.getElementById("sellersTableBody");
-    const mixHeader = document.getElementById("mixColHeader");
-    if (mixHeader) {
-      mixHeader.textContent =
-        shareBasis === "settlements"
-          ? "Settlement Mix (H / A / S / Insuff)"
-          : "Payer Mix (H / A / S / Insuff)";
-    }
-
-    if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="8" class="panel-sub">No sellers met the minimum payer threshold in this window.</td></tr>`;
-      document.getElementById("sellersFooter").textContent = "";
-      return;
-    }
-
-    tbody.innerHTML = rows
-      .map((s, idx) => {
-        const shares = shareBasis === "settlements" ? s.settlement_shares : s.payer_shares;
-        const hPct = (Number(shares.human || 0) * 100).toFixed(1);
-        const aPct = (Number(shares.agent || 0) * 100).toFixed(1);
-        const sPct = (Number(shares.script || 0) * 100).toFixed(1);
-        const iPct = (Number(shares.insufficient_data || 0) * 100).toFixed(1);
-
-        const payerTip = `Payers — Human ${fmtPct(s.payer_shares.human)}, Agent ${fmtPct(s.payer_shares.agent)}, Script ${fmtPct(s.payer_shares.script)}, Insufficient ${fmtPct(s.payer_shares.insufficient_data)}`;
-        const settleTip = `Settlements — Human ${fmtPct(s.settlement_shares.human)}, Agent ${fmtPct(s.settlement_shares.agent)}, Script ${fmtPct(s.settlement_shares.script)}, Insufficient ${fmtPct(s.settlement_shares.insufficient_data)}`;
-
-        const sellerHtml = s.name
-          ? `${
-              s.url
-                ? `<a class="seller-name" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" data-outbound="seller">${esc(s.name)}</a>`
-                : `<span class="seller-name">${esc(s.name)}</span>`
-            }
-             <div class="seller-sub">
-               <a href="${basescan(s.pay_to)}" target="_blank" rel="noopener noreferrer" data-outbound="basescan">${shortAddr(s.pay_to)}</a>
-               <span>${esc(s.directory_source || "Public directory")}</span>
-             </div>`
-          : `<a class="addr" href="${basescan(s.pay_to)}" target="_blank" rel="noopener noreferrer" data-outbound="basescan">${shortAddr(s.pay_to)}</a>
-             <div class="seller-sub"><span>Unlisted on directories · Basescan</span></div>`;
-
-        const humanPrimary = fmtPct(s.payer_shares.human);
-        const humanSecondary = `${fmtPct(s.settlement_shares.human)} of txs`;
-
-        return `
-          <tr>
-            <td class="rank-num" data-label="Rank">${idx + 1}</td>
-            <td class="seller-cell" data-label="Seller">${sellerHtml}</td>
-            <td class="num" data-label="Distinct Payers">${fmtInt(s.distinct_payers)}</td>
-            <td class="num" data-label="Human-like">
-              <span class="metric-stack">
-                <strong>${humanPrimary}</strong>
-                <span class="sub-num">${humanSecondary}</span>
-              </span>
-            </td>
-            <td class="mix-cell" data-label="${shareBasis === "settlements" ? "Settlement Mix" : "Payer Mix"}">
-              <div class="mix-bar" title="${esc(payerTip)} | ${esc(settleTip)}">
-                <div class="share-seg-human" style="width:${hPct}%"></div>
-                <div class="share-seg-agent" style="width:${aPct}%"></div>
-                <div class="share-seg-script" style="width:${sPct}%"></div>
-                <div class="share-seg-insufficient_data" style="width:${iPct}%"></div>
-              </div>
-              <div class="mix-text">H ${hPct}% · A ${aPct}% · S ${sPct}% · I ${iPct}%</div>
-            </td>
-            <td class="num" data-label="Settlements">${fmtInt(s.settlements)}</td>
-            <td class="num" data-label="USDC Volume">${fmtUsdc(s.usdc_volume)}</td>
-            <td class="date-range" data-label="First / Last Seen">${fmtShortDate(s.first_seen)} .. ${fmtShortDate(s.last_seen)}</td>
-          </tr>`;
-      })
-      .join("");
-
-    const sortLabel = sortMode === "human" ? "human-like payer share" : "distinct payers";
-    const basisLabel = shareBasis === "settlements" ? "settlements" : "distinct payers";
-    document.getElementById("sellersFooter").textContent =
-      `Ranked by ${sortLabel} · Cohort bar shows share of ${basisLabel} · ${rows.length} sellers displayed (${fmtInt(dataset.meta.total_sellers_observed)} total observed)`;
-  }
-
   async function fetchJsonWithFallback(filename) {
-    const urls = [`${REMOTE_DATA_BASE}/${filename}`, `/data/${filename}`];
+    const urls = [`/data/${filename}`, `${REMOTE_DATA_BASE}/${filename}`];
     for (const url of urls) {
       try {
         const resp = await fetch(url, { cache: "no-cache" });
-        if (resp && resp.ok) {
-          return await resp.json();
-        }
+        if (resp && resp.ok) return await resp.json();
       } catch {
-        // Fall through to local fallback
+        // Fallback
       }
     }
     return null;
   }
 
-  async function init() {
-    const data = await fetchJsonWithFallback("sellers.json");
-    if (!data || !Array.isArray(data.sellers)) {
-      throw new Error("Unable to load sellers.json from GitHub or local fallback");
+  function buildSellerSparkline(payTo) {
+    const dates = state.dates;
+    if (!dates.length) return [];
+    const target = String(payTo || "").toLowerCase();
+    const idxByDate = new Map(dates.map((d, i) => [d, i]));
+    const buckets = new Array(dates.length).fill(0);
+    for (const p of state.payers) {
+      if (String(p.top_pay_to || "").toLowerCase() !== target) continue;
+      const startDay = String(p.first_seen || "").slice(0, 10);
+      const endDay = String(p.last_seen || "").slice(0, 10);
+      let sIdx = idxByDate.has(startDay) ? idxByDate.get(startDay) : 0;
+      let eIdx = idxByDate.has(endDay) ? idxByDate.get(endDay) : dates.length - 1;
+      if (eIdx < sIdx) [sIdx, eIdx] = [eIdx, sIdx];
+      const span = Math.max(1, eIdx - sIdx + 1);
+      const perDay = Number(p.payments || 1) / span;
+      for (let i = sIdx; i <= eIdx; i++) buckets[i] += perDay;
     }
-    dataset = data;
-    renderHeaderAndKpis(dataset);
-    renderTable();
-
-    document.getElementById("sellerSortToggle").addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-sort]");
-      if (!btn) return;
-      sortMode = btn.dataset.sort;
-      document.querySelectorAll("#sellerSortToggle button").forEach((b) => b.classList.toggle("active", b === btn));
-      renderTable();
-    });
-
-    document.getElementById("shareBasisToggle").addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-basis]");
-      if (!btn) return;
-      shareBasis = btn.dataset.basis;
-      document.querySelectorAll("#shareBasisToggle button").forEach((b) => b.classList.toggle("active", b === btn));
-      renderTable();
-    });
-
-    document.getElementById("sellersTableBody").addEventListener("click", (e) => {
-      const link = e.target.closest("a[data-outbound]");
-      if (!link) return;
-      sendOutboundClickBeacon();
-    });
+    return buckets;
   }
 
-  init().catch((err) => {
-    document.getElementById("windowBadge").textContent = "Error loading seller dataset";
-    document.getElementById("sellersTableBody").innerHTML =
-      `<tr><td colspan="8" class="panel-sub">Unable to load sellers.json. Please retry shortly.</td></tr>`;
-    console.error(err);
-  });
+  function renderSparklineSvg(values, cls) {
+    const w = 84;
+    const h = 22;
+    const pad = 2;
+    const stroke = CLASS_COLOR[cls] || CLASS_COLOR.insufficient_data;
+    const max = Math.max(...values, 0.0001);
+    const n = values.length;
+    if (!n) return "";
+    const pts = values.map((v, i) => {
+      const x = pad + (n > 1 ? (i / (n - 1)) * (w - pad * 2) : 0);
+      const y = h - pad - (v / max) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const areaPts = `${pad},${h - pad} ${pts.join(" ")} ${(w - pad).toFixed(1)},${h - pad}`;
+    return `<svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
+      <polygon points="${areaPts}" fill="${stroke}" fill-opacity="0.18"></polygon>
+      <polyline points="${pts.join(" ")}" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></polyline>
+    </svg>`;
+  }
+
+  function renderSummary() {
+    const { meta, sellers } = state.data;
+    const dataAsOfUtc = fmtUtcTimestamp(meta.generated_at);
+    const badgeEl = document.getElementById("dataAsOfBadge");
+    if (badgeEl) badgeEl.textContent = `Data as of ${dataAsOfUtc}`;
+
+    const totalSettlements = sellers.reduce((a, s) => a + Number(s.settlements || 0), 0);
+    const totalVolume = sellers.reduce((a, s) => a + Number(s.usdc_volume || 0), 0);
+
+    const set = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    set(
+      "sellersDeck",
+      `${fmtInt(meta.displayed_sellers)} sellers with ≥ ${meta.min_payers} distinct payer addresses out of ${fmtInt(meta.total_sellers_observed)} observed · ${meta.coverage_pct}% sample (${meta.start_date} to ${meta.end_date})`
+    );
+    set("kpiRanked", fmtInt(meta.displayed_sellers));
+    set("kpiRankedSub", `Minimum ${meta.min_payers} distinct payer addresses (${fmtInt(meta.hidden_below_min_payers)} below floor)`);
+    set("kpiNamed", fmtInt(meta.identified_sellers));
+    set("kpiSettlements", fmtInt(totalSettlements));
+    set("kpiVolume", fmtUsd(totalVolume));
+    set("footerMeta", `Base mainnet · USDC EIP-3009 · Heuristic v${meta.heuristic_version}`);
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById("sellersTableBody");
+    const footer = document.getElementById("sellersFooter");
+    const mixHeader = document.getElementById("mixColHeader");
+    if (!tbody || !state.data) return;
+
+    const basis = state.shareBasis;
+    if (mixHeader) {
+      mixHeader.textContent = basis === "payers" ? "Payer address bar" : "Settlement class bar";
+    }
+
+    const sorted = state.data.sellers.slice().sort((a, b) => {
+      if (state.sortBy === "human") {
+        const ha = Number(a.payer_shares?.human || 0);
+        const hb = Number(b.payer_shares?.human || 0);
+        if (hb !== ha) return hb - ha;
+      }
+      return Number(b.distinct_payers || 0) - Number(a.distinct_payers || 0);
+    });
+
+    tbody.innerHTML = sorted
+      .map((s, idx) => {
+        const shares = basis === "payers" ? s.payer_shares : s.settlement_shares;
+        const h = Number(shares?.human || 0);
+        const a = Number(shares?.agent || 0);
+        const sc = Number(shares?.script || 0);
+        const u = Number(shares?.insufficient_data || 0);
+        const dom = s.dominant_payer_class || "insufficient_data";
+        const spark = buildSellerSparkline(s.pay_to);
+
+        const targetHref = s.url || `https://basescan.org/address/${s.pay_to}`;
+        const nameHtml = s.name
+          ? `<a class="seller-name outbound-link" href="${esc(targetHref)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>
+             <a class="seller-addr mono outbound-link" href="https://basescan.org/address/${esc(s.pay_to)}" target="_blank" rel="noopener noreferrer">${shortAddr(s.pay_to)}</a>`
+          : `<a class="mono outbound-link" href="https://basescan.org/address/${esc(s.pay_to)}" target="_blank" rel="noopener noreferrer">${shortAddr(s.pay_to)}</a>`;
+
+        const firstDay = String(s.first_seen || "").slice(5, 10);
+        const lastDay = String(s.last_seen || "").slice(5, 10);
+
+        return `<tr>
+          <td class="num">${idx + 1}</td>
+          <td>${nameHtml}</td>
+          <td>${renderSparklineSvg(spark, dom)}</td>
+          <td class="num">${fmtInt(s.distinct_payers)}</td>
+          <td class="num">${fmtPct(s.payer_shares?.human || 0)}</td>
+          <td>
+            <div class="mix-bar">
+              <span class="mix-seg-script" style="width:${sc * 100}%"></span>
+              <span class="mix-seg-agent" style="width:${a * 100}%"></span>
+              <span class="mix-seg-human" style="width:${h * 100}%"></span>
+              <span class="mix-seg-insufficient_data" style="width:${u * 100}%"></span>
+            </div>
+            <div class="mix-meta">S ${fmtPct(sc, 0)} · A ${fmtPct(a, 0)} · H ${fmtPct(h, 0)} · Insuff ${fmtPct(u, 0)}</div>
+          </td>
+          <td class="num">${fmtInt(s.settlements)}</td>
+          <td class="num">${fmtUsd(s.usdc_volume)}</td>
+          <td class="num">${esc(firstDay)} to ${esc(lastDay)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    tbody.querySelectorAll(".outbound-link").forEach((link) => {
+      link.addEventListener("click", () => sendOutboundClickBeacon());
+    });
+
+    if (footer) {
+      const m = state.data.meta;
+      footer.textContent = `Showing ${fmtInt(sorted.length)} qualifying sellers (${fmtInt(m.hidden_below_min_payers)} below ${m.min_payers}-payer-address floor hidden).`;
+    }
+  }
+
+  function bindControls() {
+    const sortGroup = document.getElementById("sellerSortToggle");
+    if (sortGroup) {
+      sortGroup.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.sortBy = btn.getAttribute("data-sort") || "payers";
+          sortGroup.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+          renderTable();
+        });
+      });
+    }
+
+    const basisGroup = document.getElementById("shareBasisToggle");
+    if (basisGroup) {
+      basisGroup.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.shareBasis = btn.getAttribute("data-basis") || "payers";
+          basisGroup.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+          renderTable();
+        });
+      });
+    }
+  }
+
+  async function init() {
+    const [sellersData, payersData, dashData] = await Promise.all([
+      fetchJsonWithFallback("sellers.json"),
+      fetchJsonWithFallback("payers.json"),
+      fetchJsonWithFallback("dashboard.json"),
+    ]);
+    if (!sellersData || !Array.isArray(sellersData.sellers)) return;
+    state.data = sellersData;
+    state.payers = Array.isArray(payersData?.payers) ? payersData.payers : [];
+    state.dates = Array.isArray(dashData?.daily_trend) ? dashData.daily_trend.map((d) => d.date) : [];
+
+    renderSummary();
+    bindControls();
+    renderTable();
+  }
+
+  init();
 })();

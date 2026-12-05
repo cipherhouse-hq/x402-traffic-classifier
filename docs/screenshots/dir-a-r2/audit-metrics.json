@@ -1,0 +1,302 @@
+{
+  "home1440": {
+    "url": "https://preview-dir-a.cipherhouse-x402-classifier.pages.dev/",
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": false,
+    "scrollW": 1425,
+    "loadedFonts": [
+      "Inter Tight:500",
+      "Public Sans:400",
+      "Public Sans:500",
+      "Public Sans:600",
+      "Roboto Mono:400"
+    ],
+    "wordmarkFont": "\"Inter Tight\", \"Public Sans\", -apple-system, BlinkMacSystemFont, sans-serif (500, 24px)",
+    "families": [
+      [
+        "Public Sans",
+        452
+      ],
+      [
+        "Roboto Mono",
+        48
+      ],
+      [
+        "Inter Tight",
+        7
+      ]
+    ],
+    "monoPct": 9.5,
+    "sizeN": 5,
+    "sizes": [
+      "24px",
+      "14px",
+      "12px",
+      "48px",
+      "16px"
+    ],
+    "h1": {
+      "text": "Three in four classified x402 payers on Base behave like scripts",
+      "words": 11,
+      "size": "48px",
+      "weight": "500",
+      "tracking": "-0.48px",
+      "align": "start"
+    },
+    "bodyPx": 14,
+    "h1Ratio": 3.43,
+    "upperTracked": 0,
+    "upperSamples": [],
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 0,
+    "firstFoldSvgs": 1,
+    "minSvgTextPx": 12,
+    "numberedHeads": 0,
+    "heads": [
+      "Three in four classified x402 payers on Base behave like scripts",
+      "Breakdown by behavioral class",
+      "Facilitators",
+      "Top sellers on Base",
+      "Payer explorer",
+      "How we classify wallets",
+      "Stratified Base mainnet sample",
+      "Minimum sample gate and scoring"
+    ],
+    "arrows": 0,
+    "forbidden": [],
+    "canvas": "rgb(255, 255, 255)",
+    "docH": 5307
+  },
+  "home390": {
+    "url": "https://preview-dir-a.cipherhouse-x402-classifier.pages.dev/",
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "overflowX": false,
+    "scrollW": 390,
+    "loadedFonts": [
+      "Inter Tight:500",
+      "Public Sans:400",
+      "Public Sans:500",
+      "Public Sans:600",
+      "Roboto Mono:400"
+    ],
+    "wordmarkFont": "\"Inter Tight\", \"Public Sans\", -apple-system, BlinkMacSystemFont, sans-serif (500, 22px)",
+    "families": [
+      [
+        "Public Sans",
+        450
+      ],
+      [
+        "Roboto Mono",
+        48
+      ],
+      [
+        "Inter Tight",
+        7
+      ]
+    ],
+    "monoPct": 9.5,
+    "sizeN": 5,
+    "sizes": [
+      "22px",
+      "14px",
+      "36px",
+      "16px",
+      "12px"
+    ],
+    "h1": {
+      "text": "Three in four classified x402 payers on Base behave like scripts",
+      "words": 11,
+      "size": "36px",
+      "weight": "500",
+      "tracking": "-0.36px",
+      "align": "start"
+    },
+    "bodyPx": 14,
+    "h1Ratio": 2.57,
+    "upperTracked": 0,
+    "upperSamples": [],
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 0,
+    "firstFoldSvgs": 1,
+    "minSvgTextPx": 12,
+    "numberedHeads": 0,
+    "heads": [
+      "Three in four classified x402 payers on Base behave like scripts",
+      "Breakdown by behavioral class",
+      "Facilitators",
+      "Top sellers on Base",
+      "Payer explorer",
+      "How we classify wallets",
+      "Stratified Base mainnet sample",
+      "Minimum sample gate and scoring"
+    ],
+    "arrows": 0,
+    "forbidden": [],
+    "canvas": "rgb(255, 255, 255)",
+    "docH": 11206
+  },
+  "sellers1440": {
+    "url": "https://preview-dir-a.cipherhouse-x402-classifier.pages.dev/sellers/",
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "overflowX": false,
+    "scrollW": 1425,
+    "loadedFonts": [
+      "Inter Tight:500",
+      "Public Sans:400",
+      "Public Sans:500",
+      "Roboto Mono:400"
+    ],
+    "wordmarkFont": "\"Inter Tight\", \"Public Sans\", -apple-system, BlinkMacSystemFont, sans-serif (500, 24px)",
+    "families": [
+      [
+        "Public Sans",
+        133
+      ],
+      [
+        "Roboto Mono",
+        13
+      ],
+      [
+        "Inter Tight",
+        4
+      ]
+    ],
+    "monoPct": 8.7,
+    "sizeN": 5,
+    "sizes": [
+      "24px",
+      "14px",
+      "12px",
+      "48px",
+      "16px"
+    ],
+    "h1": {
+      "text": "Top Base x402 sellers by payer mix",
+      "words": 7,
+      "size": "48px",
+      "weight": "500",
+      "tracking": "-0.48px",
+      "align": "start"
+    },
+    "bodyPx": 14,
+    "h1Ratio": 3.43,
+    "upperTracked": 0,
+    "upperSamples": [],
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 0,
+    "firstFoldSvgs": 0,
+    "minSvgTextPx": null,
+    "numberedHeads": 0,
+    "heads": [
+      "Top Base x402 sellers by payer mix",
+      "Seller leaderboard",
+      "Method and limits",
+      "Behaviour estimates, not identities",
+      "Automated callers are normal x402 traffic",
+      "Public Base mainnet logs only",
+      "Minimum payer floor and names"
+    ],
+    "arrows": 0,
+    "forbidden": [],
+    "canvas": "rgb(255, 255, 255)",
+    "docH": 1889
+  },
+  "sellers390": {
+    "url": "https://preview-dir-a.cipherhouse-x402-classifier.pages.dev/sellers/",
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "overflowX": false,
+    "scrollW": 390,
+    "loadedFonts": [
+      "Inter Tight:500",
+      "Public Sans:400",
+      "Public Sans:500",
+      "Roboto Mono:400"
+    ],
+    "wordmarkFont": "\"Inter Tight\", \"Public Sans\", -apple-system, BlinkMacSystemFont, sans-serif (500, 22px)",
+    "families": [
+      [
+        "Public Sans",
+        133
+      ],
+      [
+        "Roboto Mono",
+        13
+      ],
+      [
+        "Inter Tight",
+        4
+      ]
+    ],
+    "monoPct": 8.7,
+    "sizeN": 5,
+    "sizes": [
+      "22px",
+      "14px",
+      "36px",
+      "16px",
+      "12px"
+    ],
+    "h1": {
+      "text": "Top Base x402 sellers by payer mix",
+      "words": 7,
+      "size": "36px",
+      "weight": "500",
+      "tracking": "-0.36px",
+      "align": "start"
+    },
+    "bodyPx": 14,
+    "h1Ratio": 2.57,
+    "upperTracked": 0,
+    "upperSamples": [],
+    "borderedBoxes": 0,
+    "foldBoxes": 0,
+    "pills": 0,
+    "leftStripes": 0,
+    "shadows": 0,
+    "glows": 0,
+    "gradients": 0,
+    "firstFoldSvgs": 0,
+    "minSvgTextPx": null,
+    "numberedHeads": 0,
+    "heads": [
+      "Top Base x402 sellers by payer mix",
+      "Seller leaderboard",
+      "Method and limits",
+      "Behaviour estimates, not identities",
+      "Automated callers are normal x402 traffic",
+      "Public Base mainnet logs only",
+      "Minimum payer floor and names"
+    ],
+    "arrows": 0,
+    "forbidden": [],
+    "canvas": "rgb(255, 255, 255)",
+    "docH": 2810
+  }
+}
