@@ -52,7 +52,7 @@
     <div class="context-bar">
       <div class="context-title">
         <h1>Top Base x402 sellers</h1>
-        <p class="context-summary" id="sellersDeck">13 sellers with &ge; 5 distinct payer addresses out of 172 observed · 1.14% sample of 14,750 blocks</p>
+        <p class="context-summary" id="sellersDeck">25 sellers with &ge; 5 distinct payer addresses out of 1,100 observed · 1.14% sample (2026-11-07 to 2026-12-06)</p>
       </div>
       <div class="explorer-inputs">
         <div class="segmented" id="sellerSortToggle" role="group" aria-label="Sort sellers">
@@ -65,6 +65,7 @@
         </div>
       </div>
     </div>
+    <p class="correction-note" id="timingCorrectionNote">Correction, 6 Dec 2026: Base moved from 2-second to 200 ms blocks on 5 Nov 2026 (block 53,556,127). Our earlier window math still assumed 2-second blocks, so figures published before 6 Dec 2026 covered about 3 real days instead of 30. All numbers here are recomputed from block timestamps. Earlier figures: script 71.0% / agent 26.4% / human 2.4% / operator test 0.2% of classified payer addresses; corrected: script 76.5% / agent 17.1% / operator test 3.5% / human 2.9%.</p>
 
     <section class="dashboard-frame" aria-label="Seller ranking summary">
       <div class="stats-strip cols-4">
@@ -104,7 +105,7 @@
             <tr>
               <th>#</th>
               <th>Seller</th>
-              <th>~3-day trend</th>
+              <th>30d trend</th>
               <th class="num">Payer addresses</th>
               <th class="num">Returning addresses</th>
               <th class="num">Human-like</th>
@@ -126,7 +127,7 @@
       <div class="section-head">
         <div>
           <h2>Method and limits</h2>
-          <p class="section-sub">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal (earlier published figures used v1)</p>
+          <p class="section-sub">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal (earlier published figures used v1). Correction, 6 Dec 2026: all timing signals and 30-day windows now use block-header timestamps (recomputed after Base's 5 Nov 2026 move to 200 ms blocks).</p>
         </div>
       </div>
       <div class="method-columns">
@@ -136,11 +137,11 @@
         </div>
         <div class="method-block">
           <h3>Returning addresses and automated callers</h3>
-          <p>Returning addresses counts distinct payer addresses that paid a seller on 2+ different UTC days in the ~3-day window (count and % of that seller's payer addresses). Polling scripts, scheduled jobs, and health probes are ordinary x402 callers; a high script-like share describes cadence rather than seller quality.</p>
+          <p>Returning addresses counts distinct payer addresses that paid a seller on 2+ different UTC days in the 30-day window (count and % of that seller's payer addresses). Polling scripts, scheduled jobs, and health probes are ordinary x402 callers; a high script-like share describes cadence rather than seller quality.</p>
         </div>
         <div class="method-block">
           <h3>Public Base mainnet logs only</h3>
-          <p id="methodChainText">All counts come from public Base mainnet USDC EIP-3009 AuthorizationUsed logs routed through registered x402 facilitators in a most recent ~3-day stratified block sample. Outbound clicks are counted anonymously as totals.</p>
+          <p id="methodChainText">All counts come from public Base mainnet USDC EIP-3009 AuthorizationUsed logs routed through registered x402 facilitators in a rolling 30-day stratified time-window sample. Outbound clicks are counted anonymously as totals.</p>
         </div>
         <div class="method-block">
           <h3>One address is not one customer</h3>

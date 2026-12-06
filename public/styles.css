@@ -230,6 +230,14 @@ h1 {
   color: var(--ink-muted);
 }
 
+.correction-note {
+  margin: 0 0 18px;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--ink-muted);
+  max-width: 78ch;
+}
+
 .segmented {
   display: inline-flex;
   background: var(--surface);
