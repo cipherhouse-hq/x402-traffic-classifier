@@ -263,6 +263,10 @@ h1 {
   color: var(--ink-muted);
 }
 
+.correction-note-nums .num-pair {
+  white-space: nowrap;
+}
+
 .segmented {
   display: inline-flex;
   background: var(--surface);

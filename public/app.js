@@ -196,7 +196,7 @@
 
     const opPayers = Number(c.operator_test?.payers || 0);
     set("kpiAgentShare", fmtPct(c.agent.payments / Math.max(1, totals.total_payments)));
-    set("kpiAgentSub", `${fmtInt(c.agent.payers)} agent · ${fmtInt(opPayers)} operator test · ${fmtInt(c.human.payers)} human`);
+    set("kpiAgentSub", `payer addresses: ${fmtInt(c.agent.payers)} agent · ${fmtInt(opPayers)} operator test · ${fmtInt(c.human.payers)} human`);
     setHtml("sparkAgent", renderMiniSparkSvg(agentSeries, CLASS_META.agent.ink));
 
     const footnote = document.getElementById("chartFootnote");
