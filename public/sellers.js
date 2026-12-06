@@ -121,7 +121,7 @@
     };
     set(
       "sellersDeck",
-      `${fmtInt(meta.displayed_sellers)} sellers with ≥ ${meta.min_payers} distinct payer addresses out of ${fmtInt(meta.total_sellers_observed)} observed · ${meta.coverage_pct}% sample (${meta.start_date} to ${meta.end_date})`
+      `${fmtInt(meta.displayed_sellers)} sellers with ≥ ${meta.min_payers} distinct payer addresses out of ${fmtInt(meta.total_sellers_observed)} observed · ${meta.coverage_pct}% sample (about the last 3 days, to ${meta.end_date})`
     );
     set("kpiRanked", fmtInt(meta.displayed_sellers));
     set("kpiRankedSub", `Minimum ${meta.min_payers} distinct payer addresses (${fmtInt(meta.hidden_below_min_payers)} below floor)`);

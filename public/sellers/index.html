@@ -104,7 +104,7 @@
             <tr>
               <th>#</th>
               <th>Seller</th>
-              <th>30d trend</th>
+              <th>~3-day trend</th>
               <th class="num">Payer addresses</th>
               <th class="num">Returning addresses</th>
               <th class="num">Human-like</th>
@@ -136,11 +136,11 @@
         </div>
         <div class="method-block">
           <h3>Returning addresses and automated callers</h3>
-          <p>Returning addresses counts distinct payer addresses that paid a seller on 2+ different UTC days in the 30-day window (count and % of that seller's payer addresses). Polling scripts, scheduled jobs, and health probes are ordinary x402 callers; a high script-like share describes cadence rather than seller quality.</p>
+          <p>Returning addresses counts distinct payer addresses that paid a seller on 2+ different UTC days in the ~3-day window (count and % of that seller's payer addresses). Polling scripts, scheduled jobs, and health probes are ordinary x402 callers; a high script-like share describes cadence rather than seller quality.</p>
         </div>
         <div class="method-block">
           <h3>Public Base mainnet logs only</h3>
-          <p id="methodChainText">All counts come from public Base mainnet USDC EIP-3009 AuthorizationUsed logs routed through registered x402 facilitators in a rolling 30-day stratified block sample. Outbound clicks are counted anonymously as totals.</p>
+          <p id="methodChainText">All counts come from public Base mainnet USDC EIP-3009 AuthorizationUsed logs routed through registered x402 facilitators in a most recent ~3-day stratified block sample. Outbound clicks are counted anonymously as totals.</p>
         </div>
         <div class="method-block">
           <h3>One address is not one customer</h3>

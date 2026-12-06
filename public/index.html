@@ -51,7 +51,7 @@
         "@type": "Dataset",
         "@id": "https://cipherhouse-x402-classifier.pages.dev/#dataset",
         "name": "Base x402 Payer Classification Dataset",
-        "description": "Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts from a rolling 30-day stratified block sample.",
+        "description": "Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts from a most recent ~3-day stratified block sample.",
         "url": "https://cipherhouse-x402-classifier.pages.dev/",
         "creator": {
           "@id": "https://cipherhouse-x402-classifier.pages.dev/#organization"
@@ -118,7 +118,7 @@
       </div>
     </div>
 
-    <section class="dashboard-frame" aria-label="Primary metrics and 30-day chart">
+    <section class="dashboard-frame" aria-label="Primary metrics and ~3-day chart">
       <div class="stats-strip">
         <div class="stat-cell">
           <div class="stat-label">Script payer addresses</div>
@@ -137,7 +137,7 @@
           <div class="stat-sub" id="kpiPayersSub">542 classified · 680 &le; 2 txs</div>
         </div>
         <div class="stat-cell">
-          <div class="stat-label">Settlements (30d)</div>
+          <div class="stat-label">Settlements (~3 days)</div>
           <div class="stat-line">
             <span class="stat-value" id="kpiPayments">8,676</span>
             <span class="stat-spark" id="sparkPayments"></span>
@@ -169,7 +169,7 @@
       </div>
     </section>
 
-    <p class="chart-footnote" id="chartFootnote">1.14% sample of 14,750 blocks (607 classified of 1,286 payer addresses); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
+    <p class="chart-footnote" id="chartFootnote">1.14% sample of 14,750 blocks (607 classified of 1,286 payer addresses); strip sparklines show ~3-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
 
     <section class="data-section" id="monthlyTrendSection" aria-label="Monthly share trend">
       <div class="section-head">
@@ -221,7 +221,7 @@
         <div class="section-head">
           <div>
             <h2>Facilitators</h2>
-            <p class="section-sub">30d trend sparkline coloured by dominant class</p>
+            <p class="section-sub">~3-day trend sparkline coloured by dominant class</p>
           </div>
         </div>
         <div class="table-wrap">
@@ -229,7 +229,7 @@
             <thead>
               <tr>
                 <th>Facilitator</th>
-                <th>30d trend</th>
+                <th>~3-day trend</th>
                 <th class="num">Settlements</th>
                 <th class="num">USDC</th>
                 <th>Class mix</th>
@@ -244,7 +244,7 @@
         <div class="section-head">
           <div>
             <h2>Top sellers</h2>
-            <p class="section-sub">30d trend sparkline coloured by dominant class</p>
+            <p class="section-sub">~3-day trend sparkline coloured by dominant class</p>
           </div>
           <a class="section-link" href="/sellers">Full seller ranking</a>
         </div>
@@ -253,7 +253,7 @@
             <thead>
               <tr>
                 <th>Seller</th>
-                <th>30d trend</th>
+                <th>~3-day trend</th>
                 <th>Dominant</th>
                 <th class="num">Settlements</th>
                 <th class="num">Payer addresses</th>
@@ -318,7 +318,7 @@
       <div class="method-columns">
         <div class="method-block">
           <h3>Stratified Base mainnet sample</h3>
-          <p id="methodDataText">59 windows of 250 blocks (14,750 blocks, 1.14% coverage) across the rolling 30-day period, matching USDC AuthorizationUsed logs routed through 31 registered x402 facilitators (129 relayer addresses).</p>
+          <p id="methodDataText">59 windows of 250 blocks (14,750 blocks, 1.14% coverage) across the most recent ~3-day period, matching USDC AuthorizationUsed logs routed through 31 registered x402 facilitators (129 relayer addresses).</p>
         </div>
         <div class="method-block">
           <h3>Operator-test bucket (checked first)</h3>

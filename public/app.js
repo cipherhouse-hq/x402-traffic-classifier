@@ -203,7 +203,7 @@
     if (footnote) {
       footnote.innerHTML =
         `${esc(meta.coverage_pct)}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks (${fmtInt(totals.classified_payers)} classified of ${fmtInt(totals.unique_payers)} payer addresses); ` +
-        `strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a>`;
+        `strip sparklines show ~3-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a>`;
     }
     set("footerMeta", `Base mainnet · USDC EIP-3009 · Heuristic v${meta.heuristic_version}`);
   }
@@ -361,7 +361,7 @@
       })
       .join("");
 
-    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="30-day stacked area chart of Base x402 settlements by payer class">
+    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="~3-day stacked area chart of Base x402 settlements by payer class">
       <defs>
         <pattern id="hatch-insuff-dark" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" fill="#262522" />
