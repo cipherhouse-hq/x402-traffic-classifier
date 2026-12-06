@@ -22,6 +22,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.seller_pages import generate_seller_assets
 
 
 def format_utc_label(iso_str: str) -> str:
@@ -100,6 +104,8 @@ def main() -> int:
         atomic_copy(staged_payers, live_data_dir / "payers.json")
         atomic_copy(staged_sellers, live_data_dir / "sellers.json")
 
+        seller_assets = generate_seller_assets(sellers_obj, ROOT / "public")
+
         for html_path in (ROOT / "public" / "index.html", ROOT / "public" / "sellers" / "index.html"):
             if html_path.exists():
                 html = html_path.read_text(encoding="utf-8")
@@ -118,7 +124,8 @@ def main() -> int:
         elapsed = time.monotonic() - started
         print(
             f"[refresh] Promoted verified dataset: {unique_payers} payers, {total_payments} payments, "
-            f"${dash_obj['totals']['total_usdc_volume']} USDC, {len(sellers_obj['sellers'])} ranked sellers "
+            f"${dash_obj['totals']['total_usdc_volume']} USDC, {len(sellers_obj['sellers'])} ranked sellers, "
+            f"{len(seller_assets['pages'])} seller pages & badges "
             f"(Data as of {generated_at_label}) in {elapsed:.1f}s.",
             flush=True,
         )

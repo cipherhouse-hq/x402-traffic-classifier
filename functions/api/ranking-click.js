@@ -1,9 +1,9 @@
-import { classifyTraffic, incrementCounter } from "../_middleware.js";
+import { classifyTraffic, incrementCounter, isPreviewHost } from "../_middleware.js";
 
 export async function onRequestPost(context) {
   const { request, env } = context;
 
-  if (env && env.METRICS_KV) {
+  if (!isPreviewHost(request) && env && env.METRICS_KV) {
     const { isBot } = classifyTraffic(request);
     const key = isBot ? "ranking_outbound_clicks_bot" : "ranking_outbound_clicks";
     const op = incrementCounter(env.METRICS_KV, key);

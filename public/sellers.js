@@ -164,11 +164,14 @@
         const retCount = Number(s.returning_payers || 0);
         const retShare = Number(s.returning_payers_share || 0);
 
-        const targetHref = s.url || `https://basescan.org/address/${s.pay_to}`;
+        const payToLower = String(s.pay_to || "").toLowerCase();
+        const sellerPageHref = `/seller/${encodeURIComponent(payToLower)}/`;
+        const targetHref = s.url || `https://basescan.org/address/${payToLower}`;
         const nameHtml = s.name
-          ? `<a class="seller-name outbound-link" href="${esc(targetHref)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>
-             <a class="seller-addr mono outbound-link" href="https://basescan.org/address/${esc(s.pay_to)}" target="_blank" rel="noopener noreferrer">${shortAddr(s.pay_to)}</a>`
-          : `<a class="mono outbound-link" href="https://basescan.org/address/${esc(s.pay_to)}" target="_blank" rel="noopener noreferrer">${shortAddr(s.pay_to)}</a>`;
+          ? `<a class="seller-name" href="${sellerPageHref}">${esc(s.name)}</a>
+             <span class="seller-addr mono"><a href="${sellerPageHref}">${shortAddr(payToLower)}</a> · <a class="outbound-link" href="${esc(targetHref)}" target="_blank" rel="noopener noreferrer">site &#8599;</a></span>`
+          : `<a class="seller-name mono" href="${sellerPageHref}">${shortAddr(payToLower)}</a>
+             <span class="seller-addr mono"><a class="outbound-link" href="https://basescan.org/address/${esc(payToLower)}" target="_blank" rel="noopener noreferrer">BaseScan &#8599;</a></span>`;
 
         const firstDay = String(s.first_seen || "").slice(5, 10);
         const lastDay = String(s.last_seen || "").slice(5, 10);

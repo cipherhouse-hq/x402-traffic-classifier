@@ -112,3 +112,127 @@ test("ranking_views and ranking_outbound_clicks respect bot filter and store cou
   assert.equal(metrics.ranking_outbound_clicks_bot, 1);
   assert.equal(metrics.storage, "kv");
 });
+
+test("badge loads (human/proxy/bot), seller page views, and badge clicks respect bot filter and preview isolation", async () => {
+  const kv = createMockKv();
+  const pending = [];
+  const waitUntil = (p) => pending.push(p);
+  const next = async () =>
+    new Response("ok", {
+      status: 200,
+      headers: { "Content-Type": "text/plain" },
+    });
+
+  const addr = "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d";
+  const prod = "https://cipherhouse-x402-classifier.pages.dev";
+  const preview = "https://preview-seller-badge.cipherhouse-x402-classifier.pages.dev";
+
+  // 1. Badge load from direct human browser
+  await middleware({
+    request: new Request(`${prod}/badge/${addr}.svg`, {
+      method: "GET",
+      headers: humanHeaders({ "Sec-Fetch-Dest": "image", "Sec-Fetch-Mode": "no-cors" }),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // 2. Badge load from GitHub Camo proxy -> counted as proxy, NOT human
+  await middleware({
+    request: new Request(`${prod}/badge/${addr}.svg`, {
+      method: "GET",
+      headers: { "User-Agent": "github-camo (2c4e3f9a)" },
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // 3. Badge load from curl bot
+  await middleware({
+    request: new Request(`${prod}/badge/${addr}.svg`, {
+      method: "GET",
+      headers: { "User-Agent": "curl/8.4.0" },
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // 4. Seller page view with ref=badge (human -> increments both seller_page_views_human and badge_clicks_human)
+  await middleware({
+    request: new Request(`${prod}/seller/${addr}/?ref=badge`, {
+      method: "GET",
+      headers: humanHeaders(),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // 5. Seller page view with ref=badge (bot)
+  await middleware({
+    request: new Request(`${prod}/seller/${addr}/?ref=badge`, {
+      method: "GET",
+      headers: botHeaders(),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // 6. Preview host requests MUST NOT increment any KV counter
+  await middleware({
+    request: new Request(`${preview}/badge/${addr}.svg`, {
+      method: "GET",
+      headers: humanHeaders({ "Sec-Fetch-Dest": "image" }),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+  await middleware({
+    request: new Request(`${preview}/seller/${addr}/?ref=badge`, {
+      method: "GET",
+      headers: humanHeaders(),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+  await postRankingClick({
+    request: new Request(`${preview}/api/ranking-click`, {
+      method: "POST",
+      headers: humanHeaders(),
+      body: "",
+    }),
+    env: { METRICS_KV: kv },
+    waitUntil,
+  });
+
+  await Promise.all(pending);
+
+  const metricsResp = await getMetrics({
+    request: new Request(`${prod}/api/metrics`),
+    env: { METRICS_KV: kv },
+  });
+  const metrics = await metricsResp.json();
+
+  assert.equal(metrics.badge_loads_human, 1);
+  assert.equal(metrics.badge_loads_proxy, 1);
+  assert.equal(metrics.badge_loads_bot, 1);
+  assert.equal(metrics.seller_page_views_human, 1);
+  assert.equal(metrics.seller_page_views_bot, 1);
+  assert.equal(metrics.badge_clicks_human, 1);
+  assert.equal(metrics.badge_clicks_bot, 1);
+  assert.equal(metrics.ranking_outbound_clicks, 0);
+  assert.equal(metrics.metrics_env, "production");
+
+  const previewMetricsResp = await getMetrics({
+    request: new Request(`${preview}/api/metrics`),
+    env: { METRICS_KV: kv },
+  });
+  const previewMetrics = await previewMetricsResp.json();
+  assert.equal(previewMetrics.metrics_env, "preview-readonly");
+});

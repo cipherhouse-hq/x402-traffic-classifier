@@ -26,6 +26,35 @@ export function classifyTraffic(request) {
   return { isBot: false, reason: "human" };
 }
 
+export const PROD_HOST = "cipherhouse-x402-classifier.pages.dev";
+
+export function isPreviewHost(urlOrRequest) {
+  try {
+    const url =
+      typeof urlOrRequest === "string"
+        ? new URL(urlOrRequest)
+        : urlOrRequest instanceof URL
+          ? urlOrRequest
+          : new URL(urlOrRequest.url);
+    return url.hostname !== PROD_HOST;
+  } catch {
+    return true;
+  }
+}
+
+const BADGE_PROXY_UA_PATTERN = /github-camo|\bcamo\b|slack-imgproxy|googleimageproxy/i;
+const BADGE_PROXY_VIA_PATTERN = /github-camo|\bcamo\b/i;
+
+export function classifyBadgeTraffic(request) {
+  const ua = String(request?.headers?.get?.("user-agent") || "").trim();
+  const via = String(request?.headers?.get?.("via") || "").trim();
+  if (BADGE_PROXY_UA_PATTERN.test(ua) || BADGE_PROXY_VIA_PATTERN.test(via)) {
+    return { bucket: "proxy", reason: "image_proxy" };
+  }
+  const base = classifyTraffic(request);
+  return { bucket: base.isBot ? "bot" : "human", reason: base.reason };
+}
+
 export async function incrementCounter(kv, key) {
   try {
     const raw = await kv.get(key);
@@ -64,32 +93,56 @@ async function fetchRemoteData(filename) {
   }
 }
 
+const SELLER_PAGE_RE = /^\/seller\/0x[a-f0-9]{40}\/?(?:index\.html)?$/i;
+const BADGE_SVG_RE = /^\/badge\/0x[a-f0-9]{40}\.svg$/i;
+
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   const path = url.pathname;
+  const preview = isPreviewHost(url);
 
   const isHomePath = path === "/" || path === "/index.html";
   const isSellersPath = path === "/sellers" || path === "/sellers/" || path === "/sellers/index.html";
+  const isSellerPagePath = SELLER_PAGE_RE.test(path);
+  const isBadgePath = BADGE_SVG_RE.test(path);
   const isDataPath =
     path === "/data/dashboard.json" || path === "/data/payers.json" || path === "/data/sellers.json";
 
-  if (request.method === "GET" && env && env.METRICS_KV) {
-    const { isBot } = classifyTraffic(request);
+  // Skip KV counter writes on preview hosts so preview verification never pollutes production metrics.
+  if (!preview && request.method === "GET" && env && env.METRICS_KV) {
     const schedule = (p) => (typeof context.waitUntil === "function" ? context.waitUntil(p) : p);
-    if (isHomePath) {
-      schedule(incrementCounter(env.METRICS_KV, isBot ? "visits_bot" : "visits_human"));
-    } else if (isSellersPath) {
-      schedule(incrementCounter(env.METRICS_KV, isBot ? "ranking_views_bot" : "ranking_views"));
-    } else if (isDataPath) {
-      schedule(incrementCounter(env.METRICS_KV, isBot ? "json_fetches_bot" : "json_fetches_human"));
+    if (isBadgePath) {
+      const { bucket } = classifyBadgeTraffic(request);
+      const key =
+        bucket === "proxy"
+          ? "badge_loads_proxy"
+          : bucket === "human"
+            ? "badge_loads_human"
+            : "badge_loads_bot";
+      schedule(incrementCounter(env.METRICS_KV, key));
+    } else if (isSellerPagePath) {
+      const { isBot } = classifyTraffic(request);
+      schedule(incrementCounter(env.METRICS_KV, isBot ? "seller_page_views_bot" : "seller_page_views_human"));
+      const ref = String(url.searchParams.get("ref") || "").toLowerCase();
+      if (ref === "badge" || ref.startsWith("badge_")) {
+        schedule(incrementCounter(env.METRICS_KV, isBot ? "badge_clicks_bot" : "badge_clicks_human"));
+      }
+    } else if (isHomePath || isSellersPath || isDataPath) {
+      const { isBot } = classifyTraffic(request);
+      if (isHomePath) {
+        schedule(incrementCounter(env.METRICS_KV, isBot ? "visits_bot" : "visits_human"));
+      } else if (isSellersPath) {
+        schedule(incrementCounter(env.METRICS_KV, isBot ? "ranking_views_bot" : "ranking_views"));
+      } else if (isDataPath) {
+        schedule(incrementCounter(env.METRICS_KV, isBot ? "json_fetches_bot" : "json_fetches_human"));
+      }
     }
   }
 
   // Serve latest GitHub-committed JSON for /data/*.json on production; preview hosts serve their own bundled assets
-  const isPreviewHost = url.hostname !== "cipherhouse-x402-classifier.pages.dev";
   if (request.method === "GET" && isDataPath) {
-    if (isPreviewHost) {
+    if (preview) {
       return next();
     }
     const filename = path.slice("/data/".length);
@@ -112,7 +165,7 @@ export async function onRequest(context) {
   const response = await next();
 
   // Keep server-rendered "Data as of ..." badge in sync with GitHub-hosted JSON on production
-  if (!isPreviewHost && request.method === "GET" && (isHomePath || isSellersPath)) {
+  if (!preview && request.method === "GET" && (isHomePath || isSellersPath)) {
     const ct = response.headers.get("content-type") || "";
     if (ct.includes("text/html")) {
       const sourceFile = isSellersPath ? "sellers.json" : "dashboard.json";

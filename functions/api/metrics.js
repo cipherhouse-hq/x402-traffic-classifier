@@ -1,6 +1,9 @@
+import { isPreviewHost } from "../_middleware.js";
+
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { request, env } = context;
   const kv = env && env.METRICS_KV;
+  const preview = request ? isPreviewHost(request) : false;
 
   async function readInt(key) {
     if (!kv) return 0;
@@ -17,6 +20,13 @@ export async function onRequestGet(context) {
     rankingViewsBot,
     rankingOutboundClicks,
     rankingOutboundClicksBot,
+    sellerPageViewsHuman,
+    sellerPageViewsBot,
+    badgeLoadsHuman,
+    badgeLoadsProxy,
+    badgeLoadsBot,
+    badgeClicksHuman,
+    badgeClicksBot,
   ] = await Promise.all([
     readInt("visits_human"),
     readInt("visits_bot"),
@@ -26,6 +36,13 @@ export async function onRequestGet(context) {
     readInt("ranking_views_bot"),
     readInt("ranking_outbound_clicks"),
     readInt("ranking_outbound_clicks_bot"),
+    readInt("seller_page_views_human"),
+    readInt("seller_page_views_bot"),
+    readInt("badge_loads_human"),
+    readInt("badge_loads_proxy"),
+    readInt("badge_loads_bot"),
+    readInt("badge_clicks_human"),
+    readInt("badge_clicks_bot"),
   ]);
 
   const body = {
@@ -38,6 +55,14 @@ export async function onRequestGet(context) {
     ranking_views_bot: rankingViewsBot,
     ranking_outbound_clicks: rankingOutboundClicks,
     ranking_outbound_clicks_bot: rankingOutboundClicksBot,
+    seller_page_views_human: sellerPageViewsHuman,
+    seller_page_views_bot: sellerPageViewsBot,
+    badge_loads_human: badgeLoadsHuman,
+    badge_loads_proxy: badgeLoadsProxy,
+    badge_loads_bot: badgeLoadsBot,
+    badge_clicks_human: badgeClicksHuman,
+    badge_clicks_bot: badgeClicksBot,
+    metrics_env: preview ? "preview-readonly" : "production",
     storage: kv ? "kv" : "unbound",
   };
 
