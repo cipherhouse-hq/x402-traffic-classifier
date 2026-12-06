@@ -1,10 +1,10 @@
 {
   "meta": {
     "brand": "CipherHouse",
-    "generated_at": "2026-12-06T01:06:41+00:00",
+    "generated_at": "2026-12-06T06:11:21+00:00",
     "network": "Base Mainnet",
     "chain_id": 8453,
-    "latest_block": 66641912,
+    "latest_block": 66733781,
     "window_days": 30,
     "start_date": "2026-11-07",
     "end_date": "2026-12-06",
@@ -12,11 +12,11 @@
     "heuristic_version": "2.0.0",
     "min_payers": 5,
     "top_limit": 25,
-    "total_sellers_observed": 210,
-    "qualifying_sellers": 12,
-    "displayed_sellers": 12,
-    "hidden_below_min_payers": 198,
-    "identified_sellers": 7,
+    "total_sellers_observed": 1100,
+    "qualifying_sellers": 60,
+    "displayed_sellers": 25,
+    "hidden_below_min_payers": 1040,
+    "identified_sellers": 14,
     "directory_sources": [
       "Coinbase CDP x402 Bazaar (public discovery API)",
       "Public x402 manifests"
@@ -29,46 +29,48 @@
       "name": "AX1 Console (Q Verdict)",
       "url": "https://www.ax1.vc",
       "directory_source": "Coinbase CDP x402 Bazaar",
-      "distinct_payers": 484,
-      "returning_payers": 326,
-      "returning_payers_share": 0.6736,
-      "classified_payers": 320,
-      "settlements": 4619,
-      "classified_settlements": 4434,
-      "usdc_volume": 83.6405,
-      "first_seen": "2026-11-06T12:42:14+00:00",
-      "last_seen": "2026-12-05T15:50:32+00:00",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 1672,
+      "returning_payers": 800,
+      "returning_payers_share": 0.4785,
+      "classified_payers": 1241,
+      "settlements": 43042,
+      "classified_settlements": 42497,
+      "usdc_volume": 813.2165,
+      "first_seen": "2026-11-07T00:00:00+00:00",
+      "last_seen": "2026-12-06T03:08:19+00:00",
       "facilitators": [
         "Coinbase CDP"
       ],
-      "dominant_payer_class": "insufficient_data",
+      "dominant_payer_class": "script",
       "payer_counts": {
         "operator_test": 0,
-        "human": 1,
-        "agent": 156,
-        "script": 163,
-        "insufficient_data": 164
+        "human": 51,
+        "agent": 313,
+        "script": 877,
+        "insufficient_data": 431
       },
       "payer_shares": {
         "operator_test": 0.0,
-        "human": 0.0021,
-        "agent": 0.3223,
-        "script": 0.3368,
-        "insufficient_data": 0.3388
+        "human": 0.0305,
+        "agent": 0.1872,
+        "script": 0.5245,
+        "insufficient_data": 0.2578
       },
       "settlement_counts": {
         "operator_test": 0,
-        "human": 3,
-        "agent": 601,
-        "script": 3830,
-        "insufficient_data": 185
+        "human": 153,
+        "agent": 3078,
+        "script": 39266,
+        "insufficient_data": 545
       },
       "settlement_shares": {
         "operator_test": 0.0,
-        "human": 0.0006,
-        "agent": 0.1301,
-        "script": 0.8292,
-        "insufficient_data": 0.0401
+        "human": 0.0036,
+        "agent": 0.0715,
+        "script": 0.9123,
+        "insufficient_data": 0.0127
       },
       "rank": 1
     },
@@ -77,111 +79,167 @@
       "name": null,
       "url": null,
       "directory_source": null,
-      "distinct_payers": 437,
-      "returning_payers": 232,
-      "returning_payers_share": 0.5309,
-      "classified_payers": 91,
-      "settlements": 946,
-      "classified_settlements": 457,
-      "usdc_volume": 0.946,
-      "first_seen": "2026-11-06T12:42:48+00:00",
-      "last_seen": "2026-12-05T15:47:56+00:00",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 745,
+      "returning_payers": 734,
+      "returning_payers_share": 0.9852,
+      "classified_payers": 720,
+      "settlements": 6559,
+      "classified_settlements": 6519,
+      "usdc_volume": 6.559,
+      "first_seen": "2026-11-07T00:00:00+00:00",
+      "last_seen": "2026-12-06T03:06:21+00:00",
       "facilitators": [
         "FluxA"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 0,
+        "human": 0,
+        "agent": 0,
+        "script": 720,
+        "insufficient_data": 25
+      },
+      "payer_shares": {
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.9664,
+        "insufficient_data": 0.0336
+      },
+      "settlement_counts": {
+        "operator_test": 0,
+        "human": 0,
+        "agent": 0,
+        "script": 6519,
+        "insufficient_data": 40
+      },
+      "settlement_shares": {
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.9939,
+        "insufficient_data": 0.0061
+      },
+      "rank": 2
+    },
+    {
+      "pay_to": "0x17cd53c04d707ef0dd615ef56c633f02915a7905",
+      "name": "Keyring Agent",
+      "url": "https://keyring-agent.blockchhub.link",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 704,
+      "returning_payers": 15,
+      "returning_payers_share": 0.0213,
+      "classified_payers": 8,
+      "settlements": 738,
+      "classified_settlements": 27,
+      "usdc_volume": 36.9,
+      "first_seen": "2026-11-07T00:00:01+00:00",
+      "last_seen": "2026-12-02T15:07:39+00:00",
+      "facilitators": [
+        "Coinbase CDP"
       ],
       "dominant_payer_class": "insufficient_data",
       "payer_counts": {
         "operator_test": 0,
         "human": 0,
         "agent": 0,
-        "script": 91,
-        "insufficient_data": 346
+        "script": 8,
+        "insufficient_data": 696
       },
       "payer_shares": {
         "operator_test": 0.0,
         "human": 0.0,
         "agent": 0.0,
-        "script": 0.2082,
-        "insufficient_data": 0.7918
+        "script": 0.0114,
+        "insufficient_data": 0.9886
       },
       "settlement_counts": {
         "operator_test": 0,
         "human": 0,
         "agent": 0,
-        "script": 457,
-        "insufficient_data": 489
+        "script": 27,
+        "insufficient_data": 711
       },
       "settlement_shares": {
         "operator_test": 0.0,
         "human": 0.0,
         "agent": 0.0,
-        "script": 0.4831,
-        "insufficient_data": 0.5169
+        "script": 0.0366,
+        "insufficient_data": 0.9634
       },
-      "rank": 2
+      "rank": 3
     },
     {
       "pay_to": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
       "name": "Clash of Coins",
       "url": "https://x402.clashofcoins.com",
       "directory_source": "Coinbase CDP x402 Bazaar",
-      "distinct_payers": 277,
-      "returning_payers": 102,
-      "returning_payers_share": 0.3682,
-      "classified_payers": 176,
-      "settlements": 403,
-      "classified_settlements": 302,
-      "usdc_volume": 7.908,
-      "first_seen": "2026-11-06T12:43:06+00:00",
-      "last_seen": "2026-12-05T15:49:04+00:00",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 629,
+      "returning_payers": 501,
+      "returning_payers_share": 0.7965,
+      "classified_payers": 571,
+      "settlements": 2630,
+      "classified_settlements": 2572,
+      "usdc_volume": 52.6,
+      "first_seen": "2026-11-07T00:02:41+00:00",
+      "last_seen": "2026-12-06T03:08:08+00:00",
       "facilitators": [
         "Coinbase CDP"
       ],
-      "dominant_payer_class": "agent",
+      "dominant_payer_class": "script",
       "payer_counts": {
         "operator_test": 0,
         "human": 0,
-        "agent": 140,
-        "script": 36,
-        "insufficient_data": 101
+        "agent": 262,
+        "script": 309,
+        "insufficient_data": 58
       },
       "payer_shares": {
         "operator_test": 0.0,
         "human": 0.0,
-        "agent": 0.5054,
-        "script": 0.13,
-        "insufficient_data": 0.3646
+        "agent": 0.4165,
+        "script": 0.4913,
+        "insufficient_data": 0.0922
       },
       "settlement_counts": {
         "operator_test": 0,
         "human": 0,
-        "agent": 232,
-        "script": 70,
-        "insufficient_data": 101
+        "agent": 1154,
+        "script": 1418,
+        "insufficient_data": 58
       },
       "settlement_shares": {
         "operator_test": 0.0,
         "human": 0.0,
-        "agent": 0.5757,
-        "script": 0.1737,
-        "insufficient_data": 0.2506
+        "agent": 0.4388,
+        "script": 0.5392,
+        "insufficient_data": 0.0221
       },
-      "rank": 3
+      "rank": 4
     },
     {
       "pay_to": "0xcc1984e79726e7a0ae2b9df2ac9e79fb4983930e",
       "name": null,
       "url": null,
       "directory_source": null,
-      "distinct_payers": 22,
-      "returning_payers": 0,
-      "returning_payers_share": 0.0,
-      "classified_payers": 0,
-      "settlements": 24,
-      "classified_settlements": 0,
-      "usdc_volume": 2.4,
-      "first_seen": "2026-11-07T00:43:14+00:00",
-      "last_seen": "2026-12-01T00:50:30+00:00",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 120,
+      "returning_payers": 24,
+      "returning_payers_share": 0.2,
+      "classified_payers": 24,
+      "settlements": 387,
+      "classified_settlements": 291,
+      "usdc_volume": 38.7,
+      "first_seen": "2026-11-20T03:06:25+00:00",
+      "last_seen": "2026-12-05T12:08:10+00:00",
       "facilitators": [
         "Ultravioleta DAO"
       ],
@@ -189,78 +247,30 @@
       "payer_counts": {
         "operator_test": 0,
         "human": 0,
-        "agent": 0,
+        "agent": 24,
         "script": 0,
-        "insufficient_data": 22
+        "insufficient_data": 96
       },
       "payer_shares": {
         "operator_test": 0.0,
         "human": 0.0,
-        "agent": 0.0,
+        "agent": 0.2,
         "script": 0.0,
-        "insufficient_data": 1.0
+        "insufficient_data": 0.8
       },
       "settlement_counts": {
         "operator_test": 0,
         "human": 0,
-        "agent": 0,
+        "agent": 291,
         "script": 0,
-        "insufficient_data": 24
+        "insufficient_data": 96
       },
       "settlement_shares": {
         "operator_test": 0.0,
         "human": 0.0,
-        "agent": 0.0,
+        "agent": 0.7519,
         "script": 0.0,
-        "insufficient_data": 1.0
-      },
-      "rank": 4
-    },
-    {
-      "pay_to": "0x29a57013bbf3fdbe2ccd6d3612fd45fd7ef27984",
-      "name": null,
-      "url": null,
-      "directory_source": null,
-      "distinct_payers": 19,
-      "returning_payers": 4,
-      "returning_payers_share": 0.2105,
-      "classified_payers": 14,
-      "settlements": 167,
-      "classified_settlements": 162,
-      "usdc_volume": 0.167,
-      "first_seen": "2026-11-06T12:42:20+00:00",
-      "last_seen": "2026-12-05T15:42:50+00:00",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "dominant_payer_class": "script",
-      "payer_counts": {
-        "operator_test": 0,
-        "human": 1,
-        "agent": 0,
-        "script": 13,
-        "insufficient_data": 5
-      },
-      "payer_shares": {
-        "operator_test": 0.0,
-        "human": 0.0526,
-        "agent": 0.0,
-        "script": 0.6842,
-        "insufficient_data": 0.2632
-      },
-      "settlement_counts": {
-        "operator_test": 0,
-        "human": 2,
-        "agent": 0,
-        "script": 160,
-        "insufficient_data": 5
-      },
-      "settlement_shares": {
-        "operator_test": 0.0,
-        "human": 0.012,
-        "agent": 0.0,
-        "script": 0.9581,
-        "insufficient_data": 0.0299
+        "insufficient_data": 0.2481
       },
       "rank": 5
     },
@@ -269,94 +279,98 @@
       "name": "BlockRun",
       "url": "https://blockrun.ai",
       "directory_source": "Coinbase CDP x402 Bazaar",
-      "distinct_payers": 12,
-      "returning_payers": 2,
-      "returning_payers_share": 0.1667,
-      "classified_payers": 5,
-      "settlements": 71,
-      "classified_settlements": 61,
-      "usdc_volume": 1.2502,
-      "first_seen": "2026-11-06T12:42:18+00:00",
-      "last_seen": "2026-12-05T15:48:24+00:00",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 53,
+      "returning_payers": 19,
+      "returning_payers_share": 0.3585,
+      "classified_payers": 43,
+      "settlements": 803,
+      "classified_settlements": 791,
+      "usdc_volume": 38.3121,
+      "first_seen": "2026-11-07T00:00:07+00:00",
+      "last_seen": "2026-12-06T03:07:30+00:00",
       "facilitators": [
         "Coinbase CDP"
       ],
-      "dominant_payer_class": "insufficient_data",
+      "dominant_payer_class": "agent",
       "payer_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 0,
-        "script": 5,
-        "insufficient_data": 7
-      },
-      "payer_shares": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.4167,
-        "insufficient_data": 0.5833
-      },
-      "settlement_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 0,
-        "script": 61,
+        "operator_test": 1,
+        "human": 1,
+        "agent": 22,
+        "script": 19,
         "insufficient_data": 10
       },
+      "payer_shares": {
+        "operator_test": 0.0189,
+        "human": 0.0189,
+        "agent": 0.4151,
+        "script": 0.3585,
+        "insufficient_data": 0.1887
+      },
+      "settlement_counts": {
+        "operator_test": 5,
+        "human": 7,
+        "agent": 493,
+        "script": 286,
+        "insufficient_data": 12
+      },
       "settlement_shares": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.8592,
-        "insufficient_data": 0.1408
+        "operator_test": 0.0062,
+        "human": 0.0087,
+        "agent": 0.6139,
+        "script": 0.3562,
+        "insufficient_data": 0.0149
       },
       "rank": 6
     },
     {
-      "pay_to": "0x47d3394c7234714e4b9e9b74827c12be847f9dda",
-      "name": null,
-      "url": null,
-      "directory_source": null,
-      "distinct_payers": 9,
-      "returning_payers": 4,
-      "returning_payers_share": 0.4444,
-      "classified_payers": 1,
-      "settlements": 14,
-      "classified_settlements": 3,
-      "usdc_volume": 23.3,
-      "first_seen": "2026-11-09T09:47:58+00:00",
-      "last_seen": "2026-12-05T00:48:02+00:00",
+      "pay_to": "0xf732ea490c5766071785a2310523f7fa2cebb829",
+      "name": "Pocket Network Agent",
+      "url": "https://agent.pocket.network",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 49,
+      "returning_payers": 42,
+      "returning_payers_share": 0.8571,
+      "classified_payers": 44,
+      "settlements": 1297,
+      "classified_settlements": 1291,
+      "usdc_volume": 6.485,
+      "first_seen": "2026-11-07T00:00:00+00:00",
+      "last_seen": "2026-12-06T03:07:57+00:00",
       "facilitators": [
         "Coinbase CDP"
       ],
-      "dominant_payer_class": "insufficient_data",
+      "dominant_payer_class": "operator_test",
       "payer_counts": {
-        "operator_test": 0,
+        "operator_test": 29,
         "human": 0,
-        "agent": 0,
-        "script": 1,
-        "insufficient_data": 8
+        "agent": 1,
+        "script": 14,
+        "insufficient_data": 5
       },
       "payer_shares": {
-        "operator_test": 0.0,
+        "operator_test": 0.5918,
         "human": 0.0,
-        "agent": 0.0,
-        "script": 0.1111,
-        "insufficient_data": 0.8889
+        "agent": 0.0204,
+        "script": 0.2857,
+        "insufficient_data": 0.102
       },
       "settlement_counts": {
-        "operator_test": 0,
+        "operator_test": 1061,
         "human": 0,
-        "agent": 0,
-        "script": 3,
-        "insufficient_data": 11
+        "agent": 12,
+        "script": 218,
+        "insufficient_data": 6
       },
       "settlement_shares": {
-        "operator_test": 0.0,
+        "operator_test": 0.818,
         "human": 0.0,
-        "agent": 0.0,
-        "script": 0.2143,
-        "insufficient_data": 0.7857
+        "agent": 0.0093,
+        "script": 0.1681,
+        "insufficient_data": 0.0046
       },
       "rank": 7
     },
@@ -365,15 +379,317 @@
       "name": "api.loyalspark.online",
       "url": "https://api.loyalspark.online",
       "directory_source": "Coinbase CDP x402 Bazaar",
-      "distinct_payers": 9,
-      "returning_payers": 1,
-      "returning_payers_share": 0.1111,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 38,
+      "returning_payers": 14,
+      "returning_payers_share": 0.3684,
+      "classified_payers": 13,
+      "settlements": 66,
+      "classified_settlements": 36,
+      "usdc_volume": 0.292,
+      "first_seen": "2026-11-07T00:07:55+00:00",
+      "last_seen": "2026-12-06T03:07:52+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "insufficient_data",
+      "payer_counts": {
+        "operator_test": 5,
+        "human": 5,
+        "agent": 2,
+        "script": 1,
+        "insufficient_data": 25
+      },
+      "payer_shares": {
+        "operator_test": 0.1316,
+        "human": 0.1316,
+        "agent": 0.0526,
+        "script": 0.0263,
+        "insufficient_data": 0.6579
+      },
+      "settlement_counts": {
+        "operator_test": 9,
+        "human": 15,
+        "agent": 2,
+        "script": 10,
+        "insufficient_data": 30
+      },
+      "settlement_shares": {
+        "operator_test": 0.1364,
+        "human": 0.2273,
+        "agent": 0.0303,
+        "script": 0.1515,
+        "insufficient_data": 0.4545
+      },
+      "rank": 8
+    },
+    {
+      "pay_to": "0xa9dd7cc9cbf0e05551332209289f04be36bc2315",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 38,
+      "returning_payers": 29,
+      "returning_payers_share": 0.7632,
+      "classified_payers": 35,
+      "settlements": 2713,
+      "classified_settlements": 2709,
+      "usdc_volume": 6.674,
+      "first_seen": "2026-11-07T00:00:10+00:00",
+      "last_seen": "2026-12-06T03:05:04+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 1,
+        "human": 0,
+        "agent": 1,
+        "script": 33,
+        "insufficient_data": 3
+      },
+      "payer_shares": {
+        "operator_test": 0.0263,
+        "human": 0.0,
+        "agent": 0.0263,
+        "script": 0.8684,
+        "insufficient_data": 0.0789
+      },
+      "settlement_counts": {
+        "operator_test": 9,
+        "human": 0,
+        "agent": 109,
+        "script": 2591,
+        "insufficient_data": 4
+      },
+      "settlement_shares": {
+        "operator_test": 0.0033,
+        "human": 0.0,
+        "agent": 0.0402,
+        "script": 0.955,
+        "insufficient_data": 0.0015
+      },
+      "rank": 9
+    },
+    {
+      "pay_to": "0x589a2314a2e05f45e40c4823da3ba58d421db3d8",
+      "name": "api-xpay.com",
+      "url": "https://www.api-xpay.com",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 29,
+      "returning_payers": 4,
+      "returning_payers_share": 0.1379,
+      "classified_payers": 29,
+      "settlements": 8766,
+      "classified_settlements": 8766,
+      "usdc_volume": 143.78,
+      "first_seen": "2026-11-07T00:00:32+00:00",
+      "last_seen": "2026-12-05T00:08:20+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "operator_test",
+      "payer_counts": {
+        "operator_test": 28,
+        "human": 0,
+        "agent": 0,
+        "script": 1,
+        "insufficient_data": 0
+      },
+      "payer_shares": {
+        "operator_test": 0.9655,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0345,
+        "insufficient_data": 0.0
+      },
+      "settlement_counts": {
+        "operator_test": 8744,
+        "human": 0,
+        "agent": 0,
+        "script": 22,
+        "insufficient_data": 0
+      },
+      "settlement_shares": {
+        "operator_test": 0.9975,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0025,
+        "insufficient_data": 0.0
+      },
+      "rank": 10
+    },
+    {
+      "pay_to": "0x159be9e316bc5fac8ce05aec4eaae46e8f8a4908",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 24,
+      "returning_payers": 0,
+      "returning_payers_share": 0.0,
+      "classified_payers": 24,
+      "settlements": 44,
+      "classified_settlements": 44,
+      "usdc_volume": 4.4,
+      "first_seen": "2026-11-14T09:04:37+00:00",
+      "last_seen": "2026-11-14T09:08:17+00:00",
+      "facilitators": [
+        "Ultravioleta DAO"
+      ],
+      "dominant_payer_class": "agent",
+      "payer_counts": {
+        "operator_test": 0,
+        "human": 0,
+        "agent": 24,
+        "script": 0,
+        "insufficient_data": 0
+      },
+      "payer_shares": {
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 1.0,
+        "script": 0.0,
+        "insufficient_data": 0.0
+      },
+      "settlement_counts": {
+        "operator_test": 0,
+        "human": 0,
+        "agent": 44,
+        "script": 0,
+        "insufficient_data": 0
+      },
+      "settlement_shares": {
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 1.0,
+        "script": 0.0,
+        "insufficient_data": 0.0
+      },
+      "rank": 11
+    },
+    {
+      "pay_to": "0x47d3394c7234714e4b9e9b74827c12be847f9dda",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 22,
+      "returning_payers": 21,
+      "returning_payers_share": 0.9545,
+      "classified_payers": 19,
+      "settlements": 212,
+      "classified_settlements": 207,
+      "usdc_volume": 472.2,
+      "first_seen": "2026-11-07T00:00:50+00:00",
+      "last_seen": "2026-12-06T03:04:22+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 0,
+        "human": 0,
+        "agent": 0,
+        "script": 19,
+        "insufficient_data": 3
+      },
+      "payer_shares": {
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.8636,
+        "insufficient_data": 0.1364
+      },
+      "settlement_counts": {
+        "operator_test": 0,
+        "human": 0,
+        "agent": 0,
+        "script": 207,
+        "insufficient_data": 5
+      },
+      "settlement_shares": {
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.9764,
+        "insufficient_data": 0.0236
+      },
+      "rank": 12
+    },
+    {
+      "pay_to": "0x93053f1e7a5efeda532fe69cbbe43cbec3a0f13f",
+      "name": "api.nansen.ai",
+      "url": "https://api.nansen.ai",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 20,
+      "returning_payers": 9,
+      "returning_payers_share": 0.45,
+      "classified_payers": 17,
+      "settlements": 117,
+      "classified_settlements": 113,
+      "usdc_volume": 1.73,
+      "first_seen": "2026-11-07T00:05:03+00:00",
+      "last_seen": "2026-12-06T03:06:35+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 1,
+        "human": 3,
+        "agent": 6,
+        "script": 7,
+        "insufficient_data": 3
+      },
+      "payer_shares": {
+        "operator_test": 0.05,
+        "human": 0.15,
+        "agent": 0.3,
+        "script": 0.35,
+        "insufficient_data": 0.15
+      },
+      "settlement_counts": {
+        "operator_test": 3,
+        "human": 6,
+        "agent": 12,
+        "script": 92,
+        "insufficient_data": 4
+      },
+      "settlement_shares": {
+        "operator_test": 0.0256,
+        "human": 0.0513,
+        "agent": 0.1026,
+        "script": 0.7863,
+        "insufficient_data": 0.0342
+      },
+      "rank": 13
+    },
+    {
+      "pay_to": "0x0e8370637d78d93f0781a62fa3e0b78a8dcc0fd9",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 20,
+      "returning_payers": 0,
+      "returning_payers_share": 0.0,
       "classified_payers": 0,
-      "settlements": 10,
+      "settlements": 20,
       "classified_settlements": 0,
-      "usdc_volume": 0.038,
-      "first_seen": "2026-11-07T00:45:22+00:00",
-      "last_seen": "2026-12-03T21:45:18+00:00",
+      "usdc_volume": 0.06,
+      "first_seen": "2026-11-10T09:04:06+00:00",
+      "last_seen": "2026-12-05T12:05:26+00:00",
       "facilitators": [
         "Coinbase CDP"
       ],
@@ -383,7 +699,557 @@
         "human": 0,
         "agent": 0,
         "script": 0,
+        "insufficient_data": 20
+      },
+      "payer_shares": {
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0,
+        "insufficient_data": 1.0
+      },
+      "settlement_counts": {
+        "operator_test": 0,
+        "human": 0,
+        "agent": 0,
+        "script": 0,
+        "insufficient_data": 20
+      },
+      "settlement_shares": {
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0,
+        "insufficient_data": 1.0
+      },
+      "rank": 14
+    },
+    {
+      "pay_to": "0x325bdf6f7efab24a2210c48c1b64cab2eae1d430",
+      "name": "StableEnrich",
+      "url": "https://stableenrich.dev",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 19,
+      "returning_payers": 6,
+      "returning_payers_share": 0.3158,
+      "classified_payers": 16,
+      "settlements": 445,
+      "classified_settlements": 442,
+      "usdc_volume": 8.4992,
+      "first_seen": "2026-11-08T03:00:37+00:00",
+      "last_seen": "2026-12-06T03:05:25+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 1,
+        "human": 0,
+        "agent": 7,
+        "script": 8,
+        "insufficient_data": 3
+      },
+      "payer_shares": {
+        "operator_test": 0.0526,
+        "human": 0.0,
+        "agent": 0.3684,
+        "script": 0.4211,
+        "insufficient_data": 0.1579
+      },
+      "settlement_counts": {
+        "operator_test": 9,
+        "human": 0,
+        "agent": 66,
+        "script": 367,
+        "insufficient_data": 3
+      },
+      "settlement_shares": {
+        "operator_test": 0.0202,
+        "human": 0.0,
+        "agent": 0.1483,
+        "script": 0.8247,
+        "insufficient_data": 0.0067
+      },
+      "rank": 15
+    },
+    {
+      "pay_to": "0x6d6e695b09861467c7d462f5aaf31cf3540b9192",
+      "name": "Exa",
+      "url": "https://exa.ai",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 17,
+      "returning_payers": 9,
+      "returning_payers_share": 0.5294,
+      "classified_payers": 14,
+      "settlements": 200,
+      "classified_settlements": 197,
+      "usdc_volume": 1.302,
+      "first_seen": "2026-11-07T12:01:47+00:00",
+      "last_seen": "2026-12-06T03:06:09+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 2,
+        "human": 0,
+        "agent": 4,
+        "script": 8,
+        "insufficient_data": 3
+      },
+      "payer_shares": {
+        "operator_test": 0.1176,
+        "human": 0.0,
+        "agent": 0.2353,
+        "script": 0.4706,
+        "insufficient_data": 0.1765
+      },
+      "settlement_counts": {
+        "operator_test": 13,
+        "human": 0,
+        "agent": 25,
+        "script": 159,
+        "insufficient_data": 3
+      },
+      "settlement_shares": {
+        "operator_test": 0.065,
+        "human": 0.0,
+        "agent": 0.125,
+        "script": 0.795,
+        "insufficient_data": 0.015
+      },
+      "rank": 16
+    },
+    {
+      "pay_to": "0x110cdbba7fe6434ec4ce3464cc523942ad6fb784",
+      "name": "pro-api.coingecko.com",
+      "url": "https://pro-api.coingecko.com",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 16,
+      "returning_payers": 2,
+      "returning_payers_share": 0.125,
+      "classified_payers": 7,
+      "settlements": 37,
+      "classified_settlements": 28,
+      "usdc_volume": 0.185,
+      "first_seen": "2026-11-07T12:04:55+00:00",
+      "last_seen": "2026-12-06T03:08:11+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "insufficient_data",
+      "payer_counts": {
+        "operator_test": 1,
+        "human": 0,
+        "agent": 3,
+        "script": 3,
         "insufficient_data": 9
+      },
+      "payer_shares": {
+        "operator_test": 0.0625,
+        "human": 0.0,
+        "agent": 0.1875,
+        "script": 0.1875,
+        "insufficient_data": 0.5625
+      },
+      "settlement_counts": {
+        "operator_test": 6,
+        "human": 0,
+        "agent": 3,
+        "script": 19,
+        "insufficient_data": 9
+      },
+      "settlement_shares": {
+        "operator_test": 0.1622,
+        "human": 0.0,
+        "agent": 0.0811,
+        "script": 0.5135,
+        "insufficient_data": 0.2432
+      },
+      "rank": 17
+    },
+    {
+      "pay_to": "0xc751344ee09b5159160173f77d4a1169bcd386a1",
+      "name": "glim.sh",
+      "url": "https://glim.sh",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 15,
+      "returning_payers": 5,
+      "returning_payers_share": 0.3333,
+      "classified_payers": 13,
+      "settlements": 164,
+      "classified_settlements": 162,
+      "usdc_volume": 0.87,
+      "first_seen": "2026-11-07T00:00:03+00:00",
+      "last_seen": "2026-12-05T00:00:08+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 2,
+        "human": 0,
+        "agent": 4,
+        "script": 7,
+        "insufficient_data": 2
+      },
+      "payer_shares": {
+        "operator_test": 0.1333,
+        "human": 0.0,
+        "agent": 0.2667,
+        "script": 0.4667,
+        "insufficient_data": 0.1333
+      },
+      "settlement_counts": {
+        "operator_test": 25,
+        "human": 0,
+        "agent": 13,
+        "script": 124,
+        "insufficient_data": 2
+      },
+      "settlement_shares": {
+        "operator_test": 0.1524,
+        "human": 0.0,
+        "agent": 0.0793,
+        "script": 0.7561,
+        "insufficient_data": 0.0122
+      },
+      "rank": 18
+    },
+    {
+      "pay_to": "0x1f81da453901d15296c1710af83e0bc0371d39f1",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 14,
+      "returning_payers": 11,
+      "returning_payers_share": 0.7857,
+      "classified_payers": 12,
+      "settlements": 89,
+      "classified_settlements": 87,
+      "usdc_volume": 4.41,
+      "first_seen": "2026-11-07T12:02:25+00:00",
+      "last_seen": "2026-12-06T03:03:57+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 0,
+        "human": 2,
+        "agent": 4,
+        "script": 6,
+        "insufficient_data": 2
+      },
+      "payer_shares": {
+        "operator_test": 0.0,
+        "human": 0.1429,
+        "agent": 0.2857,
+        "script": 0.4286,
+        "insufficient_data": 0.1429
+      },
+      "settlement_counts": {
+        "operator_test": 0,
+        "human": 10,
+        "agent": 25,
+        "script": 52,
+        "insufficient_data": 2
+      },
+      "settlement_shares": {
+        "operator_test": 0.0,
+        "human": 0.1124,
+        "agent": 0.2809,
+        "script": 0.5843,
+        "insufficient_data": 0.0225
+      },
+      "rank": 19
+    },
+    {
+      "pay_to": "0x7d2ceb7a0e0c39a3d0f7b5b491659fde4bb7bcfe",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 14,
+      "returning_payers": 1,
+      "returning_payers_share": 0.0714,
+      "classified_payers": 8,
+      "settlements": 59,
+      "classified_settlements": 52,
+      "usdc_volume": 3.35,
+      "first_seen": "2026-11-09T18:00:09+00:00",
+      "last_seen": "2026-12-05T00:08:03+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "script",
+      "payer_counts": {
+        "operator_test": 0,
+        "human": 1,
+        "agent": 0,
+        "script": 7,
+        "insufficient_data": 6
+      },
+      "payer_shares": {
+        "operator_test": 0.0,
+        "human": 0.0714,
+        "agent": 0.0,
+        "script": 0.5,
+        "insufficient_data": 0.4286
+      },
+      "settlement_counts": {
+        "operator_test": 0,
+        "human": 3,
+        "agent": 0,
+        "script": 49,
+        "insufficient_data": 7
+      },
+      "settlement_shares": {
+        "operator_test": 0.0,
+        "human": 0.0508,
+        "agent": 0.0,
+        "script": 0.8305,
+        "insufficient_data": 0.1186
+      },
+      "rank": 20
+    },
+    {
+      "pay_to": "0x3c0820e2dabd5feae1fd03b78079dee15c7f83d8",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 14,
+      "returning_payers": 0,
+      "returning_payers_share": 0.0,
+      "classified_payers": 2,
+      "settlements": 18,
+      "classified_settlements": 4,
+      "usdc_volume": 1.017,
+      "first_seen": "2026-11-07T12:04:32+00:00",
+      "last_seen": "2026-11-29T18:05:13+00:00",
+      "facilitators": [
+        "Daydreams"
+      ],
+      "dominant_payer_class": "insufficient_data",
+      "payer_counts": {
+        "operator_test": 1,
+        "human": 0,
+        "agent": 0,
+        "script": 1,
+        "insufficient_data": 12
+      },
+      "payer_shares": {
+        "operator_test": 0.0714,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0714,
+        "insufficient_data": 0.8571
+      },
+      "settlement_counts": {
+        "operator_test": 1,
+        "human": 0,
+        "agent": 0,
+        "script": 3,
+        "insufficient_data": 14
+      },
+      "settlement_shares": {
+        "operator_test": 0.0556,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.1667,
+        "insufficient_data": 0.7778
+      },
+      "rank": 21
+    },
+    {
+      "pay_to": "0xabf4fabd7c416fb67202e5f9002389fc75e2a9d0",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 13,
+      "returning_payers": 4,
+      "returning_payers_share": 0.3077,
+      "classified_payers": 10,
+      "settlements": 45,
+      "classified_settlements": 42,
+      "usdc_volume": 0.142,
+      "first_seen": "2026-11-07T12:00:37+00:00",
+      "last_seen": "2026-12-05T00:02:48+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "operator_test",
+      "payer_counts": {
+        "operator_test": 4,
+        "human": 0,
+        "agent": 3,
+        "script": 3,
+        "insufficient_data": 3
+      },
+      "payer_shares": {
+        "operator_test": 0.3077,
+        "human": 0.0,
+        "agent": 0.2308,
+        "script": 0.2308,
+        "insufficient_data": 0.2308
+      },
+      "settlement_counts": {
+        "operator_test": 17,
+        "human": 0,
+        "agent": 12,
+        "script": 13,
+        "insufficient_data": 3
+      },
+      "settlement_shares": {
+        "operator_test": 0.3778,
+        "human": 0.0,
+        "agent": 0.2667,
+        "script": 0.2889,
+        "insufficient_data": 0.0667
+      },
+      "rank": 22
+    },
+    {
+      "pay_to": "0x0e84ddedaae6a779c462c22a59f301ec31b6b808",
+      "name": "x402.ottoai.services",
+      "url": "https://x402.ottoai.services",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 13,
+      "returning_payers": 3,
+      "returning_payers_share": 0.2308,
+      "classified_payers": 9,
+      "settlements": 30,
+      "classified_settlements": 26,
+      "usdc_volume": 0.086,
+      "first_seen": "2026-11-10T09:07:15+00:00",
+      "last_seen": "2026-12-05T12:01:15+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "agent",
+      "payer_counts": {
+        "operator_test": 2,
+        "human": 0,
+        "agent": 4,
+        "script": 3,
+        "insufficient_data": 4
+      },
+      "payer_shares": {
+        "operator_test": 0.1538,
+        "human": 0.0,
+        "agent": 0.3077,
+        "script": 0.2308,
+        "insufficient_data": 0.3077
+      },
+      "settlement_counts": {
+        "operator_test": 12,
+        "human": 0,
+        "agent": 10,
+        "script": 4,
+        "insufficient_data": 4
+      },
+      "settlement_shares": {
+        "operator_test": 0.4,
+        "human": 0.0,
+        "agent": 0.3333,
+        "script": 0.1333,
+        "insufficient_data": 0.1333
+      },
+      "rank": 23
+    },
+    {
+      "pay_to": "0x52e29e0d2aa49bfbfc548c0a9f2196f4aa51f3ea",
+      "name": "api.onesource.io",
+      "url": "https://api.onesource.io",
+      "directory_source": "Coinbase CDP x402 Bazaar",
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 11,
+      "returning_payers": 3,
+      "returning_payers_share": 0.2727,
+      "classified_payers": 7,
+      "settlements": 55,
+      "classified_settlements": 51,
+      "usdc_volume": 0.207,
+      "first_seen": "2026-11-10T09:05:38+00:00",
+      "last_seen": "2026-12-04T21:02:08+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "insufficient_data",
+      "payer_counts": {
+        "operator_test": 2,
+        "human": 0,
+        "agent": 3,
+        "script": 2,
+        "insufficient_data": 4
+      },
+      "payer_shares": {
+        "operator_test": 0.1818,
+        "human": 0.0,
+        "agent": 0.2727,
+        "script": 0.1818,
+        "insufficient_data": 0.3636
+      },
+      "settlement_counts": {
+        "operator_test": 22,
+        "human": 0,
+        "agent": 5,
+        "script": 24,
+        "insufficient_data": 4
+      },
+      "settlement_shares": {
+        "operator_test": 0.4,
+        "human": 0.0,
+        "agent": 0.0909,
+        "script": 0.4364,
+        "insufficient_data": 0.0727
+      },
+      "rank": 24
+    },
+    {
+      "pay_to": "0x7fd590191d67c804128329ab998aa365b8a2ee9d",
+      "name": null,
+      "url": null,
+      "directory_source": null,
+      "is_shared_payto": false,
+      "shared_agent_count": null,
+      "distinct_payers": 10,
+      "returning_payers": 0,
+      "returning_payers_share": 0.0,
+      "classified_payers": 0,
+      "settlements": 10,
+      "classified_settlements": 0,
+      "usdc_volume": 0.03,
+      "first_seen": "2026-11-10T09:04:22+00:00",
+      "last_seen": "2026-12-04T09:07:33+00:00",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "dominant_payer_class": "insufficient_data",
+      "payer_counts": {
+        "operator_test": 0,
+        "human": 0,
+        "agent": 0,
+        "script": 0,
+        "insufficient_data": 10
       },
       "payer_shares": {
         "operator_test": 0.0,
@@ -406,199 +1272,7 @@
         "script": 0.0,
         "insufficient_data": 1.0
       },
-      "rank": 8
-    },
-    {
-      "pay_to": "0xa9dd7cc9cbf0e05551332209289f04be36bc2315",
-      "name": null,
-      "url": null,
-      "directory_source": null,
-      "distinct_payers": 7,
-      "returning_payers": 6,
-      "returning_payers_share": 0.8571,
-      "classified_payers": 6,
-      "settlements": 202,
-      "classified_settlements": 201,
-      "usdc_volume": 0.404,
-      "first_seen": "2026-11-06T12:45:04+00:00",
-      "last_seen": "2026-12-03T09:48:18+00:00",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "dominant_payer_class": "script",
-      "payer_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 0,
-        "script": 6,
-        "insufficient_data": 1
-      },
-      "payer_shares": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.8571,
-        "insufficient_data": 0.1429
-      },
-      "settlement_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 0,
-        "script": 201,
-        "insufficient_data": 1
-      },
-      "settlement_shares": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.995,
-        "insufficient_data": 0.005
-      },
-      "rank": 9
-    },
-    {
-      "pay_to": "0x325bdf6f7efab24a2210c48c1b64cab2eae1d430",
-      "name": "StableEnrich",
-      "url": "https://stableenrich.dev",
-      "directory_source": "Coinbase CDP x402 Bazaar",
-      "distinct_payers": 5,
-      "returning_payers": 3,
-      "returning_payers_share": 0.6,
-      "classified_payers": 4,
-      "settlements": 33,
-      "classified_settlements": 31,
-      "usdc_volume": 0.8546,
-      "first_seen": "2026-11-06T12:43:52+00:00",
-      "last_seen": "2026-11-26T12:46:38+00:00",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "dominant_payer_class": "script",
-      "payer_counts": {
-        "operator_test": 1,
-        "human": 0,
-        "agent": 1,
-        "script": 2,
-        "insufficient_data": 1
-      },
-      "payer_shares": {
-        "operator_test": 0.2,
-        "human": 0.0,
-        "agent": 0.2,
-        "script": 0.4,
-        "insufficient_data": 0.2
-      },
-      "settlement_counts": {
-        "operator_test": 8,
-        "human": 0,
-        "agent": 11,
-        "script": 12,
-        "insufficient_data": 2
-      },
-      "settlement_shares": {
-        "operator_test": 0.2424,
-        "human": 0.0,
-        "agent": 0.3333,
-        "script": 0.3636,
-        "insufficient_data": 0.0606
-      },
-      "rank": 10
-    },
-    {
-      "pay_to": "0x058d0cc5cc97e61e8a9f38d6d6365bce525921b2",
-      "name": "web.cyberwarex.com",
-      "url": "https://web.cyberwarex.com",
-      "directory_source": "Coinbase CDP x402 Bazaar",
-      "distinct_payers": 5,
-      "returning_payers": 0,
-      "returning_payers_share": 0.0,
-      "classified_payers": 2,
-      "settlements": 7,
-      "classified_settlements": 4,
-      "usdc_volume": 0.0123,
-      "first_seen": "2026-11-07T15:45:58+00:00",
-      "last_seen": "2026-11-28T18:45:56+00:00",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "dominant_payer_class": "insufficient_data",
-      "payer_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 1,
-        "script": 1,
-        "insufficient_data": 3
-      },
-      "payer_shares": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.2,
-        "script": 0.2,
-        "insufficient_data": 0.6
-      },
-      "settlement_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 1,
-        "script": 3,
-        "insufficient_data": 3
-      },
-      "settlement_shares": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.1429,
-        "script": 0.4286,
-        "insufficient_data": 0.4286
-      },
-      "rank": 11
-    },
-    {
-      "pay_to": "0x110cdbba7fe6434ec4ce3464cc523942ad6fb784",
-      "name": "pro-api.coingecko.com",
-      "url": "https://pro-api.coingecko.com",
-      "directory_source": "Coinbase CDP x402 Bazaar",
-      "distinct_payers": 5,
-      "returning_payers": 0,
-      "returning_payers_share": 0.0,
-      "classified_payers": 1,
-      "settlements": 5,
-      "classified_settlements": 1,
-      "usdc_volume": 0.025,
-      "first_seen": "2026-11-07T00:45:16+00:00",
-      "last_seen": "2026-12-05T15:49:56+00:00",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "dominant_payer_class": "insufficient_data",
-      "payer_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 0,
-        "script": 1,
-        "insufficient_data": 4
-      },
-      "payer_shares": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.2,
-        "insufficient_data": 0.8
-      },
-      "settlement_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 0,
-        "script": 1,
-        "insufficient_data": 4
-      },
-      "settlement_shares": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.2,
-        "insufficient_data": 0.8
-      },
-      "rank": 12
+      "rank": 25
     }
   ]
 }

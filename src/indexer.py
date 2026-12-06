@@ -59,8 +59,11 @@ DEFAULT_RPCS = [
     "https://base.drpc.org",
     "https://1rpc.io/base",
 ]
-BLOCKS_PER_HOUR = 1800  # Base OP-Stack 2s block time
-BLOCKS_PER_DAY = 43200
+SECONDS_PER_HOUR = 3600
+SECONDS_PER_DAY = 86400
+DEFAULT_WINDOW_SECONDS = 500  # Equivalent to 250 pre-Denim 2s blocks; adapts automatically at 200ms (5 blocks/s)
+FINALIZED_LAG_SECONDS = 180
+WINDOW_CACHE_VERSION = 3
 
 
 class RpcClient:
@@ -78,6 +81,10 @@ class RpcClient:
         with self._lock:
             if self.idx == failed_idx:
                 self.idx = (self.idx + 1) % len(self.urls)
+
+    def _set_healthy_idx(self, ok_idx: int) -> None:
+        with self._lock:
+            self.idx = ok_idx
 
     def call(self, payload: Any, retries: int = 10) -> Any:
         last_err: Exception | None = None
@@ -104,12 +111,23 @@ class RpcClient:
                     err_items = [item for item in data if isinstance(item, dict) and item.get("error")]
                     if err_items:
                         raise RuntimeError(f"RPC batch from {url} had {len(err_items)} item errors: {err_items[0]['error']}")
+                self._set_healthy_idx(url_idx)
                 return data
             except (urllib.error.URLError, TimeoutError, OSError, RuntimeError, json.JSONDecodeError) as e:
                 last_err = e
                 self._rotate_on_error(url_idx)
-                backoff = min(15.0, 0.7 * (1.6 ** attempt)) + random.uniform(0.0, 0.4)
-                time.sleep(backoff)
+                # Fast-fail rotate on 400/unsupported-range/batch errors without long backoff
+                err_str = str(e)
+                if "HTTP Error 400" in err_str or "HTTP Error 403" in err_str or "-32602" in err_str or "limited to" in err_str:
+                    time.sleep(0.05)
+                elif "HTTP Error 429" in err_str:
+                    round_num = attempt // max(1, len(self.urls))
+                    backoff = min(8.0, 1.0 * (1.6 ** round_num)) + random.uniform(0.0, 0.3)
+                    time.sleep(backoff)
+                else:
+                    round_num = attempt // max(1, len(self.urls))
+                    backoff = min(6.0, 0.4 * (1.6 ** round_num)) + random.uniform(0.0, 0.2)
+                    time.sleep(backoff)
         raise RuntimeError(f"All RPC attempts failed: {last_err}")
 
     def single(self, method: str, params: list[Any]) -> Any:
@@ -129,11 +147,11 @@ class RpcClient:
             try:
                 raw = self.call(payload)
             except RuntimeError:
-                if len(chunk) > 5:
+                if len(chunk) > 1:
                     mid = len(chunk) // 2
                     return run_chunk(chunk[:mid]) + run_chunk(chunk[mid:])
                 raise
-            time.sleep(0.15)
+            time.sleep(0.10)
             by_id = {item["id"]: item.get("result") for item in raw if isinstance(item, dict) and "id" in item}
             return [by_id.get(j) for j in range(len(chunk))]
 
@@ -144,33 +162,281 @@ class RpcClient:
         return results
 
 
-def build_sampling_windows(
-    latest_block: int,
-    days: int = 30,
-    windows_per_day: int = 3,
-    window_blocks: int = 350,
-) -> list[tuple[int, int]]:
-    """Generate deterministic grid-aligned stratified block windows spanning the rolling N-day period.
+class BlockTimeIndex:
+    """Block-number <-> Unix-timestamp resolver backed solely by real block headers.
 
-    Anchoring each day to integer multiples of BLOCKS_PER_DAY keeps 29/30 days of window coordinates
-    identical across consecutive daily runs so finalized windows can be served from cache.
+    Works identically at 2 s blocks, 200 ms blocks (Base Denim), or across an upgrade
+    boundary without ever assuming a fixed block time.
     """
-    windows: list[tuple[int, int]] = []
-    hour_step = max(1, 24 // windows_per_day)
-    latest_day_idx = latest_block // BLOCKS_PER_DAY
+
+    def __init__(
+        self,
+        rpc: Any | None,
+        latest_block: int,
+        latest_ts: int,
+        block_timestamps: dict[int, int] | None = None,
+    ):
+        self.rpc = rpc
+        self.latest_block = int(latest_block)
+        self.latest_ts = int(latest_ts)
+        self._cache: dict[int, int] = {self.latest_block: self.latest_ts}
+        if block_timestamps:
+            for bn, ts in block_timestamps.items():
+                self._cache[int(bn)] = int(ts)
+
+    def _record(self, bn: int, ts: int) -> None:
+        self._cache[int(bn)] = int(ts)
+
+    def get_block_timestamp(self, block_number: int) -> int:
+        bn = max(1, min(self.latest_block, int(block_number)))
+        if bn in self._cache:
+            return self._cache[bn]
+        if self.rpc is None:
+            raise RuntimeError(f"Block {bn} timestamp not in offline cache and no RPC client provided")
+        blk = self.rpc.single("eth_getBlockByNumber", [hex(bn), False])
+        if not isinstance(blk, dict) or "timestamp" not in blk:
+            raise RuntimeError(f"eth_getBlockByNumber({bn}) returned invalid block header")
+        ts = int(blk["timestamp"], 16) if isinstance(blk["timestamp"], str) else int(blk["timestamp"])
+        self._record(bn, ts)
+        return ts
+
+    def resolve_block_timestamps(self, block_numbers: list[int] | set[int]) -> dict[int, int]:
+        missing = sorted({max(1, min(self.latest_block, int(bn))) for bn in block_numbers} - set(self._cache.keys()))
+        if missing:
+            if self.rpc is None:
+                raise RuntimeError(f"Missing {len(missing)} block timestamps in offline mode")
+            calls = [("eth_getBlockByNumber", [hex(bn), False]) for bn in missing]
+            results = self.rpc.batch(calls, chunk_size=50, workers=2)
+            for bn, blk in zip(missing, results):
+                if isinstance(blk, dict) and "timestamp" in blk:
+                    ts = int(blk["timestamp"], 16) if isinstance(blk["timestamp"], str) else int(blk["timestamp"])
+                    self._record(bn, ts)
+        return {int(bn): self._cache[max(1, min(self.latest_block, int(bn)))] for bn in block_numbers if max(1, min(self.latest_block, int(bn))) in self._cache}
+
+    def estimate_local_block_time(self, reference_block: int | None = None, span_blocks: int = 1000) -> float:
+        """Measure actual seconds per block near reference_block using real block headers."""
+        hi_b = max(2, min(self.latest_block, int(reference_block) if reference_block is not None else self.latest_block))
+        lo_b = max(1, hi_b - max(10, int(span_blocks)))
+        hi_t = self.get_block_timestamp(hi_b)
+        lo_t = self.get_block_timestamp(lo_b)
+        dt = max(1, hi_t - lo_t)
+        db = max(1, hi_b - lo_b)
+        return max(0.05, min(60.0, dt / db))
+
+    def _bracket(self, target_ts: int) -> tuple[tuple[int, int], tuple[int, int]]:
+        ordered = sorted(self._cache.items())
+        lo: tuple[int, int] | None = None
+        hi: tuple[int, int] | None = None
+        for bn, ts in ordered:
+            if ts <= target_ts:
+                lo = (bn, ts)
+            if ts >= target_ts and hi is None:
+                hi = (bn, ts)
+        if hi is None:
+            hi = (self.latest_block, self.latest_ts)
+        if lo is None:
+            # Expand backward from earliest known block using measured local block time
+            earliest_b, earliest_t = ordered[0]
+            rate = self.estimate_local_block_time(earliest_b)
+            step_blocks = max(100, int((earliest_t - target_ts) / rate * 1.08))
+            cur_b = earliest_b
+            cur_t = earliest_t
+            while cur_t > target_ts and cur_b > 1:
+                next_b = max(1, cur_b - step_blocks)
+                next_t = self.get_block_timestamp(next_b)
+                if next_t <= target_ts:
+                    lo = (next_b, next_t)
+                    hi = (cur_b, cur_t)
+                    break
+                hi = (next_b, next_t)
+                # Adjust step using observed rate on this segment
+                seg_rate = max(0.05, (cur_t - next_t) / max(1, cur_b - next_b))
+                step_blocks = max(step_blocks, int((next_t - target_ts) / seg_rate * 1.15) + 100)
+                cur_b, cur_t = next_b, next_t
+            if lo is None:
+                lo = (1, self.get_block_timestamp(1))
+        return lo, hi
+
+    def find_block_at_timestamp(self, target_ts: int, round_up: bool = True, tolerance_sec: int = 5) -> int:
+        """Find the Base block number whose header timestamp matches target_ts within tolerance_sec."""
+        target = int(target_ts)
+        if target >= self.latest_ts:
+            return self.latest_block
+        (lo_b, lo_t), (hi_b, hi_t) = self._bracket(target)
+        if target <= lo_t:
+            return lo_b
+        if target >= hi_t:
+            return hi_b
+
+        for step in range(40):
+            if hi_b - lo_b <= 1:
+                return hi_b if round_up else lo_b
+            if hi_t > lo_t and step % 3 != 2:
+                # Secant / linear interpolation hits exact block in 1 call on constant-rate segments
+                frac = (target - lo_t) / (hi_t - lo_t)
+                mid_b = lo_b + int(round(frac * (hi_b - lo_b)))
+                mid_b = max(lo_b + 1, min(hi_b - 1, mid_b))
+            else:
+                # Periodic bisection guarantees O(log N) convergence across block-time upgrades
+                mid_b = (lo_b + hi_b) // 2
+            mid_t = self.get_block_timestamp(mid_b)
+            if abs(mid_t - target) <= tolerance_sec:
+                if round_up and mid_t < target:
+                    return min(hi_b, mid_b + 1)
+                if not round_up and mid_t > target:
+                    return max(lo_b, mid_b - 1)
+                return mid_b
+            if mid_t < target:
+                lo_b, lo_t = mid_b, mid_t
+            else:
+                hi_b, hi_t = mid_b, mid_t
+        return hi_b if round_up else lo_b
+
+    def resolve_time_windows(
+        self,
+        time_windows: list[tuple[int, int]],
+        tolerance_sec: int = 5,
+    ) -> list[tuple[int, int, int, int]]:
+        """Resolve [(start_ts, end_ts), ...] to [(start_block, end_block, actual_start_ts, actual_end_ts), ...]."""
+        if not time_windows:
+            return []
+        min_ts = min(s for s, _ in time_windows)
+        max_ts = max(e for _, e in time_windows)
+        # Seed anchors at endpoints and every ~5 days so interpolation is exact even across upgrades
+        self.find_block_at_timestamp(min_ts, round_up=True, tolerance_sec=tolerance_sec)
+        span = max_ts - min_ts
+        if span > 5 * SECONDS_PER_DAY:
+            n_anchors = min(8, max(2, span // (5 * SECONDS_PER_DAY)))
+            for k in range(1, n_anchors):
+                anchor_ts = min_ts + (span * k) // n_anchors
+                self.find_block_at_timestamp(anchor_ts, round_up=True, tolerance_sec=tolerance_sec)
+
+        # Interpolate initial block guesses for all window boundaries and verify in one batched RPC call
+        ordered_anchors = sorted(self._cache.items())
+
+        def _interp_guess(ts: int) -> int:
+            if ts >= self.latest_ts:
+                return self.latest_block
+            lo_b, lo_t = ordered_anchors[0]
+            hi_b, hi_t = ordered_anchors[-1]
+            for bn, bt in ordered_anchors:
+                if bt <= ts:
+                    lo_b, lo_t = bn, bt
+                if bt >= ts:
+                    hi_b, hi_t = bn, bt
+                    break
+            if hi_t <= lo_t:
+                return lo_b
+            frac = (ts - lo_t) / (hi_t - lo_t)
+            return max(1, min(self.latest_block, lo_b + int(round(frac * (hi_b - lo_b)))))
+
+        guesses: list[tuple[int, int]] = [(_interp_guess(s_ts), _interp_guess(e_ts)) for s_ts, e_ts in time_windows]
+        all_guess_blocks = {b for pair in guesses for b in pair}
+        self.resolve_block_timestamps(all_guess_blocks)
+
+        resolved: list[tuple[int, int, int, int]] = []
+        for (s_ts, e_ts), (s_b, e_b) in zip(time_windows, guesses):
+            actual_s_t = self._cache.get(s_b)
+            if actual_s_t is None or abs(actual_s_t - s_ts) > tolerance_sec:
+                s_b = self.find_block_at_timestamp(s_ts, round_up=True, tolerance_sec=tolerance_sec)
+                actual_s_t = self.get_block_timestamp(s_b)
+            actual_e_t = self._cache.get(e_b)
+            if actual_e_t is None or abs(actual_e_t - e_ts) > tolerance_sec:
+                e_b = self.find_block_at_timestamp(e_ts, round_up=False, tolerance_sec=tolerance_sec)
+                actual_e_t = self.get_block_timestamp(e_b)
+            if s_b < e_b:
+                resolved.append((s_b, e_b, actual_s_t, actual_e_t))
+        resolved.sort(key=lambda x: (x[0], x[1]))
+        return resolved
+
+
+def resolve_event_timestamps(
+    rpc: Any | None,
+    events: list[dict[str, Any]],
+    block_time_index: BlockTimeIndex | None = None,
+) -> dict[int, int]:
+    """Resolve exact Unix timestamps for every event's block_number.
+
+    Prefers `blockTimestamp` directly from `eth_getLogs` when present, and falls back
+    to batched `eth_getBlockByNumber` headers for any block lacking `blockTimestamp`.
+    Never multiplies block deltas by an assumed block time.
+    """
+    ts_by_block: dict[int, int] = {}
+    missing_blocks: set[int] = set()
+    for ev in events:
+        bn = int(ev["block_number"])
+        log_ts = ev.get("block_timestamp")
+        if isinstance(log_ts, int) and log_ts > 0:
+            ts_by_block[bn] = log_ts
+            if block_time_index is not None:
+                block_time_index._record(bn, log_ts)
+        elif bn not in ts_by_block:
+            missing_blocks.add(bn)
+    missing_blocks -= set(ts_by_block.keys())
+    if missing_blocks:
+        if block_time_index is not None:
+            ts_by_block.update(block_time_index.resolve_block_timestamps(missing_blocks))
+        elif rpc is not None:
+            missing_list = sorted(missing_blocks)
+            results = rpc.batch([("eth_getBlockByNumber", [hex(bn), False]) for bn in missing_list], chunk_size=50, workers=2)
+            for bn, blk in zip(missing_list, results):
+                if isinstance(blk, dict) and "timestamp" in blk:
+                    ts_by_block[bn] = int(blk["timestamp"], 16) if isinstance(blk["timestamp"], str) else int(blk["timestamp"])
+        else:
+            raise RuntimeError(f"Cannot resolve {len(missing_blocks)} missing block timestamps without RPC or BlockTimeIndex")
+    return ts_by_block
+
+
+def build_time_sampling_windows(
+    latest_ts: int,
+    days: int = 30,
+    windows_per_day: int = 2,
+    window_seconds: int = DEFAULT_WINDOW_SECONDS,
+) -> list[tuple[int, int]]:
+    """Generate deterministic UTC-grid-aligned stratified time windows spanning the rolling N-day period.
+
+    Anchoring each day to integer multiples of SECONDS_PER_DAY keeps 29/30 days of window
+    coordinates identical across consecutive daily runs so finalized windows are cache-stable
+    and sample coverage stays comparable regardless of block time (2 s or 200 ms).
+    """
+    time_windows: list[tuple[int, int]] = []
+    hour_step = max(1, 24 // max(1, windows_per_day))
+    latest_day_idx = int(latest_ts) // SECONDS_PER_DAY
     for day_idx in range(latest_day_idx - days + 1, latest_day_idx + 1):
-        day_start = day_idx * BLOCKS_PER_DAY
+        day_start_ts = day_idx * SECONDS_PER_DAY
         for w in range(windows_per_day):
             # Rotate UTC hour offset per day_idx so all 24 hours are evenly represented and stable across runs
             hour_offset = (day_idx * 3 + w * hour_step) % 24
-            start_b = day_start + hour_offset * BLOCKS_PER_HOUR
-            if start_b <= 0 or start_b >= latest_block:
+            start_ts = day_start_ts + hour_offset * SECONDS_PER_HOUR
+            if start_ts <= 0 or start_ts >= latest_ts:
                 continue
-            end_b = min(latest_block, start_b + window_blocks - 1)
-            if start_b < end_b:
-                windows.append((start_b, end_b))
-    windows.sort()
-    return windows
+            end_ts = min(int(latest_ts), start_ts + int(window_seconds))
+            if start_ts < end_ts:
+                time_windows.append((start_ts, end_ts))
+    time_windows.sort()
+    return time_windows
+
+
+def build_sampling_windows(
+    latest_block: int,
+    days: int = 30,
+    windows_per_day: int = 2,
+    window_seconds: int = DEFAULT_WINDOW_SECONDS,
+    block_time_index: BlockTimeIndex | None = None,
+    latest_ts: int | None = None,
+) -> list[tuple[int, int]]:
+    """Build stratified block windows defined in time using real block header timestamps."""
+    if block_time_index is None:
+        raise ValueError("block_time_index is required to resolve time-defined sampling windows without assuming block time")
+    ref_ts = int(latest_ts) if latest_ts is not None else block_time_index.latest_ts
+    time_windows = build_time_sampling_windows(
+        latest_ts=ref_ts,
+        days=days,
+        windows_per_day=windows_per_day,
+        window_seconds=window_seconds,
+    )
+    resolved = block_time_index.resolve_time_windows(time_windows)
+    return [(s_b, e_b) for s_b, e_b, _, _ in resolved]
 
 
 def _load_window_cache(cache_path: Path | None) -> dict[str, dict[str, Any]]:
@@ -178,57 +444,54 @@ def _load_window_cache(cache_path: Path | None) -> dict[str, dict[str, Any]]:
         return {}
     try:
         raw = json.loads(cache_path.read_text(encoding="utf-8"))
-        if isinstance(raw, dict) and raw.get("version") == 1 and isinstance(raw.get("windows"), dict):
+        if isinstance(raw, dict) and raw.get("version") == WINDOW_CACHE_VERSION and isinstance(raw.get("windows"), dict):
             return raw["windows"]
     except (OSError, json.JSONDecodeError):
         pass
     return {}
 
 
-def _save_window_cache(cache_path: Path | None, windows_cache: dict[str, dict[str, Any]], min_block: int) -> None:
+def _save_window_cache(cache_path: Path | None, windows_cache: dict[str, dict[str, Any]], min_ts: int) -> None:
     if not cache_path:
         return
     pruned: dict[str, dict[str, Any]] = {}
     for key, val in windows_cache.items():
         try:
             _, end_s = key.split("-")
-            if int(end_s) >= min_block:
+            if int(end_s) >= min_ts:
                 pruned[key] = val
         except ValueError:
             continue
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache_path.with_name(f".{cache_path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps({"version": 1, "windows": pruned}), encoding="utf-8")
+    tmp.write_text(json.dumps({"version": WINDOW_CACHE_VERSION, "windows": pruned}), encoding="utf-8")
     os.replace(tmp, cache_path)
 
 
 def compute_covered_utc_hours(
     settlements: list[Settlement],
-    windows: list[tuple[int, int]],
-    latest_block: int,
-    latest_ts: int,
+    window_time_bounds: list[tuple[int, int]] | None = None,
 ) -> int:
-    """Count distinct UTC hours actually covered by the sampled settlements (or windows if empty)."""
+    """Count distinct UTC hours actually covered by sampled settlements (or window timestamps if empty)."""
     hours: set[int] = set()
     if settlements:
         for s in settlements:
             hours.add(datetime.fromtimestamp(int(s.timestamp), tz=timezone.utc).hour)
-    else:
-        for start_b, end_b in windows:
-            start_ts = latest_ts - max(0, latest_block - start_b) * 2
-            end_ts = latest_ts - max(0, latest_block - end_b) * 2
-            t = start_ts
-            while t <= end_ts:
+    elif window_time_bounds:
+        for start_ts, end_ts in window_time_bounds:
+            t = int(start_ts)
+            end_t = int(end_ts)
+            while t <= end_t:
                 hours.add(datetime.fromtimestamp(t, tz=timezone.utc).hour)
-                t += 3600
-            hours.add(datetime.fromtimestamp(end_ts, tz=timezone.utc).hour)
+                t += SECONDS_PER_HOUR
+            hours.add(datetime.fromtimestamp(end_t, tz=timezone.utc).hour)
     return max(1, min(24, len(hours)))
 
 
 def run_index(
     days: int = 30,
-    windows_per_day: int = 3,
-    window_blocks: int = 350,
+    windows_per_day: int = 2,
+    window_seconds: int = DEFAULT_WINDOW_SECONDS,
     out_dir: Path | None = None,
     cache_file: Path | None = None,
     funder_cache_file: Path | None = None,
@@ -248,23 +511,69 @@ def run_index(
     latest_block_obj = rpc.single("eth_getBlockByNumber", ["latest", False])
     latest_block = int(latest_block_obj["number"], 16)
     latest_ts = int(latest_block_obj["timestamp"], 16)
-    print(f"[indexer] Latest Base block: {latest_block} ({datetime.fromtimestamp(latest_ts, tz=timezone.utc).isoformat()})")
+    block_index = BlockTimeIndex(rpc, latest_block=latest_block, latest_ts=latest_ts)
+    local_block_time = block_index.estimate_local_block_time()
+    print(
+        f"[indexer] Latest Base block: {latest_block} ({datetime.fromtimestamp(latest_ts, tz=timezone.utc).isoformat()}), "
+        f"observed block time: {local_block_time:.3f}s/block ({1.0 / local_block_time:.2f} blocks/s)"
+    )
 
-    windows = build_sampling_windows(latest_block, days=days, windows_per_day=windows_per_day, window_blocks=window_blocks)
-    total_blocks_scanned = sum(e - s + 1 for s, e in windows)
-
+    time_windows = build_time_sampling_windows(
+        latest_ts=latest_ts,
+        days=days,
+        windows_per_day=windows_per_day,
+        window_seconds=window_seconds,
+    )
     window_cache = _load_window_cache(cache_file)
+
+    # Reuse cached block ranges for already-finalized UTC time windows; only resolve uncached windows via RPC
+    cached_time_windows: list[tuple[int, int]] = []
+    uncached_time_windows: list[tuple[int, int]] = []
+    for tw in time_windows:
+        tkey = f"{tw[0]}-{tw[1]}"
+        entry = window_cache.get(tkey)
+        if entry and "start_block" in entry and "end_block" in entry:
+            cached_time_windows.append(tw)
+        else:
+            uncached_time_windows.append(tw)
+
+    resolved_uncached = block_index.resolve_time_windows(uncached_time_windows) if uncached_time_windows else []
+    uncached_by_tw: dict[tuple[int, int], tuple[int, int, int, int]] = {
+        tw: res for tw, res in zip(uncached_time_windows, resolved_uncached)
+    }
+
+    windows: list[tuple[int, int]] = []
+    window_time_bounds: list[tuple[int, int]] = []
     cached_windows: list[tuple[int, int]] = []
     uncached_windows: list[tuple[int, int]] = []
-    for win in windows:
-        key = f"{win[0]}-{win[1]}"
-        if key in window_cache:
-            cached_windows.append(win)
-        else:
+    win_tkey_by_win: dict[tuple[int, int], str] = {}
+    win_end_ts_by_key: dict[tuple[int, int], int] = {}
+
+    for tw in time_windows:
+        tkey = f"{tw[0]}-{tw[1]}"
+        if tw in uncached_by_tw:
+            s_b, e_b, s_t, e_t = uncached_by_tw[tw]
+            win = (s_b, e_b)
+            windows.append(win)
+            window_time_bounds.append((s_t, e_t))
             uncached_windows.append(win)
+            win_tkey_by_win[win] = tkey
+            win_end_ts_by_key[win] = e_t
+        elif tkey in window_cache and "start_block" in window_cache[tkey]:
+            entry = window_cache[tkey]
+            win = (int(entry["start_block"]), int(entry["end_block"]))
+            windows.append(win)
+            window_time_bounds.append((int(entry.get("start_ts", tw[0])), int(entry.get("end_ts", tw[1]))))
+            cached_windows.append(win)
+            win_tkey_by_win[win] = tkey
+            win_end_ts_by_key[win] = int(entry.get("end_ts", tw[1]))
+
+    total_blocks_scanned = sum(e - s + 1 for s, e in windows)
+    total_seconds_sampled = sum(max(1, e_t - s_t) for s_t, e_t in window_time_bounds)
 
     print(
-        f"[indexer] Scanning {len(windows)} stratified windows ({total_blocks_scanned:,} blocks) across {days} days "
+        f"[indexer] Scanning {len(windows)} stratified {window_seconds}s windows "
+        f"({total_blocks_scanned:,} blocks, {total_seconds_sampled:,}s) across {days} days "
         f"({len(cached_windows)} cached, {len(uncached_windows)} to fetch)..."
     )
 
@@ -306,8 +615,11 @@ def run_index(
     tx_by_hash: dict[str, dict[str, Any]] = {}
     if unique_tx_hashes:
         print(f"[indexer] Fetching {len(unique_tx_hashes):,} unique transactions...")
-        tx_results = rpc.batch([("eth_getTransactionByHash", [h]) for h in unique_tx_hashes], chunk_size=50)
+        tx_results = rpc.batch([("eth_getTransactionByHash", [h]) for h in unique_tx_hashes], chunk_size=50, workers=2)
         tx_by_hash = {h: tx for h, tx in zip(unique_tx_hashes, tx_results) if tx}
+
+    # Resolve real block timestamps (log.blockTimestamp first, batched eth_getBlockByNumber fallback)
+    ts_by_block = resolve_event_timestamps(rpc, all_fetched_events, block_time_index=block_index)
 
     # First pass: direct USDC facilitator calls + collect proxy txs that need receipts
     fresh_settlements_by_win: dict[tuple[int, int], list[Settlement]] = defaultdict(list)
@@ -318,8 +630,10 @@ def run_index(
             tx = tx_by_hash.get(ev["tx_hash"])
             if not tx:
                 continue
-            est_ts = latest_ts - max(0, latest_block - ev["block_number"]) * 2
-            s = build_settlement_from_tx(ev, tx, est_ts, fac_map, receipt=None)
+            block_ts = ts_by_block.get(ev["block_number"])
+            if block_ts is None:
+                continue
+            s = build_settlement_from_tx(ev, tx, block_ts, fac_map, receipt=None)
             if s is not None:
                 fresh_settlements_by_win[win].append(s)
             else:
@@ -331,14 +645,16 @@ def run_index(
     if proxy_candidates:
         proxy_hashes = list(dict.fromkeys(ev["tx_hash"] for _, ev, _ in proxy_candidates))
         print(f"[indexer] Fetching {len(proxy_hashes):,} receipts for proxy/batch facilitator txs...", flush=True)
-        rcpt_results = rpc.batch([("eth_getTransactionReceipt", [h]) for h in proxy_hashes], chunk_size=25, workers=2)
+        rcpt_results = rpc.batch([("eth_getTransactionReceipt", [h]) for h in proxy_hashes], chunk_size=30, workers=2)
         rcpt_by_hash = {h: r for h, r in zip(proxy_hashes, rcpt_results) if r}
         for win, ev, tx in proxy_candidates:
             rcpt = rcpt_by_hash.get(ev["tx_hash"])
             if not rcpt:
                 continue
-            est_ts = latest_ts - max(0, latest_block - ev["block_number"]) * 2
-            s = build_settlement_from_tx(ev, tx, est_ts, fac_map, receipt=rcpt)
+            block_ts = ts_by_block.get(ev["block_number"])
+            if block_ts is None:
+                continue
+            s = build_settlement_from_tx(ev, tx, block_ts, fac_map, receipt=rcpt)
             if s is not None:
                 fresh_settlements_by_win[win].append(s)
 
@@ -347,7 +663,7 @@ def run_index(
     settlements: list[Settlement] = []
 
     for win in cached_windows:
-        entry = window_cache[f"{win[0]}-{win[1]}"]
+        entry = window_cache[win_tkey_by_win[win]]
         raw_auth_logs_total += int(entry.get("raw_logs", 0))
         for item in entry.get("settlements", []):
             settlements.append(Settlement(**item))
@@ -357,16 +673,22 @@ def run_index(
         win_settlements = deduplicate_settlements(fresh_settlements_by_win.get(win, []))
         raw_auth_logs_total += len(evs)
         settlements.extend(win_settlements)
-        # Only cache finalized windows (at least 100 blocks behind tip)
-        if win[1] <= latest_block - 100:
-            window_cache[f"{win[0]}-{win[1]}"] = {
+        # Only cache finalized windows (at least FINALIZED_LAG_SECONDS behind tip)
+        if win_end_ts_by_key.get(win, latest_ts) <= latest_ts - FINALIZED_LAG_SECONDS:
+            tkey = win_tkey_by_win[win]
+            start_t_s, end_t_s = tkey.split("-")
+            window_cache[tkey] = {
+                "start_block": win[0],
+                "end_block": win[1],
+                "start_ts": int(start_t_s),
+                "end_ts": int(end_t_s),
                 "raw_logs": len(evs),
                 "settlements": [asdict(s) for s in win_settlements],
             }
 
-    if cache_file and windows:
-        min_block = windows[0][0]
-        _save_window_cache(cache_file, window_cache, min_block=min_block)
+    if cache_file and time_windows:
+        min_ts = time_windows[0][0]
+        _save_window_cache(cache_file, window_cache, min_ts=min_ts)
 
     settlements = deduplicate_settlements(settlements)
     print(f"[indexer] Matched {len(settlements):,} verified x402 facilitator settlements.")
@@ -388,20 +710,29 @@ def run_index(
         )
 
     payer_addrs = sorted(by_payer.keys())
-    print(f"[indexer] Enriching {len(payer_addrs):,} unique payers (eth_getCode + eth_getTransactionCount)...")
-    code_calls = [("eth_getCode", [a, "latest"]) for a in payer_addrs]
-    nonce_calls = [("eth_getTransactionCount", [a, "latest"]) for a in payer_addrs]
-    codes = rpc.batch(code_calls, chunk_size=50)
-    nonces = rpc.batch(nonce_calls, chunk_size=50)
+    classifiable_addrs = [a for a in payer_addrs if len(by_payer[a]) >= MIN_PAYMENTS_FOR_CLASSIFICATION]
+    print(
+        f"[indexer] Enriching {len(classifiable_addrs):,}/{len(payer_addrs):,} classifiable payers "
+        f"(>= {MIN_PAYMENTS_FOR_CLASSIFICATION} payments; eth_getCode + eth_getTransactionCount)..."
+    )
+    code_calls = [("eth_getCode", [a, "latest"]) for a in classifiable_addrs]
+    nonce_calls = [("eth_getTransactionCount", [a, "latest"]) for a in classifiable_addrs]
+    code_results = rpc.batch(code_calls, chunk_size=50, workers=2) if code_calls else []
+    nonce_results = rpc.batch(nonce_calls, chunk_size=50, workers=2) if nonce_calls else []
+    code_by_addr = {a: c for a, c in zip(classifiable_addrs, code_results)}
+    nonce_by_addr = {a: n for a, n in zip(classifiable_addrs, nonce_results)}
+    codes = [code_by_addr.get(a, "0x") for a in payer_addrs]
+    nonces = [nonce_by_addr.get(a, "0x0") for a in payer_addrs]
 
-    covered_utc_hours = compute_covered_utc_hours(settlements, windows, latest_block, latest_ts)
+    covered_utc_hours = compute_covered_utc_hours(settlements, window_time_bounds=window_time_bounds)
     spread_thresh = hour_spread_threshold(covered_utc_hours)
     print(
         f"[indexer] Sample covers {covered_utc_hours}/24 distinct UTC hours "
         f"(24/7 hour-spread threshold: >= {spread_thresh} hours with >= 6 payments)."
     )
 
-    funding_scan_start = max(1, (windows[0][0] if windows else latest_block) - 7 * BLOCKS_PER_DAY)
+    # Scope funding scan to the most recent 14 days (block-time independent via BlockTimeIndex)
+    funding_scan_start = block_index.find_block_at_timestamp(latest_ts - 14 * SECONDS_PER_DAY, round_up=True)
     op_result = resolve_operator_test_links(
         rpc=rpc,
         settlements=settlements,
@@ -613,11 +944,14 @@ def run_index(
         rolling_settlements=settlements,
         rolling_class_by_payer=class_by_payer,
         rolling_windows=windows,
+        rolling_window_time_bounds=window_time_bounds,
+        block_time_index=block_index,
         history_path=DEFAULT_HISTORY_PATH,
         funder_cache_path=funder_cache_file,
         allow_backfill=True,
     )
 
+    avg_window_blocks = round(total_blocks_scanned / len(windows)) if windows else 0
     dashboard = {
         "meta": {
             "brand": "CipherHouse",
@@ -626,13 +960,17 @@ def run_index(
             "chain_id": 8453,
             "usdc_contract": USDC_BASE,
             "latest_block": latest_block,
+            "observed_block_time_sec": round(local_block_time, 3),
+            "timestamp_source": "block_header",
             "window_days": days,
             "start_date": window_start_date,
             "end_date": window_end_date,
             "windows_sampled": len(windows),
-            "window_blocks": window_blocks,
+            "window_seconds": window_seconds,
+            "window_blocks": avg_window_blocks,
+            "total_seconds_sampled": total_seconds_sampled,
             "total_blocks_scanned": total_blocks_scanned,
-            "coverage_pct": round((total_blocks_scanned / (days * BLOCKS_PER_DAY)) * 100, 2),
+            "coverage_pct": round((total_seconds_sampled / (days * SECONDS_PER_DAY)) * 100, 2),
             "sample_covered_utc_hours": covered_utc_hours,
             "hour_spread_threshold": spread_thresh,
             "hour_spread_formula": HOUR_SPREAD_FORMULA,
@@ -724,7 +1062,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Index Base mainnet x402 settlements and classify payers.")
     parser.add_argument("--days", type=int, default=30, help="Rolling window in days (default: 30)")
     parser.add_argument("--windows-per-day", type=int, default=2, help="Stratified windows per day (default: 2)")
-    parser.add_argument("--window-blocks", type=int, default=250, help="Blocks per window (default: 250)")
+    parser.add_argument(
+        "--window-seconds",
+        type=int,
+        default=DEFAULT_WINDOW_SECONDS,
+        help=f"Duration in seconds per stratified window (default: {DEFAULT_WINDOW_SECONDS})",
+    )
     parser.add_argument("--out-dir", type=str, default="", help="Optional output directory (default: public/data)")
     parser.add_argument("--cache-file", type=str, default="", help="Optional incremental window cache JSON file")
     args = parser.parse_args()
@@ -733,7 +1076,7 @@ def main() -> None:
     run_index(
         days=args.days,
         windows_per_day=args.windows_per_day,
-        window_blocks=args.window_blocks,
+        window_seconds=args.window_seconds,
         out_dir=out_dir,
         cache_file=cache_file,
     )

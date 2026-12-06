@@ -12,7 +12,7 @@
 param(
     [int]$Days = 30,
     [int]$WindowsPerDay = 2,
-    [int]$WindowBlocks = 250,
+    [int]$WindowSeconds = 500,
     [switch]$SkipDeploy
 )
 
@@ -34,7 +34,7 @@ try {
     New-Item -ItemType Directory -Path $StageDir -Force | Out-Null
 
     Write-Host "[refresh] Indexing rolling ${Days}d Base x402 window into staging dir..."
-    & python -u "src/indexer.py" --days $Days --windows-per-day $WindowsPerDay --window-blocks $WindowBlocks --out-dir $StageDir
+    & python -u "src/indexer.py" --days $Days --windows-per-day $WindowsPerDay --window-seconds $WindowSeconds --out-dir $StageDir
     if ($LASTEXITCODE -ne 0) {
         throw "Indexer failed with exit code $LASTEXITCODE; live data untouched."
     }

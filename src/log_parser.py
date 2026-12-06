@@ -51,7 +51,7 @@ def normalize_address(raw: str | None) -> str:
 
 
 def parse_authorization_used_log(log: dict[str, Any]) -> dict[str, Any] | None:
-    """Extract tx_hash, block_number, authorizer (payer), and nonce from an AuthorizationUsed log."""
+    """Extract tx_hash, block_number, optional block_timestamp, authorizer (payer), and nonce."""
     topics = log.get("topics") or []
     if len(topics) < 3:
         return None
@@ -62,9 +62,19 @@ def parse_authorization_used_log(log: dict[str, Any]) -> dict[str, Any] | None:
         return None
     block_raw = log.get("blockNumber", "0x0")
     block_number = int(block_raw, 16) if isinstance(block_raw, str) else int(block_raw)
+    ts_raw = log.get("blockTimestamp")
+    block_timestamp: int | None = None
+    if ts_raw is not None:
+        try:
+            parsed_ts = int(ts_raw, 16) if isinstance(ts_raw, str) else int(ts_raw)
+            if parsed_ts > 0:
+                block_timestamp = parsed_ts
+        except (TypeError, ValueError):
+            block_timestamp = None
     return {
         "tx_hash": (log.get("transactionHash") or "").lower(),
         "block_number": block_number,
+        "block_timestamp": block_timestamp,
         "authorizer": authorizer,
         "nonce": (topics[2] or "").lower(),
     }

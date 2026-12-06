@@ -1,378 +1,393 @@
 {
-  "version": 1,
+  "version": 2,
   "heuristic_version": "2.0.0",
-  "updated_at": "2026-12-06T01:06:41+00:00",
+  "timestamp_source": "block_header",
+  "updated_at": "2026-12-06T06:11:21+00:00",
   "months": {
     "2026-06": {
       "month": "2026-06",
       "is_partial": false,
-      "blocks_sampled": 3750,
-      "coverage_pct": 0.29,
-      "unique_payers": 473,
-      "classified_payers": 122,
-      "total_payments": 1972,
-      "classified_payments": 1526,
-      "total_usdc_volume": 47.8505,
+      "blocks_sampled": 316,
+      "coverage_pct": 0.02,
+      "unique_payers": 190,
+      "classified_payers": 30,
+      "total_payments": 2860,
+      "classified_payments": 2676,
+      "total_usdc_volume": 52.6399,
       "payer_counts": {
-        "operator_test": 20,
-        "human": 6,
-        "agent": 32,
-        "script": 64,
-        "insufficient_data": 351
+        "operator_test": 0,
+        "human": 2,
+        "agent": 4,
+        "script": 24,
+        "insufficient_data": 160
       },
       "payer_shares_all": {
-        "operator_test": 0.0423,
-        "human": 0.0127,
-        "agent": 0.0677,
-        "script": 0.1353,
-        "insufficient_data": 0.7421
+        "operator_test": 0.0,
+        "human": 0.0105,
+        "agent": 0.0211,
+        "script": 0.1263,
+        "insufficient_data": 0.8421
       },
       "payer_shares_classified": {
-        "operator_test": 0.1639,
-        "human": 0.0492,
-        "agent": 0.2623,
-        "script": 0.5246
+        "operator_test": 0.0,
+        "human": 0.0667,
+        "agent": 0.1333,
+        "script": 0.8
       },
       "settlement_counts": {
-        "operator_test": 31,
-        "human": 18,
-        "agent": 187,
-        "script": 1290,
-        "insufficient_data": 446
+        "operator_test": 0,
+        "human": 10,
+        "agent": 14,
+        "script": 2652,
+        "insufficient_data": 184
       },
       "settlement_shares_all": {
-        "operator_test": 0.0157,
-        "human": 0.0091,
-        "agent": 0.0948,
-        "script": 0.6542,
-        "insufficient_data": 0.2262
+        "operator_test": 0.0,
+        "human": 0.0035,
+        "agent": 0.0049,
+        "script": 0.9273,
+        "insufficient_data": 0.0643
       },
       "settlement_shares_classified": {
-        "operator_test": 0.0203,
-        "human": 0.0118,
-        "agent": 0.1225,
-        "script": 0.8453
+        "operator_test": 0.0,
+        "human": 0.0037,
+        "agent": 0.0052,
+        "script": 0.991
       },
-      "method": "15\u00d7250 stratified blocks, heuristic v2.0.0",
-      "heuristic_version": "2.0.0"
+      "method": "15\u00d740s stratified windows, heuristic v2.0.0",
+      "heuristic_version": "2.0.0",
+      "timestamp_source": "block_header",
+      "seconds_sampled": 602
     },
     "2026-07": {
       "month": "2026-07",
       "is_partial": false,
-      "blocks_sampled": 3750,
-      "coverage_pct": 0.28,
-      "unique_payers": 740,
-      "classified_payers": 147,
-      "total_payments": 2343,
-      "classified_payments": 1642,
-      "total_usdc_volume": 59.2112,
+      "blocks_sampled": 316,
+      "coverage_pct": 0.02,
+      "unique_payers": 218,
+      "classified_payers": 37,
+      "total_payments": 2253,
+      "classified_payments": 2054,
+      "total_usdc_volume": 156.9799,
       "payer_counts": {
-        "operator_test": 15,
-        "human": 22,
-        "agent": 34,
-        "script": 76,
-        "insufficient_data": 593
+        "operator_test": 0,
+        "human": 1,
+        "agent": 15,
+        "script": 21,
+        "insufficient_data": 181
       },
       "payer_shares_all": {
-        "operator_test": 0.0203,
-        "human": 0.0297,
-        "agent": 0.0459,
-        "script": 0.1027,
-        "insufficient_data": 0.8014
+        "operator_test": 0.0,
+        "human": 0.0046,
+        "agent": 0.0688,
+        "script": 0.0963,
+        "insufficient_data": 0.8303
       },
       "payer_shares_classified": {
-        "operator_test": 0.102,
-        "human": 0.1497,
-        "agent": 0.2313,
-        "script": 0.517
+        "operator_test": 0.0,
+        "human": 0.027,
+        "agent": 0.4054,
+        "script": 0.5676
       },
       "settlement_counts": {
-        "operator_test": 26,
-        "human": 66,
-        "agent": 220,
-        "script": 1330,
-        "insufficient_data": 701
+        "operator_test": 0,
+        "human": 3,
+        "agent": 143,
+        "script": 1908,
+        "insufficient_data": 199
       },
       "settlement_shares_all": {
-        "operator_test": 0.0111,
-        "human": 0.0282,
-        "agent": 0.0939,
-        "script": 0.5676,
-        "insufficient_data": 0.2992
+        "operator_test": 0.0,
+        "human": 0.0013,
+        "agent": 0.0635,
+        "script": 0.8469,
+        "insufficient_data": 0.0883
       },
       "settlement_shares_classified": {
-        "operator_test": 0.0158,
-        "human": 0.0402,
-        "agent": 0.134,
-        "script": 0.81
+        "operator_test": 0.0,
+        "human": 0.0015,
+        "agent": 0.0696,
+        "script": 0.9289
       },
-      "method": "15\u00d7250 stratified blocks, heuristic v2.0.0",
-      "heuristic_version": "2.0.0"
+      "method": "15\u00d740s stratified windows, heuristic v2.0.0",
+      "heuristic_version": "2.0.0",
+      "timestamp_source": "block_header",
+      "seconds_sampled": 602
     },
     "2026-08": {
       "month": "2026-08",
       "is_partial": false,
-      "blocks_sampled": 3750,
-      "coverage_pct": 0.28,
-      "unique_payers": 707,
-      "classified_payers": 176,
-      "total_payments": 2395,
-      "classified_payments": 1637,
-      "total_usdc_volume": 89.8288,
+      "blocks_sampled": 316,
+      "coverage_pct": 0.02,
+      "unique_payers": 232,
+      "classified_payers": 30,
+      "total_payments": 1614,
+      "classified_payments": 1387,
+      "total_usdc_volume": 83.7197,
       "payer_counts": {
-        "operator_test": 13,
-        "human": 17,
-        "agent": 75,
-        "script": 71,
-        "insufficient_data": 531
+        "operator_test": 0,
+        "human": 0,
+        "agent": 6,
+        "script": 24,
+        "insufficient_data": 202
       },
       "payer_shares_all": {
-        "operator_test": 0.0184,
-        "human": 0.024,
-        "agent": 0.1061,
-        "script": 0.1004,
-        "insufficient_data": 0.7511
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0259,
+        "script": 0.1034,
+        "insufficient_data": 0.8707
       },
       "payer_shares_classified": {
-        "operator_test": 0.0739,
-        "human": 0.0966,
-        "agent": 0.4261,
-        "script": 0.4034
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.2,
+        "script": 0.8
       },
       "settlement_counts": {
-        "operator_test": 19,
-        "human": 54,
-        "agent": 372,
-        "script": 1192,
-        "insufficient_data": 758
+        "operator_test": 0,
+        "human": 0,
+        "agent": 34,
+        "script": 1353,
+        "insufficient_data": 227
       },
       "settlement_shares_all": {
-        "operator_test": 0.0079,
-        "human": 0.0225,
-        "agent": 0.1553,
-        "script": 0.4977,
-        "insufficient_data": 0.3165
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0211,
+        "script": 0.8383,
+        "insufficient_data": 0.1406
       },
       "settlement_shares_classified": {
-        "operator_test": 0.0116,
-        "human": 0.033,
-        "agent": 0.2272,
-        "script": 0.7282
+        "operator_test": 0.0,
+        "human": 0.0,
+        "agent": 0.0245,
+        "script": 0.9755
       },
-      "method": "15\u00d7250 stratified blocks, heuristic v2.0.0",
-      "heuristic_version": "2.0.0"
+      "method": "15\u00d740s stratified windows, heuristic v2.0.0",
+      "heuristic_version": "2.0.0",
+      "timestamp_source": "block_header",
+      "seconds_sampled": 602
     },
     "2026-09": {
       "month": "2026-09",
       "is_partial": false,
-      "blocks_sampled": 3750,
-      "coverage_pct": 0.29,
-      "unique_payers": 461,
-      "classified_payers": 99,
-      "total_payments": 1849,
-      "classified_payments": 1414,
-      "total_usdc_volume": 64.4256,
+      "blocks_sampled": 316,
+      "coverage_pct": 0.02,
+      "unique_payers": 163,
+      "classified_payers": 29,
+      "total_payments": 397,
+      "classified_payments": 243,
+      "total_usdc_volume": 91.4961,
       "payer_counts": {
-        "operator_test": 16,
-        "human": 8,
-        "agent": 21,
-        "script": 54,
-        "insufficient_data": 362
+        "operator_test": 0,
+        "human": 4,
+        "agent": 10,
+        "script": 15,
+        "insufficient_data": 134
       },
       "payer_shares_all": {
-        "operator_test": 0.0347,
-        "human": 0.0174,
-        "agent": 0.0456,
-        "script": 0.1171,
-        "insufficient_data": 0.7852
+        "operator_test": 0.0,
+        "human": 0.0245,
+        "agent": 0.0613,
+        "script": 0.092,
+        "insufficient_data": 0.8221
       },
       "payer_shares_classified": {
-        "operator_test": 0.1616,
-        "human": 0.0808,
-        "agent": 0.2121,
-        "script": 0.5455
+        "operator_test": 0.0,
+        "human": 0.1379,
+        "agent": 0.3448,
+        "script": 0.5172
       },
       "settlement_counts": {
-        "operator_test": 24,
-        "human": 25,
-        "agent": 128,
-        "script": 1237,
-        "insufficient_data": 435
+        "operator_test": 0,
+        "human": 12,
+        "agent": 51,
+        "script": 180,
+        "insufficient_data": 154
       },
       "settlement_shares_all": {
-        "operator_test": 0.013,
-        "human": 0.0135,
-        "agent": 0.0692,
-        "script": 0.669,
-        "insufficient_data": 0.2353
+        "operator_test": 0.0,
+        "human": 0.0302,
+        "agent": 0.1285,
+        "script": 0.4534,
+        "insufficient_data": 0.3879
       },
       "settlement_shares_classified": {
-        "operator_test": 0.017,
-        "human": 0.0177,
-        "agent": 0.0905,
-        "script": 0.8748
+        "operator_test": 0.0,
+        "human": 0.0494,
+        "agent": 0.2099,
+        "script": 0.7407
       },
-      "method": "15\u00d7250 stratified blocks, heuristic v2.0.0",
-      "heuristic_version": "2.0.0"
+      "method": "15\u00d740s stratified windows, heuristic v2.0.0",
+      "heuristic_version": "2.0.0",
+      "timestamp_source": "block_header",
+      "seconds_sampled": 602
     },
     "2026-10": {
       "month": "2026-10",
       "is_partial": false,
-      "blocks_sampled": 3750,
-      "coverage_pct": 0.28,
-      "unique_payers": 597,
-      "classified_payers": 124,
-      "total_payments": 2175,
-      "classified_payments": 1598,
-      "total_usdc_volume": 106.8429,
+      "blocks_sampled": 316,
+      "coverage_pct": 0.02,
+      "unique_payers": 260,
+      "classified_payers": 63,
+      "total_payments": 1119,
+      "classified_payments": 877,
+      "total_usdc_volume": 121.8396,
       "payer_counts": {
-        "operator_test": 15,
-        "human": 6,
-        "agent": 38,
-        "script": 65,
-        "insufficient_data": 473
+        "operator_test": 0,
+        "human": 1,
+        "agent": 18,
+        "script": 44,
+        "insufficient_data": 197
       },
       "payer_shares_all": {
-        "operator_test": 0.0251,
-        "human": 0.0101,
-        "agent": 0.0637,
-        "script": 0.1089,
-        "insufficient_data": 0.7923
+        "operator_test": 0.0,
+        "human": 0.0038,
+        "agent": 0.0692,
+        "script": 0.1692,
+        "insufficient_data": 0.7577
       },
       "payer_shares_classified": {
-        "operator_test": 0.121,
-        "human": 0.0484,
-        "agent": 0.3065,
-        "script": 0.5242
+        "operator_test": 0.0,
+        "human": 0.0159,
+        "agent": 0.2857,
+        "script": 0.6984
       },
       "settlement_counts": {
-        "operator_test": 23,
-        "human": 20,
-        "agent": 169,
-        "script": 1386,
-        "insufficient_data": 577
+        "operator_test": 0,
+        "human": 3,
+        "agent": 129,
+        "script": 745,
+        "insufficient_data": 242
       },
       "settlement_shares_all": {
-        "operator_test": 0.0106,
-        "human": 0.0092,
-        "agent": 0.0777,
-        "script": 0.6372,
-        "insufficient_data": 0.2653
+        "operator_test": 0.0,
+        "human": 0.0027,
+        "agent": 0.1153,
+        "script": 0.6658,
+        "insufficient_data": 0.2163
       },
       "settlement_shares_classified": {
-        "operator_test": 0.0144,
-        "human": 0.0125,
-        "agent": 0.1058,
-        "script": 0.8673
+        "operator_test": 0.0,
+        "human": 0.0034,
+        "agent": 0.1471,
+        "script": 0.8495
       },
-      "method": "15\u00d7250 stratified blocks, heuristic v2.0.0",
-      "heuristic_version": "2.0.0"
+      "method": "15\u00d740s stratified windows, heuristic v2.0.0",
+      "heuristic_version": "2.0.0",
+      "timestamp_source": "block_header",
+      "seconds_sampled": 602
     },
     "2026-11": {
       "month": "2026-11",
       "is_partial": false,
-      "blocks_sampled": 3750,
-      "coverage_pct": 0.29,
-      "unique_payers": 611,
-      "classified_payers": 182,
-      "total_payments": 2271,
-      "classified_payments": 1721,
-      "total_usdc_volume": 44.3483,
+      "blocks_sampled": 12314,
+      "coverage_pct": 0.12,
+      "unique_payers": 1454,
+      "classified_payers": 487,
+      "total_payments": 7847,
+      "classified_payments": 6556,
+      "total_usdc_volume": 333.3687,
       "payer_counts": {
-        "operator_test": 0,
-        "human": 20,
-        "agent": 36,
-        "script": 126,
-        "insufficient_data": 429
+        "operator_test": 30,
+        "human": 13,
+        "agent": 77,
+        "script": 367,
+        "insufficient_data": 967
       },
       "payer_shares_all": {
-        "operator_test": 0.0,
-        "human": 0.0327,
-        "agent": 0.0589,
-        "script": 0.2062,
-        "insufficient_data": 0.7021
+        "operator_test": 0.0206,
+        "human": 0.0089,
+        "agent": 0.053,
+        "script": 0.2524,
+        "insufficient_data": 0.6651
       },
       "payer_shares_classified": {
-        "operator_test": 0.0,
-        "human": 0.1099,
-        "agent": 0.1978,
-        "script": 0.6923
+        "operator_test": 0.0616,
+        "human": 0.0267,
+        "agent": 0.1581,
+        "script": 0.7536
       },
       "settlement_counts": {
-        "operator_test": 0,
-        "human": 60,
-        "agent": 214,
-        "script": 1447,
-        "insufficient_data": 550
+        "operator_test": 168,
+        "human": 39,
+        "agent": 575,
+        "script": 5774,
+        "insufficient_data": 1291
       },
       "settlement_shares_all": {
-        "operator_test": 0.0,
-        "human": 0.0264,
-        "agent": 0.0942,
-        "script": 0.6372,
-        "insufficient_data": 0.2422
+        "operator_test": 0.0214,
+        "human": 0.005,
+        "agent": 0.0733,
+        "script": 0.7358,
+        "insufficient_data": 0.1645
       },
       "settlement_shares_classified": {
-        "operator_test": 0.0,
-        "human": 0.0349,
-        "agent": 0.1243,
-        "script": 0.8408
+        "operator_test": 0.0256,
+        "human": 0.0059,
+        "agent": 0.0877,
+        "script": 0.8807
       },
-      "method": "15\u00d7250 stratified blocks, heuristic v2.0.0",
-      "heuristic_version": "2.0.0"
+      "method": "15\u00d7200s stratified windows, heuristic v2.0.0",
+      "heuristic_version": "2.0.0",
+      "timestamp_source": "block_header",
+      "seconds_sampled": 2998
     },
     "2026-12": {
       "month": "2026-12",
       "is_partial": true,
-      "blocks_sampled": 2500,
-      "coverage_pct": 1.15,
-      "unique_payers": 277,
-      "classified_payers": 81,
-      "total_payments": 1527,
-      "classified_payments": 1252,
-      "total_usdc_volume": 22.535,
+      "blocks_sampled": 27511,
+      "coverage_pct": 1.21,
+      "unique_payers": 1526,
+      "classified_payers": 927,
+      "total_payments": 16201,
+      "classified_payments": 15296,
+      "total_usdc_volume": 553.2017,
       "payer_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 19,
-        "script": 62,
-        "insufficient_data": 196
+        "operator_test": 43,
+        "human": 3,
+        "agent": 163,
+        "script": 718,
+        "insufficient_data": 599
       },
       "payer_shares_all": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0686,
-        "script": 0.2238,
-        "insufficient_data": 0.7076
+        "operator_test": 0.0282,
+        "human": 0.002,
+        "agent": 0.1068,
+        "script": 0.4705,
+        "insufficient_data": 0.3925
       },
       "payer_shares_classified": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.2346,
-        "script": 0.7654
+        "operator_test": 0.0464,
+        "human": 0.0032,
+        "agent": 0.1758,
+        "script": 0.7745
       },
       "settlement_counts": {
-        "operator_test": 0,
-        "human": 0,
-        "agent": 86,
-        "script": 1166,
-        "insufficient_data": 275
+        "operator_test": 1175,
+        "human": 13,
+        "agent": 1665,
+        "script": 12443,
+        "insufficient_data": 905
       },
       "settlement_shares_all": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0563,
-        "script": 0.7636,
-        "insufficient_data": 0.1801
+        "operator_test": 0.0725,
+        "human": 0.0008,
+        "agent": 0.1028,
+        "script": 0.768,
+        "insufficient_data": 0.0559
       },
       "settlement_shares_classified": {
-        "operator_test": 0.0,
-        "human": 0.0,
-        "agent": 0.0687,
-        "script": 0.9313
+        "operator_test": 0.0768,
+        "human": 0.0008,
+        "agent": 0.1089,
+        "script": 0.8135
       },
       "method": "MTD rolling sample, heuristic v2.0.0",
-      "heuristic_version": "2.0.0"
+      "heuristic_version": "2.0.0",
+      "timestamp_source": "block_header",
+      "seconds_sampled": 5500
     }
   }
 }

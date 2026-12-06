@@ -44,7 +44,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Cross-platform x402 dataset refresh.")
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--windows-per-day", type=int, default=2)
-    parser.add_argument("--window-blocks", type=int, default=250)
+    parser.add_argument("--window-seconds", type=int, default=500)
     parser.add_argument(
         "--cache-file",
         type=str,
@@ -64,8 +64,8 @@ def main() -> int:
             str(args.days),
             "--windows-per-day",
             str(args.windows_per_day),
-            "--window-blocks",
-            str(args.window_blocks),
+            "--window-seconds",
+            str(args.window_seconds),
             "--out-dir",
             str(stage_dir),
         ]

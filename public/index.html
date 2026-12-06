@@ -56,7 +56,7 @@
         "creator": {
           "@id": "https://cipherhouse-x402-classifier.pages.dev/#organization"
         },
-        "dateModified": "2026-12-06T01:06:41+00:00",
+        "dateModified": "2026-12-06T06:11:21+00:00",
         "isAccessibleForFree": true,
         "license": "https://github.com/cipherhouse-hq/x402-traffic-classifier/blob/main/LICENSE",
         "distribution": [
@@ -100,7 +100,7 @@
         </nav>
       </div>
       <div class="topbar-right">
-        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-06 01:06:41 UTC</div>
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-06 06:11:21 UTC</div>
         <a class="btn-primary" href="/sellers">Top sellers</a>
       </div>
     </div>
@@ -188,7 +188,7 @@
         <div class="chart-tooltip" id="monthlyChartTooltip" hidden></div>
       </div>
       <div class="monthly-mom-row" id="monthlyMomRow"></div>
-      <p class="chart-footnote" id="monthlyChartFootnote">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules (earlier published figures used v1). 6 closed months sample 3,750 Base blocks each (15 &times; 250 stratified); Dec* is month-to-date. Heuristic estimate, not an accusation.</p>
+      <p class="chart-footnote" id="monthlyChartFootnote">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules and block-header timestamps (earlier published figures used v1). 6 closed months sample 15 stratified 200s windows each; Dec* is month-to-date. Heuristic estimate, not an accusation.</p>
     </section>
 
     <section class="data-section">
@@ -318,7 +318,7 @@
       <div class="method-columns">
         <div class="method-block">
           <h3>Stratified Base mainnet sample</h3>
-          <p id="methodDataText">59 windows of 250 blocks (14,750 blocks, 1.14% coverage) across the most recent ~3-day period, matching USDC AuthorizationUsed logs routed through 31 registered x402 facilitators (129 relayer addresses).</p>
+          <p id="methodDataText">Stratified 500s time windows across the rolling 30-day period, resolved to exact Base block headers (no fixed block-time assumption), matching USDC AuthorizationUsed logs routed through registered x402 facilitators.</p>
         </div>
         <div class="method-block">
           <h3>Operator-test bucket (checked first)</h3>

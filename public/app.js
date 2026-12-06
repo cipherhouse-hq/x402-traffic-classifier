@@ -493,8 +493,8 @@
         ? `${fmtMonthShort(partial.month, true, false)} is month-to-date with a smaller sample (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} of ${fmtInt(partial.unique_payers)} classified payer addresses), so its ${partialAgentShare} agent share is provisional, not a confirmed jump.`
         : "";
       footEl.textContent =
-        `Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules (earlier published figures used v1). ` +
-        `${closedCount} closed months sample 3,750 Base blocks each (15 × 250 stratified); ${partialNote} ` +
+        `Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules and block-header timestamps (earlier published figures used v1). ` +
+        `${closedCount} closed months sample 15 stratified 200s windows each; ${partialNote} ` +
         `Heuristic estimate, not an accusation.`;
     }
 
@@ -792,6 +792,17 @@
   }
 
   function renderMethodology() {
+    const meta = (state.dashboard && state.dashboard.meta) || {};
+    const methodDataEl = document.getElementById("methodDataText");
+    if (methodDataEl && meta.windows_sampled) {
+      const winSec = meta.window_seconds || 500;
+      methodDataEl.textContent =
+        `${fmtInt(meta.windows_sampled)} stratified ${winSec}s windows ` +
+        `(${fmtInt(meta.total_blocks_scanned)} blocks, ${meta.coverage_pct}% time coverage) across the rolling ` +
+        `${meta.window_days || 30}-day period using real block-header timestamps, matching USDC AuthorizationUsed logs ` +
+        `routed through ${fmtInt(meta.facilitator_registry_count)} registered x402 facilitators ` +
+        `(${fmtInt(meta.facilitator_address_count)} relayer addresses).`;
+    }
     const tbody = document.getElementById("rulesTableBody");
     if (!tbody) return;
     const rules = state.dashboard.heuristics || [];

@@ -14,10 +14,10 @@ on:
         description: "Stratified windows per day"
         required: false
         default: "2"
-      window_blocks:
-        description: "Blocks per window"
+      window_seconds:
+        description: "Duration in seconds per stratified window"
         required: false
-        default: "250"
+        default: "500"
 
 permissions:
   contents: write
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -49,20 +49,20 @@ jobs:
           path: |
             .cache/window_cache.json
             .cache/funder_cache.json
-          key: x402-cache-v2-${{ github.run_id }}
+          key: x402-cache-v3-${{ github.run_id }}
           restore-keys: |
+            x402-cache-v3-
             x402-cache-v2-
-            x402-window-cache-
 
       - name: Run x402 Base indexer and validate output
         run: |
           DAYS="${{ github.event.inputs.days || '30' }}"
           WPD="${{ github.event.inputs.windows_per_day || '2' }}"
-          WB="${{ github.event.inputs.window_blocks || '250' }}"
+          WS="${{ github.event.inputs.window_seconds || '500' }}"
           python -u scripts/refresh.py \
             --days "$DAYS" \
             --windows-per-day "$WPD" \
-            --window-blocks "$WB" \
+            --window-seconds "$WS" \
             --cache-file .cache/window_cache.json
 
       - name: Run Python unit tests

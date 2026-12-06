@@ -223,6 +223,7 @@ def _rpc_get_transfer_logs(
                 }
             ],
         )
+        time.sleep(0.05)
         return res if isinstance(res, list) else []
     except RuntimeError:
         span = end_b - start_b + 1
@@ -243,14 +244,17 @@ def resolve_operator_test_links(
     min_seller_payers: int = 5,
     cache_path: Path | None = None,
     workers: int = 3,
-    max_seconds: float = 240.0,
+    max_seconds: float = 150.0,
 ) -> dict[str, Any]:
     """Trace USDC funding links for qualifying sellers (`>= min_seller_payers` distinct payers).
 
-    Timeboxed by `max_seconds` and backed by incremental `.cache/funder_cache.json` so daily
-    GitHub Actions runs stay well within free-tier runtime.
+    Timeboxed by `max_seconds` across all scan phases and backed by incremental
+    `.cache/funder_cache.json` so daily GitHub Actions runs stay well within free-tier runtime
+    even at 5 blocks/s (200 ms Base blocks).
     """
-    deadline = time.monotonic() + max_seconds
+    started = time.monotonic()
+    deadline = started + max_seconds
+    timed_out = False
     by_seller_payers: dict[str, set[str]] = defaultdict(set)
     by_payer_sellers: dict[str, set[str]] = defaultdict(set)
     x402_tx_hashes: set[str] = set()
@@ -297,8 +301,12 @@ def resolve_operator_test_links(
             flush=True,
         )
 
-        def _fetch_payto_out(item: tuple[tuple[int, int], list[str]]) -> tuple[tuple[int, int], list[str], dict[str, set[str]]]:
+        def _fetch_payto_out(
+            item: tuple[tuple[int, int], list[str]],
+        ) -> tuple[tuple[int, int], list[str], dict[str, set[str]], bool]:
             (cs, ce), pts = item
+            if time.monotonic() >= deadline:
+                return (cs, ce), pts, {}, False
             logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in pts], None, cs, ce)
             found: dict[str, set[str]] = defaultdict(set)
             for lg in logs:
@@ -308,10 +316,13 @@ def resolve_operator_test_links(
                     to = _unpad_topic_addr(topics[2])
                     if frm and to and to != ZERO_ADDRESS:
                         found[frm].add(to)
-            return (cs, ce), pts, found
+            return (cs, ce), pts, found, True
 
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            for (cs, ce), pts, found in ex.map(_fetch_payto_out, list(payto_missing_chunks.items())):
+            for (cs, ce), pts, found, completed in ex.map(_fetch_payto_out, list(payto_missing_chunks.items())):
+                if not completed:
+                    timed_out = True
+                    continue
                 for pt in pts:
                     rec = payto_out_cache.setdefault(pt, {"ranges": [], "recipients": []})
                     merged_rec = set(rec.get("recipients", [])) | found.get(pt, set())
@@ -337,8 +348,12 @@ def resolve_operator_test_links(
             flush=True,
         )
 
-        def _fetch_payer_in(item: tuple[tuple[int, int], list[str]]) -> tuple[tuple[int, int], list[str], dict[str, set[str]]]:
+        def _fetch_payer_in(
+            item: tuple[tuple[int, int], list[str]],
+        ) -> tuple[tuple[int, int], list[str], dict[str, set[str]], bool]:
             (cs, ce), prs = item
+            if time.monotonic() >= deadline:
+                return (cs, ce), prs, {}, False
             logs = _rpc_get_transfer_logs(rpc, None, [_pad_addr(a) for a in prs], cs, ce)
             found: dict[str, set[str]] = defaultdict(set)
             for lg in logs:
@@ -348,10 +363,13 @@ def resolve_operator_test_links(
                     to = _unpad_topic_addr(topics[2])
                     if frm and to and frm != ZERO_ADDRESS:
                         found[to].add(frm)
-            return (cs, ce), prs, found
+            return (cs, ce), prs, found, True
 
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            for (cs, ce), prs, found in ex.map(_fetch_payer_in, jobs):
+            for (cs, ce), prs, found, completed in ex.map(_fetch_payer_in, jobs):
+                if not completed:
+                    timed_out = True
+                    continue
                 for pr in prs:
                     rec = payer_inc_cache.setdefault(pr, {"ranges": [], "funders": []})
                     merged_f = set(rec.get("funders", [])) | found.get(pr, set())
@@ -427,6 +445,7 @@ def resolve_operator_test_links(
         with ThreadPoolExecutor(max_workers=workers) as ex:
             for (cs, ce), fs, pts, hits, completed in ex.map(_fetch_f2p, f2p_jobs):
                 if not completed:
+                    timed_out = True
                     continue
                 raw_hits.extend(hits)
                 for pt in pts:
@@ -440,7 +459,7 @@ def resolve_operator_test_links(
         # Verify hit txs are genuine non-x402 funding transfers (not facilitator EIP-3009 settlements)
         if raw_hits:
             unique_hit_txs = sorted({txh for _, _, txh in raw_hits if txh})
-            rcpts = rpc.batch([("eth_getTransactionReceipt", [h]) for h in unique_hit_txs], chunk_size=25, workers=2)
+            rcpts = rpc.batch([("eth_getTransactionReceipt", [h]) for h in unique_hit_txs], chunk_size=30, workers=2)
             rcpt_by_tx = {h: r for h, r in zip(unique_hit_txs, rcpts) if isinstance(r, dict)}
             for frm, to, txh in raw_hits:
                 rcpt = rcpt_by_tx.get(txh)
@@ -480,7 +499,7 @@ def resolve_operator_test_links(
 
     uncached_nonces = sorted(a for a in candidate_check_nonces if a not in nonce_cache)
     if uncached_nonces:
-        res_nonces = rpc.batch([("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces], chunk_size=40, workers=2)
+        res_nonces = rpc.batch([("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces], chunk_size=50, workers=2)
         for a, nhex in zip(uncached_nonces, res_nonces):
             nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
 
@@ -525,10 +544,11 @@ def resolve_operator_test_links(
         if m is not None:
             matches[pr] = m
 
+    elapsed_sec = round(time.monotonic() - started, 2)
     print(
-        f"[funding] Operator-test trace complete: {len(matches)} matched payers across "
-        f"{len(qualifying_sellers)} qualifying sellers ({len(scope_payers)} payers checked, "
-        f"{high_nonce_count} high-nonce CEX/router funders excluded).",
+        f"[funding] Operator-test trace complete in {elapsed_sec:.1f}s{' (timeboxed)' if timed_out else ''}: "
+        f"{len(matches)} matched payers across {len(qualifying_sellers)} qualifying sellers "
+        f"({len(scope_payers)} payers checked, {high_nonce_count} high-nonce CEX/router funders excluded).",
         flush=True,
     )
     return {
@@ -536,4 +556,6 @@ def resolve_operator_test_links(
         "scope_sellers": len(qualifying_sellers),
         "scope_payers": len(scope_payers),
         "excluded_high_nonce": high_nonce_count,
+        "elapsed_sec": elapsed_sec,
+        "timed_out": timed_out,
     }

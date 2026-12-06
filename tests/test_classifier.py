@@ -10,7 +10,7 @@ from src.classifier import (
     extract_payer_features,
     hour_spread_threshold,
 )
-from src.indexer import build_sampling_windows, compute_covered_utc_hours
+from src.indexer import build_time_sampling_windows, compute_covered_utc_hours
 
 
 def _make_settlements(
@@ -109,15 +109,14 @@ class TestClassifier(unittest.TestCase):
         self.assertEqual(hour_spread_threshold(3), 3)
 
     def test_hour_spread_fires_on_synthetic_24_7_wallet_under_current_sampling(self):
-        # Current sampling: 30 days, 2 windows/day, 250 blocks/window (60 windows total)
-        latest_block = 40_000_000
+        # Current sampling: 30 days, 2 windows/day, 500s/window (60 windows total)
         latest_ts = 1764720000  # 2025-12-03T00:00:00Z (clean hour boundary -> 8 distinct UTC hours covered)
-        windows = build_sampling_windows(latest_block, days=30, windows_per_day=2, window_blocks=250)
-        covered_hours = compute_covered_utc_hours([], windows, latest_block, latest_ts)
+        time_windows = build_time_sampling_windows(latest_ts, days=30, windows_per_day=2, window_seconds=500)
+        covered_hours = compute_covered_utc_hours([], window_time_bounds=time_windows)
         self.assertEqual(covered_hours, 8)
 
-        # Synthetic 24/7 wallet pays once inside every sampled window (60 payments across all 8 covered UTC hours)
-        ts = [latest_ts - max(0, latest_block - (s + 100)) * 2 for s, _ in windows]
+        # Synthetic 24/7 wallet pays once inside every sampled window (across all 8 covered UTC hours)
+        ts = [s + 200 for s, _ in time_windows]
         amts = [0.005] * len(ts)
         pts = ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] * len(ts)
         feats = extract_payer_features("0x6" * 20, _make_settlements(ts, amts, pts), "0x", non_x402_tx_count=0)
