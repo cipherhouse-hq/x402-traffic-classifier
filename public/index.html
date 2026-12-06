@@ -117,7 +117,11 @@
         <button type="button" data-metric="volume">USDC volume</button>
       </div>
     </div>
-    <p class="correction-note" id="timingCorrectionNote">Correction, 6 Dec 2026: Base moved from 2-second to 200 ms blocks on 5 Nov 2026 (block 53,556,127). Our earlier window math still assumed 2-second blocks, so figures published before 6 Dec 2026 covered about 3 real days instead of 30. All numbers here are recomputed from block timestamps. Earlier figures: script 71.0% / agent 26.4% / human 2.4% / operator test 0.2% of classified payer addresses; corrected: script 76.5% / agent 17.1% / operator test 3.5% / human 2.9%.</p>
+    <aside class="correction-note" id="timingCorrectionNote" aria-label="Timing correction">
+      <strong class="correction-note-label">Correction · 6 Dec 2026</strong>
+      <p class="correction-note-body">Base moved to 200 ms blocks on 5 Nov 2026 (block 53,556,127), and our window math still assumed 2 s blocks, so figures published before 6 Dec covered about 3 days, not 30. Everything here is recomputed from block timestamps.</p>
+      <p class="correction-note-nums">Payer addresses, before → now: script 71.0 → 76.5 · agent 26.4 → 17.1 · operator test 0.2 → 3.5 · human 2.4 → 2.9 %</p>
+    </aside>
 
     <section class="dashboard-frame" aria-label="Primary metrics and 30-day chart">
       <div class="stats-strip">
@@ -154,12 +158,12 @@
           <div class="stat-sub" id="kpiVolumeSub">Avg $0.0222 per tx</div>
         </div>
         <div class="stat-cell">
-          <div class="stat-label">Agent tx share</div>
+          <div class="stat-label">Agent share of payments</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiAgentShare">10.8%</span>
+            <span class="stat-value" id="kpiAgentShare">8.7%</span>
             <span class="stat-spark" id="sparkAgent"></span>
           </div>
-          <div class="stat-sub" id="kpiAgentSub">143 agent · 1 operator test · 13 human</div>
+          <div class="stat-sub" id="kpiAgentSub">417 agent · 86 operator test · 70 human</div>
         </div>
       </div>
 

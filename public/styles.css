@@ -212,6 +212,8 @@ main {
   align-items: baseline;
   gap: 14px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 h1 {
@@ -228,14 +230,37 @@ h1 {
   margin: 0;
   font-size: var(--t-sm);
   color: var(--ink-muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .correction-note {
   margin: 0 0 18px;
+  padding-left: 12px;
+  border-left: 2px solid var(--ink-muted);
   font-size: var(--t-sm);
   line-height: 1.5;
   color: var(--ink-muted);
-  max-width: 78ch;
+  max-width: min(86ch, 100%);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.correction-note-label {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+
+.correction-note-body {
+  margin: 0 0 4px;
+}
+
+.correction-note-nums {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
 }
 
 .segmented {
@@ -289,6 +314,9 @@ h1 {
 
 .stat-cell {
   padding: 14px 16px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .stat-cell + .stat-cell {
@@ -962,7 +990,13 @@ h2 {
 @media (max-width: 1024px) {
   .split-grid,
   .method-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split-grid > *,
+  .method-columns > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .stats-strip {
@@ -992,7 +1026,7 @@ h2 {
   .topbar-right {
     width: 100%;
     justify-content: space-between;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
@@ -1014,6 +1048,11 @@ h2 {
 
   .stat-cell {
     padding: 10px 10px 10px 0;
+  }
+
+  .stat-value {
+    white-space: nowrap;
+    font-size: clamp(18px, 5vw, 24px);
   }
 
   .stat-cell + .stat-cell {

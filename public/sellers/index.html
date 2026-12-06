@@ -65,7 +65,11 @@
         </div>
       </div>
     </div>
-    <p class="correction-note" id="timingCorrectionNote">Correction, 6 Dec 2026: Base moved from 2-second to 200 ms blocks on 5 Nov 2026 (block 53,556,127). Our earlier window math still assumed 2-second blocks, so figures published before 6 Dec 2026 covered about 3 real days instead of 30. All numbers here are recomputed from block timestamps. Earlier figures: script 71.0% / agent 26.4% / human 2.4% / operator test 0.2% of classified payer addresses; corrected: script 76.5% / agent 17.1% / operator test 3.5% / human 2.9%.</p>
+    <aside class="correction-note" id="timingCorrectionNote" aria-label="Timing correction">
+      <strong class="correction-note-label">Correction · 6 Dec 2026</strong>
+      <p class="correction-note-body">Base moved to 200 ms blocks on 5 Nov 2026 (block 53,556,127), and our window math still assumed 2 s blocks, so figures published before 6 Dec covered about 3 days, not 30. Everything here is recomputed from block timestamps.</p>
+      <p class="correction-note-nums">Payer addresses, before → now: script 71.0 → 76.5 · agent 26.4 → 17.1 · operator test 0.2 → 3.5 · human 2.4 → 2.9 %</p>
+    </aside>
 
     <section class="dashboard-frame" aria-label="Seller ranking summary">
       <div class="stats-strip cols-4">

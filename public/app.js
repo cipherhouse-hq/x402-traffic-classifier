@@ -235,15 +235,18 @@
           { id: "insufficient_data", k: "insufficient_data_payments", share: totals.classes.insufficient_data.payments / Math.max(1, totals.total_payments) },
         ];
 
+    const shareUnitLabel = isVol ? "of USDC" : "of payments";
     if (phoneStrip) {
-      phoneStrip.innerHTML = keys
-        .slice()
-        .reverse()
-        .map(
-          (s) =>
-            `<span class="class-label class-${s.id}"><span class="swatch swatch-${s.id}"></span>${CLASS_META[s.id].label} ${fmtPct(s.share)}</span>`
-        )
-        .join("");
+      phoneStrip.innerHTML =
+        `<span class="muted-pct">Share ${shareUnitLabel}:</span>` +
+        keys
+          .slice()
+          .reverse()
+          .map(
+            (s) =>
+              `<span class="class-label class-${s.id}"><span class="swatch swatch-${s.id}"></span>${CLASS_META[s.id].label} ${fmtPct(s.share)}</span>`
+          )
+          .join("");
     }
 
     const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
@@ -268,7 +271,17 @@
     });
 
     const maxY = Math.max(...stacked.map((d) => d.total), 1);
-    const niceStep = isVol ? (maxY > 80 ? 25 : 10) : maxY > 500 ? 200 : 100;
+    const niceStep = isVol
+      ? maxY > 800
+        ? 250
+        : maxY > 80
+          ? 25
+          : 10
+      : maxY > 2500
+        ? 1000
+        : maxY > 500
+          ? 200
+          : 100;
     const yTop = Math.ceil(maxY / niceStep) * niceStep;
 
     const xAt = (i) => margin.left + (stacked.length > 1 ? (i / (stacked.length - 1)) * plotW : 0);
@@ -342,14 +355,18 @@
         }
       }
       const xEnd = W - margin.right;
-      rightLabels = rawLabels
-        .map((lb) => {
-          const swatchFill = lb.id === "insufficient_data" ? "url(#hatch-insuff-dark)" : lb.color;
-          return `<line x1="${xEnd}" y1="${lb.targetY.toFixed(1)}" x2="${xEnd + 10}" y2="${lb.y.toFixed(1)}" stroke="#4A4740" stroke-width="1" />
+      const legendHeaderY = Math.max(12, rawLabels[0].y - 20);
+      const legendHeader = `<text x="${xEnd + 14}" y="${legendHeaderY.toFixed(1)}" fill="#8A857A" font-size="11" font-weight="500" font-family="Instrument Sans, sans-serif">Share ${shareUnitLabel}</text>`;
+      rightLabels =
+        legendHeader +
+        rawLabels
+          .map((lb) => {
+            const swatchFill = lb.id === "insufficient_data" ? "url(#hatch-insuff-dark)" : lb.color;
+            return `<line x1="${xEnd}" y1="${lb.targetY.toFixed(1)}" x2="${xEnd + 10}" y2="${lb.y.toFixed(1)}" stroke="#4A4740" stroke-width="1" />
             <rect x="${xEnd + 14}" y="${(lb.y - 5).toFixed(1)}" width="8" height="8" fill="${swatchFill}" stroke="${lb.id === "insufficient_data" ? "#6E6A61" : "none"}" />
             <text x="${xEnd + 27}" y="${(lb.y + 3).toFixed(1)}" fill="${lb.ink}" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${lb.text}</text>`;
-        })
-        .join("");
+          })
+          .join("");
     }
 
     const hitRects = stacked
