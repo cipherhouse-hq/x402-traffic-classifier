@@ -15,7 +15,7 @@
     payers: [],
     sellersByAddr: new Map(),
     metric: "payments",
-    monthlyMetric: "settlements",
+    monthlyMetric: "payers",
     classFilter: "all",
     facilitatorFilter: "all",
     searchQuery: "",
@@ -499,6 +499,58 @@
         : "Monthly share of all sampled Base x402 settlements by behavioural class";
     }
 
+    const takeawayEl = document.getElementById("monthlyTrendTakeaway");
+    const octNoteEl = document.getElementById("monthlyOctNote");
+    if (takeawayEl) {
+      const octM = months.find((m) => m.month === "2026-10");
+      const sepM = months.find((m) => m.month === "2026-09");
+      const novM = months.find((m) => m.month === "2026-11");
+      const octRealDip =
+        octM &&
+        sepM &&
+        novM &&
+        !intervalsOverlap(
+          getMonthCi95(octM, "agent", "payer_shares_classified"),
+          getMonthCi95(sepM, "agent", "payer_shares_classified")
+        ) &&
+        !intervalsOverlap(
+          getMonthCi95(octM, "agent", "payer_shares_classified"),
+          getMonthCi95(novM, "agent", "payer_shares_classified")
+        );
+      const nonOctPayerAgent = months
+        .filter((m) => m.month !== "2026-10")
+        .map((m) => Number((m.payer_shares_classified || {}).agent || 0) * 100);
+      const pMin = nonOctPayerAgent.length ? Math.round(Math.min(...nonOctPayerAgent)) : 18;
+      const pMax = nonOctPayerAgent.length ? Math.round(Math.max(...nonOctPayerAgent)) : 20;
+      const octAgentPct = octM ? (Number((octM.payer_shares_classified || {}).agent || 0) * 100).toFixed(1) : "9.1";
+      const stlAgentVals = months.map((m) => Number((m.settlement_shares_all || {}).agent || 0) * 100);
+      const sMin = stlAgentVals.length ? Math.min(...stlAgentVals).toFixed(1) : "1.0";
+      const sMax = stlAgentVals.length ? Math.max(...stlAgentVals).toFixed(1) : "11.2";
+
+      if (isPayers) {
+        const octClause = octRealDip
+          ? `Oct lower at ${octAgentPct}%, outside Sep and Nov intervals`
+          : `Oct ${octAgentPct}%, within sampling intervals`;
+        takeawayEl.textContent =
+          `Agent-like payer addresses: ${pMin}–${pMax}% in most months (${octClause}); no clear month-to-month trend. ` +
+          `Agent share of settlements ranges ${sMin}–${sMax}% with wide intervals, so a rise since Sep is suggested, not established.`;
+        if (octNoteEl) {
+          if (octRealDip) {
+            octNoteEl.textContent =
+              "Oct difference: 142 of 336 script-like payers (42%) sent fixed $0.02 payments to one seller (AX1 Console / Q Verdict).";
+            octNoteEl.hidden = false;
+          } else {
+            octNoteEl.hidden = true;
+          }
+        }
+      } else {
+        takeawayEl.textContent =
+          `Agent share of settlements ranges ${sMin}–${sMax}% with wide payer-clustered intervals, so a rise since Sep is suggested, not established. ` +
+          `Payer-address share stays near ${pMin}–${pMax}% in most months (Oct ${octAgentPct}%).`;
+        if (octNoteEl) octNoteEl.hidden = true;
+      }
+    }
+
     const latest = months[months.length - 1];
     const latestShares = latest[sharesKey] || {};
     if (phoneStrip) {
@@ -532,10 +584,12 @@
           .reverse()
           .map((id) => {
             const ciKey = id === "insufficient_data" ? sharesKey : tableSharesKey;
+            const curVal = (latest[ciKey] || {})[id];
+            const prevVal = (prevM[ciKey] || {})[id];
             const curCi = getMonthCi95(latest, id, ciKey);
             const prevCi = getMonthCi95(prevM, id, ciKey);
             const overlapTag = intervalsOverlap(curCi, prevCi) ? `<span class="ci-range">&nbsp;(intervals overlap)</span>` : "";
-            return `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(latestShares[id], prevShares[id])}${overlapTag}</span>`;
+            return `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(curVal, prevVal)}${overlapTag}</span>`;
           })
           .join("");
         momRow.innerHTML = `<span class="monthly-mom-label">vs prior month (${esc(curLbl)} vs ${esc(prevLbl)}):</span>${itemsHtml}`;
