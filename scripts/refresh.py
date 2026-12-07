@@ -26,6 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.seller_pages import generate_seller_assets
+from src.weekly import generate_weekly_assets
 
 
 def format_utc_label(iso_str: str) -> str:
@@ -106,6 +107,12 @@ def main() -> int:
 
         seller_assets = generate_seller_assets(sellers_obj, ROOT / "public")
 
+        staged_weekly = stage_dir / "weekly_source.json"
+        weekly_res = {"written": [], "skipped_frozen": [], "total_weeks": 0}
+        if staged_weekly.exists():
+            weekly_source = json.loads(staged_weekly.read_text(encoding="utf-8"))
+            weekly_res = generate_weekly_assets(weekly_source, ROOT / "public")
+
         for html_path in (ROOT / "public" / "index.html", ROOT / "public" / "sellers" / "index.html"):
             if html_path.exists():
                 html = html_path.read_text(encoding="utf-8")
@@ -125,7 +132,8 @@ def main() -> int:
         print(
             f"[refresh] Promoted verified dataset: {unique_payers} payers, {total_payments} payments, "
             f"${dash_obj['totals']['total_usdc_volume']} USDC, {len(sellers_obj['sellers'])} ranked sellers, "
-            f"{len(seller_assets['pages'])} seller pages & badges "
+            f"{len(seller_assets['pages'])} seller pages & badges, "
+            f"weekly written={weekly_res['written']} frozen={weekly_res['skipped_frozen']} "
             f"(Data as of {generated_at_label}) in {elapsed:.1f}s.",
             flush=True,
         )

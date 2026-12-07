@@ -27,6 +27,8 @@ export async function onRequestGet(context) {
     badgeLoadsBot,
     badgeClicksHuman,
     badgeClicksBot,
+    weeklyViewsHuman,
+    weeklyViewsBot,
   ] = await Promise.all([
     readInt("visits_human"),
     readInt("visits_bot"),
@@ -43,6 +45,8 @@ export async function onRequestGet(context) {
     readInt("badge_loads_bot"),
     readInt("badge_clicks_human"),
     readInt("badge_clicks_bot"),
+    readInt("weekly_views_human"),
+    readInt("weekly_views_bot"),
   ]);
 
   const body = {
@@ -62,6 +66,8 @@ export async function onRequestGet(context) {
     badge_loads_bot: badgeLoadsBot,
     badge_clicks_human: badgeClicksHuman,
     badge_clicks_bot: badgeClicksBot,
+    weekly_views_human: weeklyViewsHuman,
+    weekly_views_bot: weeklyViewsBot,
     metrics_env: preview ? "preview-readonly" : "production",
     storage: kv ? "kv" : "unbound",
   };

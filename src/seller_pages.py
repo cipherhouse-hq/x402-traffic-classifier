@@ -277,6 +277,7 @@ def render_seller_page_html(
         <nav class="site-nav" aria-label="Primary">
           <a class="nav-link" href="/">Payer overview</a>
           <a class="nav-link active" href="/sellers">Top sellers</a>
+          <a class="nav-link" href="/weekly/">Weekly</a>
         </nav>
       </div>
       <div class="topbar-right">

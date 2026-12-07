@@ -95,6 +95,7 @@ async function fetchRemoteData(filename) {
 
 const SELLER_PAGE_RE = /^\/seller\/0x[a-f0-9]{40}\/?(?:index\.html)?$/i;
 const BADGE_SVG_RE = /^\/badge\/0x[a-f0-9]{40}\.svg$/i;
+const WEEKLY_PAGE_RE = /^\/weekly(?:\/(?:\d{4}-\d{2}\/?)?)?(?:index\.html)?$/i;
 
 export async function onRequest(context) {
   const { request, env, next } = context;
@@ -106,6 +107,7 @@ export async function onRequest(context) {
   const isSellersPath = path === "/sellers" || path === "/sellers/" || path === "/sellers/index.html";
   const isSellerPagePath = SELLER_PAGE_RE.test(path);
   const isBadgePath = BADGE_SVG_RE.test(path);
+  const isWeeklyPagePath = WEEKLY_PAGE_RE.test(path);
   const isDataPath =
     path === "/data/dashboard.json" || path === "/data/payers.json" || path === "/data/sellers.json";
 
@@ -128,6 +130,9 @@ export async function onRequest(context) {
       if (ref === "badge" || ref.startsWith("badge_")) {
         schedule(incrementCounter(env.METRICS_KV, isBot ? "badge_clicks_bot" : "badge_clicks_human"));
       }
+    } else if (isWeeklyPagePath) {
+      const { isBot } = classifyTraffic(request);
+      schedule(incrementCounter(env.METRICS_KV, isBot ? "weekly_views_bot" : "weekly_views_human"));
     } else if (isHomePath || isSellersPath || isDataPath) {
       const { isBot } = classifyTraffic(request);
       if (isHomePath) {

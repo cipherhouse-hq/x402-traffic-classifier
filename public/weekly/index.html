@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weekly x402 on Base snapshots — CipherHouse</title>
+  <meta name="description" content="Weekly Base mainnet x402 settlement snapshots: script-like payment share, top-3 seller concentration, and USDC volume breakdown with verifiable JSON." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://cipherhouse-x402-classifier.pages.dev/weekly/" />
+  <meta property="og:title" content="Weekly x402 on Base snapshots — CipherHouse" />
+  <meta property="og:description" content="Weekly Base mainnet x402 settlement snapshots: script-like payment share, top-3 seller concentration, and USDC volume breakdown with verifiable JSON." />
+  <meta property="og:image" content="https://cipherhouse-x402-classifier.pages.dev/weekly/2026-49/chart.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Weekly x402 on Base snapshots — CipherHouse" />
+  <meta name="twitter:description" content="Weekly Base mainnet x402 settlement snapshots: script-like payment share, top-3 seller concentration, and USDC volume breakdown with verifiable JSON." />
+  <meta name="twitter:image" content="https://cipherhouse-x402-classifier.pages.dev/weekly/2026-49/chart.png" />
+  <link rel="canonical" href="https://cipherhouse-x402-classifier.pages.dev/weekly/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container topbar">
+      <div class="topbar-left">
+        <a class="wordmark" href="/">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <rect x="1" y="1" width="5" height="5" fill="#E0963E" />
+            <rect x="8" y="1" width="5" height="5" fill="#6A8242" />
+            <rect x="1" y="8" width="5" height="5" fill="#B2C0CC" />
+            <rect x="8" y="8" width="5" height="5" fill="#6E6A61" />
+          </svg>
+          <span>CipherHouse</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="/">Payer overview</a>
+          <a class="nav-link" href="/sellers">Top sellers</a>
+          <a class="nav-link active" href="/weekly/" aria-current="page">Weekly</a>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-07 01:32:32 UTC</div>
+        <a class="btn-primary" href="/weekly/2026-49/">Latest: 2026-49</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="context-bar">
+      <div class="context-title">
+        <h1>x402 on Base &mdash; Weekly snapshots</h1>
+        <p class="context-summary">
+          One checkable snapshot per ISO week from Base mainnet EIP-3009 USDC settlements. Past completed weeks stay frozen.
+        </p>
+      </div>
+    </div>
+
+    <section class="data-section" aria-label="Weekly snapshots archive">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ISO week</th>
+              <th>Dates (UTC)</th>
+              <th class="num">Script % (cls.)</th>
+              <th class="num">Top-3 sellers</th>
+              <th class="num">Script USDC %</th>
+              <th class="num">Settlements</th>
+              <th class="num">Coverage</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono"><a href="/weekly/2026-49/"><strong>2026-49</strong></a></td>
+              <td>2026-11-30 &ndash; 2026-12-06</td>
+              <td class="num">87.0%</td>
+              <td class="num">73.1%</td>
+              <td class="num">51.6%</td>
+              <td class="num">19,477</td>
+              <td class="num">1.16%</td>
+              <td>Frozen &middot; <a href="/weekly/2026-49/data.json" target="_blank" rel="noopener">JSON</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="method-note">
+        Estimates from published heuristics, not identities. Every weekly page publishes its exact sampled block headers and checkable JSON rows.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-row">
+        <span>CipherHouse &mdash; Public onchain analytics for Base x402 settlements</span>
+        <span class="footer-links">
+          <a href="https://github.com/cipherhouse-hq" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://x.com/cipher__house" target="_blank" rel="noopener noreferrer">@cipher__house</a>
+          <a href="https://cipherhouse-hq.github.io/" target="_blank" rel="noopener noreferrer">Hub</a>
+          <a href="https://github.com/cipherhouse-hq/x402-traffic-classifier/issues" target="_blank" rel="noopener noreferrer">Contact</a>
+        </span>
+      </div>
+      <div class="footer-row">
+        <span class="footer-links">
+          <span>Data and API:</span>
+          <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
+          <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
+          <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
+        </span>
+        <span>Base mainnet &middot; USDC EIP-3009 &middot; Heuristic v2.0.0</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

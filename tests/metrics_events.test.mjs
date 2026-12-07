@@ -236,3 +236,71 @@ test("badge loads (human/proxy/bot), seller page views, and badge clicks respect
   const previewMetrics = await previewMetricsResp.json();
   assert.equal(previewMetrics.metrics_env, "preview-readonly");
 });
+
+test("weekly_views_human and weekly_views_bot respect bot filter and preview isolation", async () => {
+  const kv = createMockKv();
+  const pending = [];
+  const waitUntil = (p) => pending.push(p);
+  const next = async () =>
+    new Response("<html><body>weekly</body></html>", {
+      status: 200,
+      headers: { "Content-Type": "text/html" },
+    });
+
+  const prod = "https://cipherhouse-x402-classifier.pages.dev";
+  const preview = "https://preview-weekly.cipherhouse-x402-classifier.pages.dev";
+
+  // Production human visits: index + specific week
+  await middleware({
+    request: new Request(`${prod}/weekly/`, { method: "GET", headers: humanHeaders() }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+  await middleware({
+    request: new Request(`${prod}/weekly/2026-49/`, { method: "GET", headers: humanHeaders() }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // Production bot visit
+  await middleware({
+    request: new Request(`${prod}/weekly/2026-49/`, { method: "GET", headers: botHeaders() }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // Data JSON & chart PNG should not increment weekly_views_human
+  await middleware({
+    request: new Request(`${prod}/weekly/2026-49/data.json`, { method: "GET", headers: humanHeaders() }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+  await middleware({
+    request: new Request(`${prod}/weekly/2026-49/chart.png`, { method: "GET", headers: humanHeaders() }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // Preview host human visit must NOT write KV
+  await middleware({
+    request: new Request(`${preview}/weekly/2026-49/`, { method: "GET", headers: humanHeaders() }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  await Promise.all(pending);
+
+  const metricsResp = await getMetrics({
+    request: new Request(`${prod}/api/metrics`),
+    env: { METRICS_KV: kv },
+  });
+  const metrics = await metricsResp.json();
+  assert.equal(metrics.weekly_views_human, 2);
+  assert.equal(metrics.weekly_views_bot, 1);
+});

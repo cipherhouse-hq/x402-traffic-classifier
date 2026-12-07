@@ -1050,8 +1050,21 @@ def run_index(
     (out_dir / "dashboard.json").write_text(json.dumps(dashboard, indent=2) + "\n", encoding="utf-8")
     (out_dir / "payers.json").write_text(json.dumps(payers_dataset, indent=2) + "\n", encoding="utf-8")
     (out_dir / "sellers.json").write_text(json.dumps(sellers_dataset, indent=2) + "\n", encoding="utf-8")
+
+    from src.weekly import build_weekly_source_from_index
+
+    weekly_source = build_weekly_source_from_index(
+        settlements=settlements,
+        windows=windows,
+        window_time_bounds=window_time_bounds,
+        class_by_payer=class_by_payer,
+        seller_directory=seller_directory,
+        meta=dashboard["meta"],
+    )
+    (out_dir / "weekly_source.json").write_text(json.dumps(weekly_source, indent=2) + "\n", encoding="utf-8")
+
     print(
-        f"[indexer] Wrote dashboard.json, payers.json & sellers.json "
+        f"[indexer] Wrote dashboard.json, payers.json, sellers.json & weekly_source.json "
         f"({total_payers} payers, {total_payments} payments, ${total_volume:,.4f} USDC, "
         f"{len(sellers_dataset['sellers'])} ranked sellers >= {DEFAULT_MIN_PAYERS} payers)"
     )

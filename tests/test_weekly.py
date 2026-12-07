@@ -1,0 +1,160 @@
+"""Unit and verification tests for src/weekly.py and generated weekly snapshots."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from PIL import Image
+
+from src.log_parser import Settlement
+from src.weekly import (
+    STANDING_CAVEAT,
+    build_weekly_payload,
+    fmt_pct,
+    generate_weekly_assets,
+    iso_week_bounds_utc,
+    iso_week_key,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def recompute_three_metrics(data: dict) -> dict[str, tuple[float, float, float]]:
+    """Independently recompute the 3 weekly numbers solely from data.json rows."""
+    daily = data["daily_breakdown"]
+    top_sellers = data["top_sellers"]
+
+    script_p = sum(int(r["script_payments"]) for r in daily)
+    classified_p = sum(int(r["classified_payments"]) for r in daily)
+    total_p = sum(int(r["total_payments"]) for r in daily)
+
+    top3_p = sum(int(s["settlements"]) for s in top_sellers[:3])
+
+    script_v = round(sum(float(r["script_volume"]) for r in daily), 4)
+    total_v = round(sum(float(r["total_volume"]) for r in daily), 4)
+
+    return {
+        "script_payment_share": (round(script_p / classified_p, 4) if classified_p else 0.0, script_p, classified_p),
+        "top3_seller_settlement_share": (round(top3_p / total_p, 4) if total_p else 0.0, top3_p, total_p),
+        "script_usdc_share": (round(script_v / total_v, 4) if total_v else 0.0, script_v, total_v),
+    }
+
+
+class TestWeeklyGenerator(unittest.TestCase):
+    def test_iso_week_helpers(self) -> None:
+        self.assertEqual(iso_week_key(datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc)), "2026-49")
+        self.assertEqual(iso_week_key(datetime(2026, 12, 6, 15, 0, tzinfo=timezone.utc)), "2026-49")
+        self.assertEqual(iso_week_key(datetime(2026, 12, 7, 1, 0, tzinfo=timezone.utc)), "2026-50")
+        s_ts, e_ts, mon, sun = iso_week_bounds_utc("2026-49")
+        self.assertEqual(mon.isoformat(), "2026-11-30")
+        self.assertEqual(sun.isoformat(), "2026-12-06")
+        self.assertEqual(e_ts - s_ts + 1, 7 * 86400)
+
+    def test_build_and_frozen_week_protection(self) -> None:
+        windows = [
+            {
+                "start_block": 64194126,
+                "end_block": 64196626,
+                "blocks": 2501,
+                "start_ts": int(datetime(2026, 11, 30, 9, 0, 0, tzinfo=timezone.utc).timestamp()),
+                "end_ts": int(datetime(2026, 11, 30, 9, 8, 20, tzinfo=timezone.utc).timestamp()),
+                "seconds": 500,
+                "start_utc": "2026-11-30T09:00:00+00:00",
+                "end_utc": "2026-11-30T09:08:20+00:00",
+            },
+            {
+                "start_block": 66894123,
+                "end_block": 66896623,
+                "blocks": 2501,
+                "start_ts": int(datetime(2026, 12, 6, 15, 0, 0, tzinfo=timezone.utc).timestamp()),
+                "end_ts": int(datetime(2026, 12, 6, 15, 8, 20, tzinfo=timezone.utc).timestamp()),
+                "seconds": 500,
+                "start_utc": "2026-12-06T15:00:00+00:00",
+                "end_utc": "2026-12-06T15:08:20+00:00",
+            },
+        ]
+        settlements = [
+            Settlement("0x1", 64194200, windows[0]["start_ts"] + 10, "0xp1", "0xs1", 0.10, "Coinbase CDP", "0xfac", "transferWithAuthorization"),
+            Settlement("0x2", 64194300, windows[0]["start_ts"] + 20, "0xp1", "0xs1", 0.10, "Coinbase CDP", "0xfac", "transferWithAuthorization"),
+            Settlement("0x3", 64194400, windows[0]["start_ts"] + 30, "0xp2", "0xs2", 1.00, "Coinbase CDP", "0xfac", "transferWithAuthorization"),
+            Settlement("0x4", 66894200, windows[1]["start_ts"] + 10, "0xp3", "0xs3", 0.50, "Coinbase CDP", "0xfac", "transferWithAuthorization"),
+            Settlement("0x5", 66894300, windows[1]["start_ts"] + 20, "0xp4", "0xs4", 0.30, "Coinbase CDP", "0xfac", "transferWithAuthorization"),
+        ]
+        class_by_payer = {"0xp1": "script", "0xp2": "agent", "0xp3": "human", "0xp4": "insufficient_data"}
+        meta = {"generated_at": "2026-12-07T01:32:32+00:00", "heuristic_version": "2.0.0"}
+
+        payload = build_weekly_payload("2026-49", windows, settlements, class_by_payer, {}, meta)
+        self.assertEqual(len(payload["metrics"]), 3)
+        self.assertTrue(payload["window"]["is_complete"])
+
+        recomputed = recompute_three_metrics(payload)
+        for m in payload["metrics"]:
+            val, num, den = recomputed[m["id"]]
+            self.assertAlmostEqual(m["value"], val, places=4)
+            self.assertAlmostEqual(m["numerator"], num, places=4)
+            self.assertAlmostEqual(m["denominator"], den, places=4)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pub = Path(tmp)
+            source = {"generated_at": meta["generated_at"], "weeks": {"2026-49": payload}}
+            res1 = generate_weekly_assets(source, pub, target_weeks=["2026-49"])
+            self.assertEqual(res1["written"], ["2026-49"])
+            self.assertEqual(res1["skipped_frozen"], [])
+
+            # Mutate payload and re-run without --force: completed week must stay frozen
+            mutated = json.loads(json.dumps(payload))
+            mutated["finding"] = "SHOULD_NOT_OVERWRITE"
+            source2 = {"generated_at": "2026-12-08T01:32:32+00:00", "weeks": {"2026-49": mutated}}
+            res2 = generate_weekly_assets(source2, pub, target_weeks=["2026-49"])
+            self.assertEqual(res2["written"], [])
+            self.assertEqual(res2["skipped_frozen"], ["2026-49"])
+
+            saved = json.loads((pub / "weekly" / "2026-49" / "data.json").read_text(encoding="utf-8"))
+            self.assertNotEqual(saved["finding"], "SHOULD_NOT_OVERWRITE")
+
+            # Verify PNG dimensions
+            with Image.open(pub / "weekly" / "2026-49" / "chart.png") as img:
+                self.assertEqual(img.size, (1200, 675))
+
+    def test_generated_2026_49_snapshot_matches_data_json_and_brand_rules(self) -> None:
+        wk_dir = ROOT / "public" / "weekly" / "2026-49"
+        if not (wk_dir / "data.json").exists():
+            self.skipTest("public/weekly/2026-49/data.json not generated yet")
+
+        data = json.loads((wk_dir / "data.json").read_text(encoding="utf-8"))
+        html_text = (wk_dir / "index.html").read_text(encoding="utf-8")
+        index_html = (ROOT / "public" / "weekly" / "index.html").read_text(encoding="utf-8")
+
+        # 3 checkable metrics match independent recomputation from data.json rows
+        self.assertEqual(len(data["metrics"]), 3)
+        recomputed = recompute_three_metrics(data)
+        for m in data["metrics"]:
+            val, num, den = recomputed[m["id"]]
+            self.assertAlmostEqual(m["value"], val, places=4, msg=m["id"])
+            self.assertAlmostEqual(m["numerator"], num, places=4, msg=m["id"])
+            self.assertAlmostEqual(m["denominator"], den, places=4, msg=m["id"])
+            self.assertIn(fmt_pct(val, 1), html_text)
+
+        # Block-timestamp window evidence
+        win = data["window"]
+        self.assertEqual(data["meta"]["timestamp_source"], "block_header")
+        self.assertGreater(win["first_block"], 0)
+        self.assertGreater(win["last_block"], win["first_block"])
+        self.assertGreater(win["last_block_timestamp"], win["first_block_timestamp"])
+        self.assertIn(STANDING_CAVEAT, html_text)
+
+        # Brand separation: CipherHouse only
+        for forbidden in ("ratingplay", "quietstack", "albor"):
+            self.assertNotIn(forbidden, html_text.lower())
+            self.assertNotIn(forbidden, index_html.lower())
+
+        # Chart dimensions
+        with Image.open(wk_dir / "chart.png") as img:
+            self.assertEqual(img.size, (1200, 675))
+
+
+if __name__ == "__main__":
+    unittest.main()

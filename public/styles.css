@@ -1139,3 +1139,80 @@ h2 {
     margin-bottom: 4px;
   }
 }
+
+/* Weekly snapshot pages */
+.stats-strip.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.weekly-metric-meta {
+  margin-top: 6px;
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.weekly-metric-links {
+  margin-top: 8px;
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+}
+
+.weekly-finding {
+  margin: 0;
+  max-width: 74ch;
+  font-size: var(--t-base);
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.weekly-chart-figure {
+  margin: 0;
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.weekly-chart-img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.row-total td {
+  border-top: 1px solid var(--hairline-strong);
+  border-bottom: none;
+  background: var(--surface);
+}
+
+.breadcrumb-sep {
+  margin: 0 6px;
+  color: var(--ink-muted);
+}
+
+.active-week {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .stats-strip.cols-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-strip.cols-3 .stat-cell {
+    padding: 12px 0;
+    border-left: none;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .stats-strip.cols-3 .stat-cell:first-child {
+    border-top: none;
+  }
+
+  .stats-strip.cols-3 .stat-cell:nth-child(even) {
+    padding-left: 0;
+    border-left: none;
+  }
+}
