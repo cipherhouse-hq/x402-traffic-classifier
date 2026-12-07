@@ -1140,6 +1140,12 @@ h2 {
   }
 }
 
+.monthly-mom-note {
+  margin: 4px 0 0;
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+}
+
 .monthly-sample-caption {
   margin: 12px 0 6px;
   font-size: var(--t-xs);

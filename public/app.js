@@ -450,8 +450,17 @@
     if (pre && typeof pre.low === "number" && typeof pre.high === "number") return pre;
     const isPayers = sharesKey.startsWith("payer_");
     const counts = (isPayers ? m.payer_counts : m.settlement_counts) || {};
-    const total = isPayers ? Number(m.unique_payers || 0) : Number(m.total_payments || 0);
+    const total = isPayers
+      ? sharesKey === "payer_shares_classified" && cls !== "insufficient_data"
+        ? Number(m.classified_payers || 0)
+        : Number(m.unique_payers || 0)
+      : Number(m.total_payments || 0);
     return wilsonCi95(Number(counts[cls] || 0), total);
+  }
+
+  function intervalsOverlap(a, b) {
+    if (!a || !b) return false;
+    return Math.max(Number(a.low), Number(b.low)) <= Math.min(Number(a.high), Number(b.high));
   }
 
   function fmtMonthShort(ym, isPartial, includeYear) {
@@ -509,7 +518,9 @@
       return `${pp > 0 ? "+" : ""}${pp.toFixed(1)}pp`;
     };
 
+    const tableSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_all";
     const momRow = document.getElementById("monthlyMomRow");
+    const momNote = document.getElementById("monthlyMomNote");
     if (momRow) {
       if (months.length >= 2) {
         const prevM = months[months.length - 2];
@@ -519,15 +530,20 @@
         const itemsHtml = order
           .slice()
           .reverse()
-          .map(
-            (id) =>
-              `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(latestShares[id], prevShares[id])}</span>`
-          )
+          .map((id) => {
+            const ciKey = id === "insufficient_data" ? sharesKey : tableSharesKey;
+            const curCi = getMonthCi95(latest, id, ciKey);
+            const prevCi = getMonthCi95(prevM, id, ciKey);
+            const overlapTag = intervalsOverlap(curCi, prevCi) ? `<span class="ci-range">&nbsp;(intervals overlap)</span>` : "";
+            return `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(latestShares[id], prevShares[id])}${overlapTag}</span>`;
+          })
           .join("");
         momRow.innerHTML = `<span class="monthly-mom-label">vs prior month (${esc(curLbl)} vs ${esc(prevLbl)}):</span>${itemsHtml}`;
         momRow.hidden = false;
+        if (momNote) momNote.hidden = false;
       } else {
         momRow.hidden = true;
+        if (momNote) momNote.hidden = true;
       }
     }
 
@@ -555,7 +571,6 @@
         `${partialLbl} is month-to-date. Heuristic estimate, not an accusation.`;
     }
 
-    const tableSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_all";
     const sampleTbody = document.getElementById("monthlySampleTableBody");
     if (sampleTbody) {
       sampleTbody.innerHTML = months
