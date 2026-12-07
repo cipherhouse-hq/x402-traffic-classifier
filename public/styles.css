@@ -1216,3 +1216,73 @@ h2 {
     border-left: none;
   }
 }
+
+/* Mobile stacked card/row layout for multi-column data tables (zero horizontal clipping at 390px) */
+@media (max-width: 640px) {
+  .mobile-card-table,
+  .mobile-card-table tbody,
+  .mobile-card-table tfoot {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .mobile-card-table thead {
+    display: none;
+  }
+
+  .mobile-card-table tr {
+    display: block;
+    width: 100%;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--hairline-strong);
+  }
+
+  .mobile-card-table tbody tr:last-child {
+    border-bottom: 1px solid var(--hairline-strong);
+  }
+
+  .mobile-card-table tfoot tr.row-total {
+    padding: 12px 12px;
+    margin-top: 8px;
+    background: var(--surface);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 4px;
+  }
+
+  .mobile-card-table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 3px 0;
+    border-bottom: none;
+    text-align: right;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .mobile-card-table td::before {
+    content: attr(data-label);
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: var(--t-xs);
+    font-weight: 400;
+    text-align: left;
+    flex: 0 0 auto;
+  }
+
+  .mobile-card-table td.cell-primary {
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--hairline);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .mobile-card-table td.num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "zero" 0;
+  }
+}

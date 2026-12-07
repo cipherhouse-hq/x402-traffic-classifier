@@ -138,12 +138,37 @@ class TestWeeklyGenerator(unittest.TestCase):
             self.assertAlmostEqual(m["denominator"], den, places=4, msg=m["id"])
             self.assertIn(fmt_pct(val, 1), html_text)
 
-        # Block-timestamp window evidence
+        # Block-timestamp window evidence + both explicit block-header sample ratios
         win = data["window"]
         self.assertEqual(data["meta"]["timestamp_source"], "block_header")
         self.assertGreater(win["first_block"], 0)
         self.assertGreater(win["last_block"], win["first_block"])
         self.assertGreater(win["last_block_timestamp"], win["first_block_timestamp"])
+
+        # Recompute (a) sampled span coverage and (b) ISO week block share from data.json
+        recomputed_blocks_sampled = sum(int(w["blocks"]) for w in data["sampled_windows"])
+        self.assertEqual(win["blocks_sampled"], recomputed_blocks_sampled)
+
+        recomputed_span_blocks = int(win["last_block"]) - int(win["first_block"]) + 1
+        recomputed_span_pct = round((recomputed_blocks_sampled / recomputed_span_blocks) * 100.0, 2)
+        self.assertEqual(win["sampled_span_blocks"], recomputed_span_blocks)
+        self.assertAlmostEqual(win["sampled_span_coverage_pct"], recomputed_span_pct, places=2)
+
+        recomputed_week_blocks = int(win["week_last_block"]) - int(win["week_first_block"]) + 1
+        recomputed_week_pct = round((recomputed_blocks_sampled / recomputed_week_blocks) * 100.0, 2)
+        self.assertEqual(win["week_total_blocks"], recomputed_week_blocks)
+        self.assertAlmostEqual(win["week_block_share_pct"], recomputed_week_pct, places=2)
+        self.assertAlmostEqual(win["coverage_pct"], recomputed_week_pct, places=2)
+
+        # Verify both labelled values match across HTML and growth post.txt
+        self.assertIn(win["sampled_span_label"], html_text)
+        self.assertIn(win["week_block_share_label"], html_text)
+        post_path = Path("C:/Users/albor/.orca/bots/cipherhouse-growth/deliverables/cipherhouse-x402/weekly/2026-49/post.txt")
+        if post_path.exists():
+            post_txt = post_path.read_text(encoding="utf-8")
+            self.assertIn(win["sampled_span_label"], post_txt)
+            self.assertIn(win["week_block_share_label"], post_txt)
+
         self.assertIn(STANDING_CAVEAT, html_text)
 
         # Brand separation: CipherHouse only

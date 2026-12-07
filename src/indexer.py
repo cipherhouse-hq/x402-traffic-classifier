@@ -1060,6 +1060,7 @@ def run_index(
         class_by_payer=class_by_payer,
         seller_directory=seller_directory,
         meta=dashboard["meta"],
+        block_time_index=block_index,
     )
     (out_dir / "weekly_source.json").write_text(json.dumps(weekly_source, indent=2) + "\n", encoding="utf-8")
 

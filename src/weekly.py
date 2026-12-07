@@ -138,6 +138,47 @@ def _atomic_write_text(path: Path, content: str) -> None:
     os.replace(tmp, path)
 
 
+def resolve_week_block_bounds(week_key: str, block_time_index: Any) -> dict[str, int | str]:
+    """Find exact ISO week boundary blocks by binary search on real block-header timestamps.
+
+    - week_first_block: first block with timestamp >= week_start_ts (Monday 00:00:00 UTC)
+    - week_last_block: last block with timestamp < week_next_start_ts (next Monday 00:00:00 UTC),
+      or latest_block if the week is still open.
+    Never derives block numbers from an assumed block time.
+    """
+    week_start_ts, week_end_ts, _, _ = iso_week_bounds_utc(week_key)
+    week_next_start_ts = week_end_ts + 1
+
+    def first_block_ge(target_ts: int) -> tuple[int, int]:
+        lo_pair, hi_pair = block_time_index._bracket(target_ts)
+        lo, hi = int(lo_pair[0]), int(hi_pair[0])
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if block_time_index.get_block_timestamp(mid) >= target_ts:
+                hi = mid
+            else:
+                lo = mid + 1
+        return lo, int(block_time_index.get_block_timestamp(lo))
+
+    wk_first_b, wk_first_ts = first_block_ge(week_start_ts)
+    if int(block_time_index.latest_ts) >= week_next_start_ts:
+        next_wk_b, _ = first_block_ge(week_next_start_ts)
+        wk_last_b = max(wk_first_b, next_wk_b - 1)
+        wk_last_ts = int(block_time_index.get_block_timestamp(wk_last_b))
+    else:
+        wk_last_b = int(block_time_index.latest_block)
+        wk_last_ts = int(block_time_index.latest_ts)
+
+    return {
+        "week_first_block": wk_first_b,
+        "week_first_block_timestamp": wk_first_ts,
+        "week_first_block_utc": format_utc_iso(wk_first_ts),
+        "week_last_block": wk_last_b,
+        "week_last_block_timestamp": wk_last_ts,
+        "week_last_block_utc": format_utc_iso(wk_last_ts),
+    }
+
+
 def build_weekly_source_from_index(
     settlements: list[Settlement],
     windows: list[tuple[int, int]],
@@ -145,6 +186,7 @@ def build_weekly_source_from_index(
     class_by_payer: dict[str, str],
     seller_directory: dict[str, dict[str, Any]],
     meta: dict[str, Any],
+    block_time_index: Any | None = None,
 ) -> dict[str, Any]:
     """Group rolling-index settlements and block-header windows by ISO week."""
     windows_by_week: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -174,6 +216,7 @@ def build_weekly_source_from_index(
         wk_settlements = settlements_by_week.get(wk, [])
         if not wk_windows or not wk_settlements:
             continue
+        wk_bounds = resolve_week_block_bounds(wk, block_time_index) if block_time_index is not None else None
         weeks_out[wk] = build_weekly_payload(
             week_key=wk,
             sampled_windows=wk_windows,
@@ -181,6 +224,7 @@ def build_weekly_source_from_index(
             class_by_payer=class_by_payer,
             seller_directory=seller_directory,
             meta=meta,
+            week_block_bounds=wk_bounds,
         )
     return {
         "generated_at": str(meta.get("generated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds")),
@@ -195,6 +239,7 @@ def build_weekly_payload(
     class_by_payer: dict[str, str],
     seller_directory: dict[str, dict[str, Any]],
     meta: dict[str, Any],
+    week_block_bounds: dict[str, int | str] | None = None,
 ) -> dict[str, Any]:
     """Build the verifiable weekly data.json payload for a single ISO week."""
     if not sampled_windows:
@@ -212,7 +257,29 @@ def build_weekly_payload(
 
     blocks_sampled = sum(int(w["blocks"]) for w in ordered_windows)
     seconds_sampled = sum(int(w["seconds"]) for w in ordered_windows)
-    coverage_pct = round((seconds_sampled / SECONDS_PER_WEEK) * 100.0, 2)
+
+    # (a) Coverage of the sampled span: sampled blocks / (last sampled block - first sampled block + 1)
+    sampled_span_blocks = max(1, last_block - first_block + 1)
+    sampled_span_coverage_pct = round((blocks_sampled / sampled_span_blocks) * 100.0, 2)
+    sampled_span_label = f"{sampled_span_coverage_pct:.2f}% of blocks between the first and last sample"
+
+    # (b) Share of the ISO week: sampled blocks / (week_last_block - week_first_block + 1) from real block headers
+    if week_block_bounds is not None:
+        week_first_block = int(week_block_bounds["week_first_block"])
+        week_first_block_ts = int(week_block_bounds["week_first_block_timestamp"])
+        week_last_block = int(week_block_bounds["week_last_block"])
+        week_last_block_ts = int(week_block_bounds["week_last_block_timestamp"])
+    else:
+        # Fallback only for synthetic unit tests that don't supply full-week boundary blocks
+        week_first_block = first_block
+        week_first_block_ts = first_block_ts
+        week_last_block = last_block
+        week_last_block_ts = last_block_ts
+
+    week_total_blocks = max(1, week_last_block - week_first_block + 1)
+    week_block_share_pct = round((blocks_sampled / week_total_blocks) * 100.0, 2)
+    week_block_share_label = f"{week_block_share_pct:.2f}% of all blocks in the week"
+    coverage_pct = week_block_share_pct
 
     # Check whether the week has already ended as of meta.generated_at (or now)
     gen_iso = str(meta.get("generated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds"))
@@ -358,7 +425,7 @@ def build_weekly_payload(
     span_end_str = datetime.fromtimestamp(last_block_ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
     window_summary = (
         f"sampled blocks span {span_start_str}–{span_end_str} UTC, "
-        f"{blocks_sampled:,} blocks, {coverage_pct:.2f}% of the week"
+        f"{blocks_sampled:,} blocks ({sampled_span_label}; {week_block_share_label})"
     )
 
     page_url = f"{CANONICAL_ORIGIN}/weekly/{week_key}/"
@@ -406,6 +473,18 @@ def build_weekly_payload(
             "blocks_sampled": blocks_sampled,
             "seconds_sampled": seconds_sampled,
             "week_total_seconds": SECONDS_PER_WEEK,
+            "sampled_span_blocks": sampled_span_blocks,
+            "sampled_span_coverage_pct": sampled_span_coverage_pct,
+            "sampled_span_label": sampled_span_label,
+            "week_first_block": week_first_block,
+            "week_first_block_timestamp": week_first_block_ts,
+            "week_first_block_utc": format_utc_iso(week_first_block_ts),
+            "week_last_block": week_last_block,
+            "week_last_block_timestamp": week_last_block_ts,
+            "week_last_block_utc": format_utc_iso(week_last_block_ts),
+            "week_total_blocks": week_total_blocks,
+            "week_block_share_pct": week_block_share_pct,
+            "week_block_share_label": week_block_share_label,
             "coverage_pct": coverage_pct,
             "first_block": first_block,
             "first_block_timestamp": first_block_ts,
@@ -621,12 +700,15 @@ def render_weekly_chart_png(payload: dict[str, Any], out_path: Path) -> None:
         ha="left",
         va="top",
     )
-    summary_cap = win["summary"][:1].upper() + win["summary"][1:]
     fig.text(
         0.075,
         0.872,
-        f"{summary_cap} · {totals['total_payments']:,} settlements · {fmt_usd(totals['total_volume'])} USDC",
-        fontsize=11,
+        (
+            f"Sampled {win['first_block_utc'][:16].replace('T', ' ')}–{win['last_block_utc'][:16].replace('T', ' ')} UTC · "
+            f"{win['blocks_sampled']:,} blocks ({win['sampled_span_coverage_pct']:.2f}% of span · "
+            f"{win['week_block_share_pct']:.2f}% of week) · {totals['total_payments']:,} settlements"
+        ),
+        fontsize=10.5,
         color=ink_muted,
         ha="left",
         va="top",
@@ -736,15 +818,15 @@ def render_weekly_page_html(
         scr_share = (int(r["script_payments"]) / cls_p) if cls_p > 0 else 0.0
         daily_rows_html_parts.append(
             "            <tr>\n"
-            f'              <td class="mono">{html.escape(r["date"])}</td>\n'
-            f'              <td class="num">{fmt_int(r["script_payments"])}</td>\n'
-            f'              <td class="num">{fmt_int(r["agent_payments"])}</td>\n'
-            f'              <td class="num">{fmt_int(r["operator_test_payments"])}</td>\n'
-            f'              <td class="num">{fmt_int(r["human_payments"])}</td>\n'
-            f'              <td class="num muted-pct">{fmt_int(r["insufficient_data_payments"])}</td>\n'
-            f'              <td class="num"><strong>{fmt_int(r["total_payments"])}</strong></td>\n'
-            f'              <td class="num">{fmt_pct(scr_share, 1)}</td>\n'
-            f'              <td class="num">{fmt_usd(r["total_volume"])}</td>\n'
+            f'              <td class="mono cell-primary" data-label="Date (UTC)">{html.escape(r["date"])}</td>\n'
+            f'              <td class="num" data-label="Script">{fmt_int(r["script_payments"])}</td>\n'
+            f'              <td class="num" data-label="Agent">{fmt_int(r["agent_payments"])}</td>\n'
+            f'              <td class="num" data-label="Op-test">{fmt_int(r["operator_test_payments"])}</td>\n'
+            f'              <td class="num" data-label="Human">{fmt_int(r["human_payments"])}</td>\n'
+            f'              <td class="num muted-pct" data-label="Insuff.">{fmt_int(r["insufficient_data_payments"])}</td>\n'
+            f'              <td class="num" data-label="Total"><strong>{fmt_int(r["total_payments"])}</strong></td>\n'
+            f'              <td class="num" data-label="Script % (cls.)">{fmt_pct(scr_share, 1)}</td>\n'
+            f'              <td class="num" data-label="USDC">{fmt_usd(r["total_volume"])}</td>\n'
             "            </tr>"
         )
     daily_rows_html = "\n".join(daily_rows_html_parts)
@@ -763,12 +845,12 @@ def render_weekly_page_html(
         suffix = f' <span class="mono muted-pct">{html.escape(short_addr(pay_to))}</span>' if has_name else ""
         seller_rows_html_parts.append(
             "            <tr>\n"
-            f'              <td class="num">#{int(s["rank"])}</td>\n'
-            f'              <td>{name_cell}{suffix}</td>\n'
-            f'              <td class="num">{fmt_int(s["settlements"])}</td>\n'
-            f'              <td class="num">{fmt_pct(s["settlement_share"], 1)}</td>\n'
-            f'              <td class="num">{fmt_int(s["distinct_payers"])}</td>\n'
-            f'              <td class="num">{fmt_usd(s["usdc_volume"])}</td>\n'
+            f'              <td class="num" data-label="Rank">#{int(s["rank"])}</td>\n'
+            f'              <td class="cell-primary" data-label="Seller (payTo)">{name_cell}{suffix}</td>\n'
+            f'              <td class="num" data-label="Settlements">{fmt_int(s["settlements"])}</td>\n'
+            f'              <td class="num" data-label="Share">{fmt_pct(s["settlement_share"], 1)}</td>\n'
+            f'              <td class="num" data-label="Payer addrs">{fmt_int(s["distinct_payers"])}</td>\n'
+            f'              <td class="num" data-label="USDC">{fmt_usd(s["usdc_volume"])}</td>\n'
             "            </tr>"
         )
     seller_rows_html = "\n".join(seller_rows_html_parts)
@@ -778,11 +860,11 @@ def render_weekly_page_html(
     for idx, w in enumerate(sampled_windows, 1):
         win_rows_parts.append(
             "            <tr>\n"
-            f'              <td class="num">{idx}</td>\n'
-            f'              <td class="mono">{fmt_int(w["start_block"])} &ndash; {fmt_int(w["end_block"])}</td>\n'
-            f'              <td class="num">{fmt_int(w["blocks"])}</td>\n'
-            f'              <td class="mono">{html.escape(w["start_utc"].replace("T", " ").replace("+00:00", " UTC"))}</td>\n'
-            f'              <td class="mono">{html.escape(w["end_utc"].replace("T", " ").replace("+00:00", " UTC"))}</td>\n'
+            f'              <td class="num cell-primary" data-label="Window">#{idx}</td>\n'
+            f'              <td class="mono" data-label="Block range">{fmt_int(w["start_block"])} &ndash; {fmt_int(w["end_block"])}</td>\n'
+            f'              <td class="num" data-label="Blocks">{fmt_int(w["blocks"])}</td>\n'
+            f'              <td class="mono" data-label="Start (UTC)">{html.escape(w["start_utc"].replace("T", " ").replace("+00:00", " UTC"))}</td>\n'
+            f'              <td class="mono" data-label="End (UTC)">{html.escape(w["end_utc"].replace("T", " ").replace("+00:00", " UTC"))}</td>\n'
             "            </tr>"
         )
     win_rows_html = "\n".join(win_rows_parts)
@@ -907,7 +989,7 @@ def render_weekly_page_html(
         </div>
       </div>
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table mobile-card-table">
           <thead>
             <tr>
               <th>Date (UTC)</th>
@@ -926,15 +1008,15 @@ def render_weekly_page_html(
           </tbody>
           <tfoot>
             <tr class="row-total">
-              <td class="mono">Week {html.escape(week_key)}</td>
-              <td class="num">{fmt_int(totals["script_payments"])}</td>
-              <td class="num">{fmt_int(totals["agent_payments"])}</td>
-              <td class="num">{fmt_int(totals["operator_test_payments"])}</td>
-              <td class="num">{fmt_int(totals["human_payments"])}</td>
-              <td class="num muted-pct">{fmt_int(totals["insufficient_data_payments"])}</td>
-              <td class="num"><strong>{fmt_int(totals["total_payments"])}</strong></td>
-              <td class="num"><strong>{html.escape(metrics[0]["display_value"])}</strong></td>
-              <td class="num"><strong>{fmt_usd(totals["total_volume"])}</strong></td>
+              <td class="mono cell-primary" data-label="Summary">Week {html.escape(week_key)}</td>
+              <td class="num" data-label="Script">{fmt_int(totals["script_payments"])}</td>
+              <td class="num" data-label="Agent">{fmt_int(totals["agent_payments"])}</td>
+              <td class="num" data-label="Op-test">{fmt_int(totals["operator_test_payments"])}</td>
+              <td class="num" data-label="Human">{fmt_int(totals["human_payments"])}</td>
+              <td class="num muted-pct" data-label="Insuff.">{fmt_int(totals["insufficient_data_payments"])}</td>
+              <td class="num" data-label="Total"><strong>{fmt_int(totals["total_payments"])}</strong></td>
+              <td class="num" data-label="Script % (cls.)"><strong>{html.escape(metrics[0]["display_value"])}</strong></td>
+              <td class="num" data-label="USDC"><strong>{fmt_usd(totals["total_volume"])}</strong></td>
             </tr>
           </tfoot>
         </table>
@@ -950,7 +1032,7 @@ def render_weekly_page_html(
         <a class="section-link" href="/sellers">30-day seller ranking &rarr;</a>
       </div>
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table mobile-card-table">
           <thead>
             <tr>
               <th class="num">Rank</th>
@@ -972,11 +1054,15 @@ def render_weekly_page_html(
       <div class="section-head">
         <div>
           <h2>Sampled block windows</h2>
-          <p class="section-sub">Timestamps fetched directly from Base mainnet block headers (<code>eth_getBlockByNumber</code>), never inferred from assumed block times.</p>
+          <p class="section-sub">
+            Timestamps fetched directly from Base mainnet block headers (<code>eth_getBlockByNumber</code>), never inferred from assumed block times.
+            Sampled span: {fmt_int(win["blocks_sampled"])} / {fmt_int(win["sampled_span_blocks"])} blocks ({html.escape(win["sampled_span_label"])}, blocks {fmt_int(win["first_block"])}&ndash;{fmt_int(win["last_block"])}).
+            Full ISO week: {fmt_int(win["blocks_sampled"])} / {fmt_int(win["week_total_blocks"])} blocks ({html.escape(win["week_block_share_label"])}, blocks {fmt_int(win["week_first_block"])}&ndash;{fmt_int(win["week_last_block"])}).
+          </p>
         </div>
       </div>
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table mobile-card-table">
           <thead>
             <tr>
               <th class="num">#</th>
@@ -1051,14 +1137,14 @@ def render_weekly_index_html(
         status = "Frozen" if w.get("is_complete") else "Open"
         rows_parts.append(
             "            <tr>\n"
-            f'              <td class="mono"><a href="/weekly/{html.escape(wk)}/"><strong>{html.escape(wk)}</strong></a></td>\n'
-            f'              <td>{html.escape(w["week_start_date"])} &ndash; {html.escape(w["week_end_date"])}</td>\n'
-            f'              <td class="num">{html.escape(w["script_payment_share_display"])}</td>\n'
-            f'              <td class="num">{html.escape(w["top3_seller_share_display"])}</td>\n'
-            f'              <td class="num">{html.escape(w["script_usdc_share_display"])}</td>\n'
-            f'              <td class="num">{fmt_int(w["total_payments"])}</td>\n'
-            f'              <td class="num">{w["coverage_pct"]:.2f}%</td>\n'
-            f'              <td>{html.escape(status)} &middot; <a href="/weekly/{html.escape(wk)}/data.json" target="_blank" rel="noopener">JSON</a></td>\n'
+            f'              <td class="mono cell-primary" data-label="ISO week"><a href="/weekly/{html.escape(wk)}/"><strong>{html.escape(wk)}</strong></a></td>\n'
+            f'              <td data-label="Dates (UTC)">{html.escape(w["week_start_date"])} &ndash; {html.escape(w["week_end_date"])}</td>\n'
+            f'              <td class="num" data-label="Script % (cls.)">{html.escape(w["script_payment_share_display"])}</td>\n'
+            f'              <td class="num" data-label="Top-3 sellers">{html.escape(w["top3_seller_share_display"])}</td>\n'
+            f'              <td class="num" data-label="Script USDC %">{html.escape(w["script_usdc_share_display"])}</td>\n'
+            f'              <td class="num" data-label="Settlements">{fmt_int(w["total_payments"])}</td>\n'
+            f'              <td class="num" data-label="Coverage">{w["coverage_pct"]:.2f}%</td>\n'
+            f'              <td data-label="Status">{html.escape(status)} &middot; <a href="/weekly/{html.escape(wk)}/data.json" target="_blank" rel="noopener">JSON</a></td>\n'
             "            </tr>"
         )
     rows_html = "\n".join(rows_parts)
@@ -1130,7 +1216,7 @@ def render_weekly_index_html(
 
     <section class="data-section" aria-label="Weekly snapshots archive">
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table mobile-card-table">
           <thead>
             <tr>
               <th>ISO week</th>
@@ -1238,7 +1324,9 @@ def write_growth_deliverables(payload: dict[str, Any], growth_root: Path = DEFAU
         f"- {metrics[0]['label']}: {metrics[0]['display_value']} ({fmt_int(metrics[0]['numerator'])} / {fmt_int(metrics[0]['denominator'])})\n"
         f"- {metrics[1]['label']}: {metrics[1]['display_value']} ({fmt_int(metrics[1]['numerator'])} / {fmt_int(metrics[1]['denominator'])})\n"
         f"- {metrics[2]['label']}: {metrics[2]['display_value']} ({fmt_usd(metrics[2]['numerator'])} / {fmt_usd(metrics[2]['denominator'])} USDC)\n\n"
-        f"Window: {win['summary']} (blocks {fmt_int(win['first_block'])}–{fmt_int(win['last_block'])}).\n"
+        f"Window: {win['summary']}.\n"
+        f"- Sampled span: {fmt_int(win['blocks_sampled'])} / {fmt_int(win['sampled_span_blocks'])} blocks ({win['sampled_span_label']}, blocks {fmt_int(win['first_block'])}–{fmt_int(win['last_block'])}, {win['first_block_utc']} to {win['last_block_utc']})\n"
+        f"- Full ISO week: {fmt_int(win['blocks_sampled'])} / {fmt_int(win['week_total_blocks'])} blocks ({win['week_block_share_label']}, blocks {fmt_int(win['week_first_block'])}–{fmt_int(win['week_last_block'])}, {win['week_first_block_utc']} to {win['week_last_block_utc']})\n"
         f"Full breakdown + JSON: {page_url}\n"
     )
     dst_post = out_dir / "post.txt"
@@ -1454,6 +1542,7 @@ def fetch_week_from_rpc(
         enable_remote=False,
     )
 
+    week_block_bounds = resolve_week_block_bounds(week_key, bti)
     payload = build_weekly_payload(
         week_key=week_key,
         sampled_windows=sampled_windows,
@@ -1461,6 +1550,7 @@ def fetch_week_from_rpc(
         class_by_payer=class_by_payer,
         seller_directory=seller_directory,
         meta=dash["meta"],
+        week_block_bounds=week_block_bounds,
     )
     return {
         "generated_at": gen_iso,

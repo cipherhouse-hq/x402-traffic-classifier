@@ -213,9 +213,9 @@ def render_seller_page_html(
         row_cls = ' class="row-muted"' if key == "insufficient_data" else ""
         rows_html_parts.append(
             f"            <tr{row_cls}>\n"
-            f'              <td><span class="class-label class-{key}"><span class="swatch swatch-{key}"></span>{html.escape(label)}</span></td>\n'
-            f'              <td class="num">{fmt_int(p_cnt)} <span class="muted-pct">({fmt_pct(p_shr)})</span></td>\n'
-            f'              <td class="num">{fmt_int(s_cnt)} <span class="muted-pct">({fmt_pct(s_shr)})</span></td>\n'
+            f'              <td class="cell-primary" data-label="Behaviour class"><span class="class-label class-{key}"><span class="swatch swatch-{key}"></span>{html.escape(label)}</span></td>\n'
+            f'              <td class="num" data-label="Payer addresses">{fmt_int(p_cnt)} <span class="muted-pct">({fmt_pct(p_shr)})</span></td>\n'
+            f'              <td class="num" data-label="Settlements">{fmt_int(s_cnt)} <span class="muted-pct">({fmt_pct(s_shr)})</span></td>\n'
             f"            </tr>"
         )
     rows_html = "\n".join(rows_html_parts)
@@ -353,7 +353,7 @@ def render_seller_page_html(
       </div>
 
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table mobile-card-table">
           <thead>
             <tr>
               <th>Behaviour class</th>

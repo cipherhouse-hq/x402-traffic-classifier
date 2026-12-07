@@ -39,6 +39,7 @@
         <nav class="site-nav" aria-label="Primary">
           <a class="nav-link" href="/">Payer overview</a>
           <a class="nav-link active" href="/sellers">Top sellers</a>
+          <a class="nav-link" href="/weekly/">Weekly</a>
         </nav>
       </div>
       <div class="topbar-right">
@@ -118,7 +119,7 @@
       </div>
 
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table mobile-card-table">
           <thead>
             <tr>
               <th>Behaviour class</th>
@@ -128,29 +129,29 @@
           </thead>
           <tbody>
             <tr>
-              <td><span class="class-label class-human"><span class="swatch swatch-human"></span>Human-like</span></td>
-              <td class="num">0 <span class="muted-pct">(0.0%)</span></td>
-              <td class="num">0 <span class="muted-pct">(0.0%)</span></td>
+              <td class="cell-primary" data-label="Behaviour class"><span class="class-label class-human"><span class="swatch swatch-human"></span>Human-like</span></td>
+              <td class="num" data-label="Payer addresses">0 <span class="muted-pct">(0.0%)</span></td>
+              <td class="num" data-label="Settlements">0 <span class="muted-pct">(0.0%)</span></td>
             </tr>
             <tr>
-              <td><span class="class-label class-agent"><span class="swatch swatch-agent"></span>Agent-like</span></td>
-              <td class="num">2 <span class="muted-pct">(5.3%)</span></td>
-              <td class="num">118 <span class="muted-pct">(4.3%)</span></td>
+              <td class="cell-primary" data-label="Behaviour class"><span class="class-label class-agent"><span class="swatch swatch-agent"></span>Agent-like</span></td>
+              <td class="num" data-label="Payer addresses">2 <span class="muted-pct">(5.3%)</span></td>
+              <td class="num" data-label="Settlements">118 <span class="muted-pct">(4.3%)</span></td>
             </tr>
             <tr>
-              <td><span class="class-label class-script"><span class="swatch swatch-script"></span>Script-like</span></td>
-              <td class="num">33 <span class="muted-pct">(86.8%)</span></td>
-              <td class="num">2,606 <span class="muted-pct">(95.5%)</span></td>
+              <td class="cell-primary" data-label="Behaviour class"><span class="class-label class-script"><span class="swatch swatch-script"></span>Script-like</span></td>
+              <td class="num" data-label="Payer addresses">33 <span class="muted-pct">(86.8%)</span></td>
+              <td class="num" data-label="Settlements">2,606 <span class="muted-pct">(95.5%)</span></td>
             </tr>
             <tr>
-              <td><span class="class-label class-operator_test"><span class="swatch swatch-operator_test"></span>Operator test</span></td>
-              <td class="num">0 <span class="muted-pct">(0.0%)</span></td>
-              <td class="num">0 <span class="muted-pct">(0.0%)</span></td>
+              <td class="cell-primary" data-label="Behaviour class"><span class="class-label class-operator_test"><span class="swatch swatch-operator_test"></span>Operator test</span></td>
+              <td class="num" data-label="Payer addresses">0 <span class="muted-pct">(0.0%)</span></td>
+              <td class="num" data-label="Settlements">0 <span class="muted-pct">(0.0%)</span></td>
             </tr>
             <tr class="row-muted">
-              <td><span class="class-label class-insufficient_data"><span class="swatch swatch-insufficient_data"></span>Insufficient data</span></td>
-              <td class="num">3 <span class="muted-pct">(7.9%)</span></td>
-              <td class="num">4 <span class="muted-pct">(0.1%)</span></td>
+              <td class="cell-primary" data-label="Behaviour class"><span class="class-label class-insufficient_data"><span class="swatch swatch-insufficient_data"></span>Insufficient data</span></td>
+              <td class="num" data-label="Payer addresses">3 <span class="muted-pct">(7.9%)</span></td>
+              <td class="num" data-label="Settlements">4 <span class="muted-pct">(0.1%)</span></td>
             </tr>
           </tbody>
         </table>
