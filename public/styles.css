@@ -1139,3 +1139,18 @@ h2 {
     margin-bottom: 4px;
   }
 }
+
+.monthly-table-wrap {
+  margin-top: 12px;
+}
+
+.monthly-sample-table td,
+.monthly-sample-table th {
+  white-space: nowrap;
+}
+
+.ci-range {
+  color: var(--ink-muted);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}

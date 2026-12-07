@@ -1,0 +1,148 @@
+"""Unit tests for monthly sampling design, Wilson 95% CI, and closed-month caching."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+from src.log_parser import Settlement
+from src.monthly import (
+    DEFAULT_MONTHLY_WINDOW_SECONDS,
+    DEFAULT_MONTHLY_WINDOWS,
+    MONTHLY_SAMPLE_SPEC,
+    MONTHLY_TIMESTAMP_SOURCE,
+    aggregate_month_from_settlements,
+    load_monthly_history,
+    save_monthly_history,
+    update_monthly_history,
+    wilson_ci_95,
+)
+from src.classifier import HEURISTIC_VERSION
+
+
+class TestMonthlySampling(unittest.TestCase):
+    def test_defaults_are_uniform_30x200s(self):
+        self.assertEqual(DEFAULT_MONTHLY_WINDOWS, 30)
+        self.assertEqual(DEFAULT_MONTHLY_WINDOW_SECONDS, 200)
+        self.assertEqual(MONTHLY_SAMPLE_SPEC, "30x200s")
+
+    def test_wilson_ci_95_bounds_and_width(self):
+        # Zero total -> zeros
+        self.assertEqual(wilson_ci_95(0, 0), {"low": 0.0, "high": 0.0, "half_width": 0.0})
+        # 100 / 1000 = 10% -> ~[8.29%, 12.02%]
+        ci = wilson_ci_95(100, 1000)
+        self.assertGreater(ci["low"], 0.08)
+        self.assertLess(ci["low"], 0.10)
+        self.assertGreater(ci["high"], 0.10)
+        self.assertLess(ci["high"], 0.125)
+        self.assertAlmostEqual(ci["half_width"], (ci["high"] - ci["low"]) / 2.0, places=3)
+        # Never exceeds [0, 1]
+        ci_full = wilson_ci_95(50, 50)
+        self.assertLessEqual(ci_full["high"], 1.0)
+        self.assertGreater(ci_full["low"], 0.9)
+
+    def test_aggregate_month_includes_ci_95_and_sample_metadata(self):
+        settlements = [
+            Settlement(
+                tx_hash=f"0x{i:064x}",
+                block_number=50_000_000 + i,
+                timestamp=1780300000 + i * 10,
+                payer="0x" + ("1" if i < 20 else "2") * 40,
+                pay_to="0x" + "a" * 40,
+                amount_usdc=0.01,
+                facilitator="Coinbase CDP",
+                facilitator_address="0x" + "f" * 40,
+                method="transferWithAuthorization",
+            )
+            for i in range(30)
+        ]
+        cls_map = {"0x" + "1" * 40: "script", "0x" + "2" * 40: "agent"}
+        entry = aggregate_month_from_settlements(
+            month_key="2026-06",
+            settlements=settlements,
+            class_by_payer=cls_map,
+            blocks_sampled=3030,
+            total_month_blocks=1_296_000,
+            is_partial=False,
+            method_label="30×200s stratified windows, heuristic v2.0.0",
+            seconds_sampled=6000,
+            total_month_seconds=2_592_000,
+            windows_sampled=30,
+            window_seconds=200,
+            sample_spec=MONTHLY_SAMPLE_SPEC,
+        )
+        self.assertEqual(entry["seconds_sampled"], 6000)
+        self.assertEqual(entry["windows_sampled"], 30)
+        self.assertEqual(entry["window_seconds"], 200)
+        self.assertEqual(entry["sample_spec"], "30x200s")
+        self.assertAlmostEqual(entry["coverage_pct"], 0.23, places=2)
+        self.assertIn("ci_95", entry)
+        self.assertIn("agent", entry["ci_95"])
+        self.assertIn("settlement_shares_all", entry["ci_95"]["agent"])
+        ci_agent = entry["ci_95"]["agent"]["settlement_shares_all"]
+        self.assertLess(ci_agent["low"], entry["settlement_shares_all"]["agent"])
+        self.assertGreater(ci_agent["high"], entry["settlement_shares_all"]["agent"])
+
+    def test_closed_months_with_matching_sample_spec_are_cached_without_rpc(self):
+        class FailIfCalledRpc:
+            def single(self, method: str, params: list[Any]) -> Any:
+                raise AssertionError(f"Unexpected RPC call {method} for cached closed month")
+
+            def batch(self, calls: list[tuple[str, list[Any]]], **kwargs: Any) -> list[Any]:
+                raise AssertionError("Unexpected RPC batch for cached closed month")
+
+        with tempfile.TemporaryDirectory() as td:
+            hpath = Path(td) / "monthly_history.json"
+            cached = {}
+            for m in ("2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"):
+                cached[m] = {
+                    "month": m,
+                    "is_partial": False,
+                    "blocks_sampled": 3030,
+                    "seconds_sampled": 6000,
+                    "coverage_pct": 0.23,
+                    "windows_sampled": 30,
+                    "window_seconds": 200,
+                    "sample_spec": MONTHLY_SAMPLE_SPEC,
+                    "unique_payers": 500,
+                    "classified_payers": 250,
+                    "total_payments": 5000,
+                    "classified_payments": 4500,
+                    "total_usdc_volume": 100.0,
+                    "payer_counts": {"operator_test": 0, "human": 5, "agent": 50, "script": 195, "insufficient_data": 250},
+                    "payer_shares_all": {"operator_test": 0.0, "human": 0.01, "agent": 0.1, "script": 0.39, "insufficient_data": 0.5},
+                    "payer_shares_classified": {"operator_test": 0.0, "human": 0.02, "agent": 0.2, "script": 0.78},
+                    "settlement_counts": {"operator_test": 0, "human": 20, "agent": 500, "script": 3980, "insufficient_data": 500},
+                    "settlement_shares_all": {"operator_test": 0.0, "human": 0.004, "agent": 0.1, "script": 0.796, "insufficient_data": 0.1},
+                    "settlement_shares_classified": {"operator_test": 0.0, "human": 0.0044, "agent": 0.1111, "script": 0.8844},
+                    "ci_95": {"agent": {"settlement_shares_all": wilson_ci_95(500, 5000)}},
+                    "method": "30×200s stratified windows, heuristic v2.0.0",
+                    "heuristic_version": HEURISTIC_VERSION,
+                    "timestamp_source": MONTHLY_TIMESTAMP_SOURCE,
+                }
+            save_monthly_history(cached, hpath)
+            # 2026-12-07 UTC
+            latest_ts = 1796619215
+            res = update_monthly_history(
+                rpc=None,  # no RPC needed when closed months are cached
+                fac_map={},
+                latest_block=67_144_201,
+                latest_ts=latest_ts,
+                rolling_settlements=[],
+                rolling_class_by_payer={},
+                rolling_windows=[],
+                rolling_window_time_bounds=[],
+                history_path=hpath,
+                backfill_months=6,
+                allow_backfill=True,
+            )
+            self.assertEqual(len(res), 7)
+            self.assertEqual([r["month"] for r in res], ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"])
+            self.assertTrue(res[-1]["is_partial"])
+            reloaded = load_monthly_history(hpath)
+            self.assertEqual(reloaded["2026-06"]["sample_spec"], "30x200s")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -193,7 +193,23 @@
         <div class="chart-tooltip" id="monthlyChartTooltip" hidden></div>
       </div>
       <div class="monthly-mom-row" id="monthlyMomRow"></div>
-      <p class="chart-footnote" id="monthlyChartFootnote">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules and block-header timestamps (earlier published figures used v1). 6 closed months sample 15 stratified 200s windows each; Dec* is month-to-date. Heuristic estimate, not an accusation.</p>
+      <div class="table-wrap monthly-table-wrap" id="monthlySampleTableWrap">
+        <table class="data-table monthly-sample-table">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="num">Chain time</th>
+              <th class="num">Classified payers</th>
+              <th class="num">Script</th>
+              <th class="num">Agent (95% CI)</th>
+              <th class="num">Human</th>
+              <th class="num">Op. test</th>
+            </tr>
+          </thead>
+          <tbody id="monthlySampleTableBody"></tbody>
+        </table>
+      </div>
+      <p class="chart-footnote" id="monthlyChartFootnote">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules and block-header timestamps (earlier published figures used v1). 6 closed months sample 30 stratified 200s windows (100 min, ~0.23% of each month) each; Dec* is month-to-date. Heuristic estimate, not an accusation.</p>
     </section>
 
     <section class="data-section">
@@ -323,15 +339,15 @@
       <div class="method-columns">
         <div class="method-block">
           <h3>Stratified Base mainnet sample</h3>
-          <p id="methodDataText">Stratified 500s time windows across the rolling 30-day period, resolved to exact Base block headers (no fixed block-time assumption), matching USDC AuthorizationUsed logs routed through registered x402 facilitators.</p>
+          <p id="methodDataText">Stratified 500s time windows across the rolling 30-day period, resolved to exact Base block headers (no fixed block-time assumption), matching USDC AuthorizationUsed logs routed through registered x402 facilitators. Closed monthly bars each sample 30 stratified 200s windows (100 min, ~0.23% of the month; 1 window/day rotating across all 24 UTC hours), sized to keep 95% Wilson intervals on monthly agent and script shares within a few percentage points at $0 public-RPC cost; closed months are cached once so daily runs only update the current month-to-date bar.</p>
         </div>
         <div class="method-block">
           <h3>Operator-test bucket (checked first)</h3>
-          <p>Before human, agent, or script scoring, payers whose public Base USDC funding traces to the seller's operator (funded by payTo, sharing a non-CEX funder with payTo, or single-seller with a shared first-hop funder) land in operator test. Scoped on public RPC to qualifying sellers with &ge; 5 distinct payers.</p>
+          <p>Before human, agent, or script scoring, payers whose public Base USDC funding traces to the seller's operator (funded by payTo, sharing a non-CEX funder with payTo, or single-seller with a shared first-hop funder) land in operator test. Scoped on public RPC to qualifying sellers with &ge; 5 distinct payers. The funding trace is 1 hop and USDC-only, so payer-only fan-out clusters and ETH funding are not detected.</p>
         </div>
         <div class="method-block">
           <h3>Dependent-call proxy and timing/amount variance</h3>
-          <p id="methodCalibrationText">Remaining payers with &le; 2 payments stay in insufficient data. Classified payers combine seven signals, including timing regularity (gap CV and hour-of-day concentration), amount/payTo variance, and a dependent-call proxy (2+ different-amount payments to the same payTo within ~10s then a pause): regular fixed-amount calls lean script, varied dependent calls lean agent. Only payTo and amount—not endpoints—appear on-chain; known limit: failed calls never settle on-chain, so retry and fallback behaviour is out of scope. Some marketplaces route many agents to one shared receiving address (e.g. PayAPI House), so the count of distinct payTo addresses is a lower bound on the number of APIs a payer uses.</p>
+          <p id="methodCalibrationText">Remaining payers with &le; 2 payments stay in insufficient data. Classified payers combine seven signals, including timing regularity (gap CV and hour-of-day concentration), amount/payTo variance, and a dependent-call proxy (2+ different-amount payments to the same payTo within ~10s then a pause): regular fixed-amount calls lean script, varied dependent calls lean agent. Only payTo and amount—not endpoints—appear on-chain; known limit: failed calls never settle on-chain, so retry and fallback behaviour is out of scope. Some marketplaces route many agents to one shared receiving address (e.g. PayAPI House), so the count of distinct payTo addresses is a lower bound on the number of APIs a payer uses. Tiny repeated payments can be legitimate metered usage, so they are a suspicion signal, not proof.</p>
         </div>
         <div class="method-block">
           <h3>One address is not one customer</h3>

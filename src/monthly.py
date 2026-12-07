@@ -10,8 +10,10 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import math
 import os
 import sys
+import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -49,9 +51,63 @@ from src.log_parser import (
 
 DEFAULT_HISTORY_PATH = ROOT / "data" / "monthly_history.json"
 DEFAULT_BACKFILL_MONTHS = 6  # 6 closed past months + current open month = 7 months
-DEFAULT_MONTHLY_WINDOWS = 15
-DEFAULT_MONTHLY_WINDOW_SECONDS = 200  # 200 s per window (block-time independent; ~100 blocks @2s, ~1,000 blocks @200ms)
+DEFAULT_MONTHLY_WINDOWS = 30  # 1 stratified window/day across the month (rotates across all 24 UTC hours)
+DEFAULT_MONTHLY_WINDOW_SECONDS = 200  # 30×200s = 6,000s (100 min, ~0.23% of month); uniform across all closed months
+MONTHLY_SAMPLE_SPEC = f"{DEFAULT_MONTHLY_WINDOWS}x{DEFAULT_MONTHLY_WINDOW_SECONDS}s"
 MONTHLY_TIMESTAMP_SOURCE = "block_header"
+
+ARCHIVE_LOG_RPCS = [
+    "https://base.gateway.tenderly.co",
+    "https://base.drpc.org",
+    "https://base-rpc.publicnode.com",
+    "https://mainnet.base.org",
+]
+ARCHIVE_TX_RPCS = [
+    "https://mainnet.base.org",
+    "https://base.gateway.tenderly.co",
+    "https://base-rpc.publicnode.com",
+]
+
+
+def wilson_ci_95(successes: int, total: int, z: float = 1.96) -> dict[str, float]:
+    """Return 95% Wilson score interval {low, high, half_width} as proportions in [0, 1]."""
+    if total <= 0:
+        return {"low": 0.0, "high": 0.0, "half_width": 0.0}
+    k = max(0, min(int(total), int(successes)))
+    n = float(total)
+    p = k / n
+    z2 = z * z
+    denom = 1.0 + z2 / n
+    center = (p + z2 / (2.0 * n)) / denom
+    half = (z * math.sqrt((p * (1.0 - p) / n) + (z2 / (4.0 * n * n)))) / denom
+    low = max(0.0, center - half)
+    high = min(1.0, center + half)
+    return {
+        "low": round(low, 4),
+        "high": round(high, 4),
+        "half_width": round((high - low) / 2.0, 4),
+    }
+
+
+def _build_ci_95(
+    payer_counts: dict[str, int],
+    unique_payers: int,
+    classified_payers: int,
+    txs_by_cls: dict[str, int],
+    total_payments: int,
+) -> dict[str, Any]:
+    return {
+        "agent": {
+            "settlement_shares_all": wilson_ci_95(txs_by_cls.get("agent", 0), total_payments),
+            "payer_shares_all": wilson_ci_95(payer_counts.get("agent", 0), unique_payers),
+            "payer_shares_classified": wilson_ci_95(payer_counts.get("agent", 0), classified_payers),
+        },
+        "script": {
+            "settlement_shares_all": wilson_ci_95(txs_by_cls.get("script", 0), total_payments),
+            "payer_shares_all": wilson_ci_95(payer_counts.get("script", 0), unique_payers),
+            "payer_shares_classified": wilson_ci_95(payer_counts.get("script", 0), classified_payers),
+        },
+    }
 
 
 def month_bounds_utc(year: int, month: int) -> tuple[int, int]:
@@ -83,8 +139,9 @@ def save_monthly_history(months: dict[str, dict[str, Any]], history_path: Path =
     history_path.parent.mkdir(parents=True, exist_ok=True)
     ordered = {k: months[k] for k in sorted(months.keys())}
     payload = {
-        "version": 2,
+        "version": 3,
         "heuristic_version": HEURISTIC_VERSION,
+        "sample_spec": MONTHLY_SAMPLE_SPEC,
         "timestamp_source": MONTHLY_TIMESTAMP_SOURCE,
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "months": ordered,
@@ -104,6 +161,9 @@ def aggregate_month_from_settlements(
     method_label: str,
     seconds_sampled: int | None = None,
     total_month_seconds: int | None = None,
+    windows_sampled: int | None = None,
+    window_seconds: int | None = None,
+    sample_spec: str | None = None,
 ) -> dict[str, Any]:
     """Compute standardized monthly payer and settlement class shares from classified settlements."""
     classified_keys = ("operator_test", "human", "agent", "script")
@@ -172,12 +232,19 @@ def aggregate_month_from_settlements(
         "settlement_shares_classified": {
             k: share(txs_by_cls[k], classified_payments) for k in classified_keys
         },
+        "ci_95": _build_ci_95(payer_counts, unique_payers, classified_payers, txs_by_cls, total_payments),
         "method": method_label,
         "heuristic_version": HEURISTIC_VERSION,
         "timestamp_source": MONTHLY_TIMESTAMP_SOURCE,
     }
     if seconds_sampled is not None:
         out["seconds_sampled"] = int(seconds_sampled)
+    if windows_sampled is not None:
+        out["windows_sampled"] = int(windows_sampled)
+    if window_seconds is not None:
+        out["window_seconds"] = int(window_seconds)
+    if sample_spec is not None:
+        out["sample_spec"] = str(sample_spec)
     return out
 
 
@@ -203,7 +270,7 @@ def sample_historical_month(
     end_block = bidx.find_block_at_timestamp(end_ts, round_up=False)
     total_month_blocks = max(1, end_block - start_block + 1)
     archive_mode = (latest_block - end_block) > 12_000_000
-    eff_window_seconds = min(window_seconds, 40) if archive_mode else window_seconds
+    eff_window_seconds = window_seconds
 
     time_windows: list[tuple[int, int]] = []
     if end_ts > start_ts + eff_window_seconds:
@@ -223,44 +290,54 @@ def sample_historical_month(
     seconds_sampled = sum(max(1, e_t - s_t) for s_t, e_t in window_time_bounds)
 
     # 1. Fetch AuthorizationUsed logs across the month's windows
-    #    Archive months (> ~30d behind tip) use free archive RPC (base.drpc.org: <= 100 blocks/log call, <= 3/batch)
-    fetch_rpc = RpcClient(["https://base.drpc.org", "https://mainnet.base.org"], timeout=20) if archive_mode else rpc
+    #    Use archive-capable free RPCs (tenderly <= 500 blks, drpc <= 100 blks) with safe chunking
+    log_rpc = RpcClient(ARCHIVE_LOG_RPCS, timeout=20)
+    tx_rpc = RpcClient(ARCHIVE_TX_RPCS, timeout=20)
 
-    def _fetch_month_win(win: tuple[int, int]) -> list[dict[str, Any]]:
-        s, e = win
-        if not archive_mode:
-            try:
-                res = fetch_rpc.single(
-                    "eth_getLogs",
-                    [
-                        {
-                            "address": USDC_BASE,
-                            "topics": [TOPIC_AUTHORIZATION_USED],
-                            "fromBlock": hex(s),
-                            "toBlock": hex(e),
-                        }
-                    ],
-                )
-                return res if isinstance(res, list) else []
-            except RuntimeError:
-                pass
-        out_logs: list[dict[str, Any]] = []
-        cur = s
-        while cur <= e:
-            hi = min(e, cur + 99)
-            chunk_res = fetch_rpc.single(
+    def _get_logs_chunk(s_blk: int, e_blk: int) -> list[dict[str, Any]]:
+        try:
+            res = log_rpc.single(
                 "eth_getLogs",
                 [
                     {
                         "address": USDC_BASE,
                         "topics": [TOPIC_AUTHORIZATION_USED],
-                        "fromBlock": hex(cur),
-                        "toBlock": hex(hi),
+                        "fromBlock": hex(s_blk),
+                        "toBlock": hex(e_blk),
                     }
                 ],
             )
-            if isinstance(chunk_res, list):
-                out_logs.extend(chunk_res)
+            return res if isinstance(res, list) else []
+        except RuntimeError:
+            if e_blk - s_blk + 1 <= 100:
+                raise
+            out: list[dict[str, Any]] = []
+            cur = s_blk
+            while cur <= e_blk:
+                hi = min(e_blk, cur + 99)
+                chunk_res = log_rpc.single(
+                    "eth_getLogs",
+                    [
+                        {
+                            "address": USDC_BASE,
+                            "topics": [TOPIC_AUTHORIZATION_USED],
+                            "fromBlock": hex(cur),
+                            "toBlock": hex(hi),
+                        }
+                    ],
+                )
+                if isinstance(chunk_res, list):
+                    out.extend(chunk_res)
+                cur = hi + 1
+            return out
+
+    def _fetch_month_win(win: tuple[int, int]) -> list[dict[str, Any]]:
+        s, e = win
+        out_logs: list[dict[str, Any]] = []
+        cur = s
+        while cur <= e:
+            hi = min(e, cur + 399)
+            out_logs.extend(_get_logs_chunk(cur, hi))
             cur = hi + 1
         return out_logs
 
@@ -273,18 +350,51 @@ def sample_historical_month(
                     if p is not None:
                         parsed_logs.append(p)
 
-    # 2. Fetch unique tx details to filter to registered x402 facilitators
-    unique_tx_hashes = sorted({p["tx_hash"] for p in parsed_logs if p.get("tx_hash")})
-    print(f"[monthly] {month_key}: {len(parsed_logs):,} logs ({len(unique_tx_hashes):,} unique txs) across {len(windows)} windows ({'archive' if archive_mode else 'recent'})", flush=True)
-    tx_calls = [("eth_getTransactionByHash", [h]) for h in unique_tx_hashes]
-    if archive_mode:
-        tx_results = fetch_rpc.batch(tx_calls, chunk_size=3, workers=4) if tx_calls else []
-    else:
-        tx_results = rpc.batch(tx_calls, chunk_size=50, workers=2) if tx_calls else []
-    tx_by_hash = {h: r for h, r in zip(unique_tx_hashes, tx_results) if isinstance(r, dict)}
+    # 2. Fetch unique tx details to filter to registered x402 facilitators.
+    #    Adaptive block-vs-tx fetch: blocks with >= 2 AuthorizationUsed txs are fetched once via
+    #    eth_getBlockByNumber(..., true) (~10x fewer RPC calls on pre-Denim 2s blocks);
+    #    single-tx blocks use eth_getTransactionByHash.
+    txs_by_block: dict[int, set[str]] = defaultdict(set)
+    for p in parsed_logs:
+        if p.get("tx_hash"):
+            txs_by_block[int(p["block_number"])].add(str(p["tx_hash"]).lower())
+    unique_tx_hashes = sorted({h for hs in txs_by_block.values() for h in hs})
+    multi_tx_blocks = sorted(bn for bn, hs in txs_by_block.items() if len(hs) >= 2)
+    single_tx_hashes = sorted(h for bn, hs in txs_by_block.items() if len(hs) == 1 for h in hs)
+    print(
+        f"[monthly] {month_key}: {len(parsed_logs):,} logs ({len(unique_tx_hashes):,} unique txs: "
+        f"{len(multi_tx_blocks):,} multi-tx blocks + {len(single_tx_hashes):,} single-tx calls) "
+        f"across {len(windows)}×{eff_window_seconds}s windows ({blocks_sampled:,} blocks, {'archive' if archive_mode else 'recent'})",
+        flush=True,
+    )
+    t_tx0 = time.monotonic()
+    tx_by_hash: dict[str, dict[str, Any]] = {}
+    ts_from_blocks: dict[int, int] = {}
+    if multi_tx_blocks:
+        blk_calls = [("eth_getBlockByNumber", [hex(bn), True]) for bn in multi_tx_blocks]
+        blk_results = tx_rpc.batch(blk_calls, chunk_size=10, workers=2)
+        for bn, blk in zip(multi_tx_blocks, blk_results):
+            if not isinstance(blk, dict):
+                continue
+            if blk.get("timestamp"):
+                ts_from_blocks[bn] = int(blk["timestamp"], 16)
+            wanted = txs_by_block[bn]
+            for tx_obj in blk.get("transactions") or []:
+                if isinstance(tx_obj, dict):
+                    h = str(tx_obj.get("hash") or "").lower()
+                    if h in wanted:
+                        tx_by_hash[h] = tx_obj
+    if single_tx_hashes:
+        tx_calls = [("eth_getTransactionByHash", [h]) for h in single_tx_hashes]
+        tx_results = tx_rpc.batch(tx_calls, chunk_size=10, workers=2)
+        for h, r in zip(single_tx_hashes, tx_results):
+            if isinstance(r, dict):
+                tx_by_hash[h] = r
+    print(f"[monthly] {month_key}: resolved {len(tx_by_hash):,}/{len(unique_tx_hashes):,} txs in {time.monotonic() - t_tx0:.1f}s", flush=True)
 
-    # Resolve real block timestamps (log.blockTimestamp first, batched eth_getBlockByNumber fallback)
-    ts_by_block = resolve_event_timestamps(fetch_rpc, parsed_logs, block_time_index=bidx)
+    # Resolve real block timestamps (block header cache + log.blockTimestamp first, batched fallback)
+    ts_by_block = resolve_event_timestamps(tx_rpc, parsed_logs, block_time_index=bidx)
+    ts_by_block.update(ts_from_blocks)
 
     # 3. Build settlements (direct EIP-3009 calls + receipt fallback for proxy/batch facilitators)
     raw_settlements: list[Settlement] = []
@@ -307,18 +417,11 @@ def sample_historical_month(
 
     if proxy_candidates:
         proxy_hashes = list(dict.fromkeys(p["tx_hash"] for p, _ in proxy_candidates))
-        if archive_mode:
-            rcpt_results = fetch_rpc.batch(
-                [("eth_getTransactionReceipt", [h]) for h in proxy_hashes],
-                chunk_size=3,
-                workers=4,
-            )
-        else:
-            rcpt_results = rpc.batch(
-                [("eth_getTransactionReceipt", [h]) for h in proxy_hashes],
-                chunk_size=30,
-                workers=2,
-            )
+        rcpt_results = tx_rpc.batch(
+            [("eth_getTransactionReceipt", [h]) for h in proxy_hashes],
+            chunk_size=10,
+            workers=4,
+        )
         rcpt_by_hash = {h: r for h, r in zip(proxy_hashes, rcpt_results) if isinstance(r, dict)}
         for p, tx in proxy_candidates:
             rcpt = rcpt_by_hash.get(p["tx_hash"])
@@ -351,19 +454,19 @@ def sample_historical_month(
     classifiable_payers = sorted(addr for addr, txs in by_payer.items() if len(txs) >= MIN_PAYMENTS_FOR_CLASSIFICATION)
     code_calls = [("eth_getCode", [addr, "latest"]) for addr in classifiable_payers]
     nonce_calls = [("eth_getTransactionCount", [addr, "latest"]) for addr in classifiable_payers]
-    code_results = rpc.batch(code_calls, chunk_size=50, workers=2) if code_calls else []
-    nonce_results = rpc.batch(nonce_calls, chunk_size=50, workers=2) if nonce_calls else []
+    code_results = tx_rpc.batch(code_calls, chunk_size=10, workers=4) if code_calls else []
+    nonce_results = tx_rpc.batch(nonce_calls, chunk_size=10, workers=4) if nonce_calls else []
 
     code_map = {a: str(r or "0x") for a, r in zip(classifiable_payers, code_results)}
     nonce_map = {a: int(r, 16) if isinstance(r, str) and r.startswith("0x") else 0 for a, r in zip(classifiable_payers, nonce_results)}
 
     if archive_mode:
-        # Free archive RPCs cap eth_getLogs at 100 blocks; skip multi-week funding trace on archive months
+        # Free archive RPCs cap eth_getLogs at 100–500 blocks; skip multi-week funding trace on archive months
         op_matches = {}
     else:
         funding_scan_start = bidx.find_block_at_timestamp(start_ts - 7 * SECONDS_PER_DAY, round_up=True)
         op_result = resolve_operator_test_links(
-            rpc=rpc,
+            rpc=log_rpc,
             settlements=settlements,
             fac_map=fac_map,
             scan_from_block=funding_scan_start,
@@ -393,7 +496,8 @@ def sample_historical_month(
         res = classify_payer(feats, covered_utc_hours=covered_utc_hours)
         class_by_payer[addr] = res.to_dict()["class"]
 
-    method_label = f"{num_windows}×{eff_window_seconds}s stratified windows, heuristic v{HEURISTIC_VERSION}"
+    spec = f"{len(windows)}x{eff_window_seconds}s"
+    method_label = f"{len(windows)}×{eff_window_seconds}s stratified windows, heuristic v{HEURISTIC_VERSION}"
     return aggregate_month_from_settlements(
         month_key=month_key,
         settlements=settlements,
@@ -404,6 +508,9 @@ def sample_historical_month(
         method_label=method_label,
         seconds_sampled=seconds_sampled,
         total_month_seconds=total_month_seconds,
+        windows_sampled=len(windows),
+        window_seconds=eff_window_seconds,
+        sample_spec=spec,
     )
 
 
@@ -443,6 +550,8 @@ def update_monthly_history(
                 and not existing.get("is_partial", False)
                 and existing.get("heuristic_version") == HEURISTIC_VERSION
                 and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
+                and existing.get("sample_spec") == MONTHLY_SAMPLE_SPEC
+                and isinstance(existing.get("ci_95"), dict)
             ):
                 continue
             print(f"[monthly] Backfilling closed month {mkey} under v{HEURISTIC_VERSION} (block_header timing)...", flush=True)
@@ -526,7 +635,7 @@ def main() -> int:
 
     fac_data = json.loads((ROOT / "data" / "facilitators.json").read_text(encoding="utf-8"))
     fac_map = {k.lower(): v for k, v in fac_data["address_map"].items()}
-    rpc = RpcClient()
+    rpc = RpcClient(ARCHIVE_TX_RPCS + ["https://base.drpc.org"], timeout=20)
     latest = rpc.single("eth_getBlockByNumber", ["latest", False])
     latest_block = int(latest["number"], 16)
     latest_ts = int(latest["timestamp"], 16)
@@ -537,6 +646,7 @@ def main() -> int:
     cur_year, cur_month = now_dt.year, now_dt.month
 
     bidx = BlockTimeIndex(rpc, latest_block=latest_block, latest_ts=latest_ts)
+    total_backfill_t0 = time.monotonic()
     for delta in range(-args.months, 0):
         y, m = shift_month(cur_year, cur_month, delta)
         mkey = f"{y:04d}-{m:02d}"
@@ -546,10 +656,13 @@ def main() -> int:
             and not existing.get("is_partial", False)
             and existing.get("heuristic_version") == HEURISTIC_VERSION
             and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
+            and existing.get("sample_spec") == MONTHLY_SAMPLE_SPEC
+            and isinstance(existing.get("ci_95"), dict)
         ):
             print(f"[monthly] Cached closed month {mkey}: {existing['unique_payers']} payers, {existing['total_payments']} txs", flush=True)
             continue
-        print(f"[monthly] Sampling closed month {mkey} under v{HEURISTIC_VERSION} (block_header timing)...", flush=True)
+        t_m0 = time.monotonic()
+        print(f"[monthly] Sampling closed month {mkey} under {MONTHLY_SAMPLE_SPEC} v{HEURISTIC_VERSION} (block_header timing)...", flush=True)
         entry = sample_historical_month(
             rpc,
             fac_map,
@@ -562,87 +675,97 @@ def main() -> int:
         )
         months_cache[mkey] = entry
         save_monthly_history(months_cache, history_path)
+        m_elapsed = time.monotonic() - t_m0
         print(
-            f"[monthly] Saved {mkey}: {entry['blocks_sampled']} blocks, {entry['classified_payers']}/{entry['unique_payers']} classified payers, "
+            f"[monthly] Saved {mkey} in {m_elapsed:.1f}s: {entry['seconds_sampled']}s ({entry['coverage_pct']}%), {entry['blocks_sampled']} blocks, "
+            f"{entry['classified_payers']}/{entry['unique_payers']} classified payers, "
             f"{entry['total_payments']} txs (Op={entry['settlement_shares_all']['operator_test']*100:.1f}%, S={entry['settlement_shares_all']['script']*100:.1f}%, A={entry['settlement_shares_all']['agent']*100:.1f}%, H={entry['settlement_shares_all']['human']*100:.1f}%)",
             flush=True,
         )
+    print(f"[monthly] Backfill loop finished in {time.monotonic() - total_backfill_t0:.1f}s.", flush=True)
 
     # Also build current month (MTD) from public/data/dashboard.json + payers.json if available
     dash_path = ROOT / "public" / "data" / "dashboard.json"
     if args.patch_dashboard and dash_path.exists():
         dash = json.loads(dash_path.read_text(encoding="utf-8"))
         cur_key = f"{cur_year:04d}-{cur_month:02d}"
-        cur_days = [d for d in dash.get("daily_trend", []) if str(d.get("date", "")).startswith(cur_key)]
-        if cur_days:
-            # Estimate MTD blocks sampled proportionally from dashboard meta
-            total_days = max(1, len(dash.get("daily_trend", [])))
-            est_blocks = round(dash["meta"]["total_blocks_scanned"] * (len(cur_days) / total_days))
-            txs_op = sum(int(d.get("operator_test_payments", 0)) for d in cur_days)
-            txs_s = sum(int(d.get("script_payments", 0)) for d in cur_days)
-            txs_a = sum(int(d.get("agent_payments", 0)) for d in cur_days)
-            txs_h = sum(int(d.get("human_payments", 0)) for d in cur_days)
-            txs_u = sum(int(d.get("insufficient_data_payments", 0)) for d in cur_days)
-            tot_tx = txs_op + txs_s + txs_a + txs_h + txs_u
-            cls_tx = txs_op + txs_s + txs_a + txs_h
+        existing_cur = months_cache.get(cur_key)
+        if existing_cur and existing_cur.get("is_partial"):
+            # Ensure MTD entry carries 95% Wilson CI fields while preserving exact rolling-indexer MTD counts
+            p_counts = existing_cur.get("payer_counts", {})
+            tx_counts = existing_cur.get("settlement_counts", {})
+            existing_cur["ci_95"] = _build_ci_95(
+                p_counts,
+                int(existing_cur.get("unique_payers", 0)),
+                int(existing_cur.get("classified_payers", 0)),
+                tx_counts,
+                int(existing_cur.get("total_payments", 0)),
+            )
+            months_cache[cur_key] = existing_cur
+            save_monthly_history(months_cache, history_path)
+        else:
+            cur_days = [d for d in dash.get("daily_trend", []) if str(d.get("date", "")).startswith(cur_key)]
+            if cur_days:
+                total_days = max(1, len(dash.get("daily_trend", [])))
+                est_blocks = round(dash["meta"]["total_blocks_scanned"] * (len(cur_days) / total_days))
+                txs_op = sum(int(d.get("operator_test_payments", 0)) for d in cur_days)
+                txs_s = sum(int(d.get("script_payments", 0)) for d in cur_days)
+                txs_a = sum(int(d.get("agent_payments", 0)) for d in cur_days)
+                txs_h = sum(int(d.get("human_payments", 0)) for d in cur_days)
+                txs_u = sum(int(d.get("insufficient_data_payments", 0)) for d in cur_days)
+                tot_tx = txs_op + txs_s + txs_a + txs_h + txs_u
+                cls_tx = txs_op + txs_s + txs_a + txs_h
 
-            # Count MTD payers from public/data/payers.json whose last_seen is in cur_key
-            payers_path = ROOT / "public" / "data" / "payers.json"
-            p_counts = {"operator_test": 0, "human": 0, "agent": 0, "script": 0, "insufficient_data": 0}
-            if payers_path.exists():
-                payers_obj = json.loads(payers_path.read_text(encoding="utf-8"))
-                for p in payers_obj.get("payers", []):
-                    if str(p.get("last_seen", "")).startswith(cur_key):
-                        c = p.get("class", "insufficient_data")
-                        if c not in p_counts:
-                            c = "insufficient_data"
-                        p_counts[c] += 1
-            tot_p = sum(p_counts.values())
-            cls_p = p_counts["operator_test"] + p_counts["human"] + p_counts["agent"] + p_counts["script"]
-            sh = lambda n, d: round(n / d, 4) if d > 0 else 0.0
-            cur_start_ts, _ = month_bounds_utc(cur_year, cur_month)
-            elapsed_seconds = max(1, latest_ts - cur_start_ts + 1)
-            est_seconds = round(dash["meta"].get("total_seconds_sampled", 0) * (len(cur_days) / total_days))
-            months_cache[cur_key] = {
-                "month": cur_key,
-                "is_partial": True,
-                "blocks_sampled": est_blocks,
-                "seconds_sampled": est_seconds,
-                "coverage_pct": round((est_seconds / elapsed_seconds) * 100, 2) if est_seconds else 0.0,
-                "unique_payers": tot_p,
-                "classified_payers": cls_p,
-                "total_payments": tot_tx,
-                "classified_payments": cls_tx,
-                "total_usdc_volume": round(sum(float(d.get("total_volume", 0)) for d in cur_days), 4),
-                "payer_counts": p_counts,
-                "payer_shares_all": {k: sh(p_counts[k], tot_p) for k in p_counts},
-                "payer_shares_classified": {
-                    k: sh(p_counts[k], cls_p) for k in ("operator_test", "human", "agent", "script")
-                },
-                "settlement_counts": {
+                payers_path = ROOT / "public" / "data" / "payers.json"
+                p_counts = {"operator_test": 0, "human": 0, "agent": 0, "script": 0, "insufficient_data": 0}
+                if payers_path.exists():
+                    payers_obj = json.loads(payers_path.read_text(encoding="utf-8"))
+                    for p in payers_obj.get("payers", []):
+                        if str(p.get("last_seen", "")).startswith(cur_key):
+                            c = p.get("class", "insufficient_data")
+                            if c not in p_counts:
+                                c = "insufficient_data"
+                            p_counts[c] += 1
+                tot_p = sum(p_counts.values())
+                cls_p = p_counts["operator_test"] + p_counts["human"] + p_counts["agent"] + p_counts["script"]
+                sh = lambda n, d: round(n / d, 4) if d > 0 else 0.0
+                cur_start_ts, _ = month_bounds_utc(cur_year, cur_month)
+                elapsed_seconds = max(1, latest_ts - cur_start_ts + 1)
+                est_seconds = round(dash["meta"].get("total_seconds_sampled", 0) * (len(cur_days) / total_days))
+                tx_counts = {
                     "operator_test": txs_op,
                     "human": txs_h,
                     "agent": txs_a,
                     "script": txs_s,
                     "insufficient_data": txs_u,
-                },
-                "settlement_shares_all": {
-                    "operator_test": sh(txs_op, tot_tx),
-                    "human": sh(txs_h, tot_tx),
-                    "agent": sh(txs_a, tot_tx),
-                    "script": sh(txs_s, tot_tx),
-                    "insufficient_data": sh(txs_u, tot_tx),
-                },
-                "settlement_shares_classified": {
-                    "operator_test": sh(txs_op, cls_tx),
-                    "human": sh(txs_h, cls_tx),
-                    "agent": sh(txs_a, cls_tx),
-                    "script": sh(txs_s, cls_tx),
-                },
-                "method": f"MTD rolling sample ({len(cur_days)}d), heuristic v{HEURISTIC_VERSION}",
-                "heuristic_version": HEURISTIC_VERSION,
-            }
-            save_monthly_history(months_cache, history_path)
+                }
+                months_cache[cur_key] = {
+                    "month": cur_key,
+                    "is_partial": True,
+                    "blocks_sampled": est_blocks,
+                    "seconds_sampled": est_seconds,
+                    "coverage_pct": round((est_seconds / elapsed_seconds) * 100, 2) if est_seconds else 0.0,
+                    "unique_payers": tot_p,
+                    "classified_payers": cls_p,
+                    "total_payments": tot_tx,
+                    "classified_payments": cls_tx,
+                    "total_usdc_volume": round(sum(float(d.get("total_volume", 0)) for d in cur_days), 4),
+                    "payer_counts": p_counts,
+                    "payer_shares_all": {k: sh(p_counts[k], tot_p) for k in p_counts},
+                    "payer_shares_classified": {
+                        k: sh(p_counts[k], cls_p) for k in ("operator_test", "human", "agent", "script")
+                    },
+                    "settlement_counts": tx_counts,
+                    "settlement_shares_all": {k: sh(tx_counts[k], tot_tx) for k in tx_counts},
+                    "settlement_shares_classified": {
+                        k: sh(tx_counts[k], cls_tx) for k in ("operator_test", "human", "agent", "script")
+                    },
+                    "ci_95": _build_ci_95(p_counts, tot_p, cls_p, tx_counts, tot_tx),
+                    "method": f"MTD rolling sample ({len(cur_days)}d), heuristic v{HEURISTIC_VERSION}",
+                    "heuristic_version": HEURISTIC_VERSION,
+                    "timestamp_source": MONTHLY_TIMESTAMP_SOURCE,
+                }
+                save_monthly_history(months_cache, history_path)
 
         dash["monthly_trend"] = [months_cache[k] for k in sorted(months_cache.keys())]
         dash_path.write_text(json.dumps(dash, indent=2) + "\n", encoding="utf-8")
