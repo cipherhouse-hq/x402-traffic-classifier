@@ -181,20 +181,39 @@
       <div class="section-head">
         <div>
           <h2>Monthly share trend</h2>
-          <p class="section-sub" id="monthlyTrendSub">Monthly share of all sampled Base x402 settlements by behavioural class</p>
+          <p class="section-sub" id="monthlyTrendSub">Monthly share of classified Base x402 payer addresses by behavioural class</p>
         </div>
         <div class="segmented" id="monthlyMetricToggle" role="group" aria-label="Monthly trend metric">
-          <button type="button" class="active" data-monthly-metric="settlements">Settlements</button>
-          <button type="button" data-monthly-metric="payers">Payer addresses</button>
+          <button type="button" class="active" data-monthly-metric="payers">Payer addresses</button>
+          <button type="button" data-monthly-metric="settlements">Settlements</button>
         </div>
       </div>
+      <p class="monthly-takeaway" id="monthlyTrendTakeaway"></p>
+      <p class="monthly-oct-note" id="monthlyOctNote" hidden></p>
       <div class="monthly-chart-body">
         <div class="phone-series-strip" id="monthlyPhoneStrip"></div>
         <div id="monthlyChartWrap"></div>
         <div class="chart-tooltip" id="monthlyChartTooltip" hidden></div>
       </div>
       <div class="monthly-mom-row" id="monthlyMomRow"></div>
-      <p class="chart-footnote" id="monthlyChartFootnote">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules and block-header timestamps (earlier published figures used v1). 6 closed months sample 15 stratified 200s windows each; Dec* is month-to-date. Heuristic estimate, not an accusation.</p>
+      <p class="monthly-mom-note" id="monthlyMomNote" hidden>Month-to-month changes are within the sampling intervals unless marked.</p>
+      <p class="monthly-sample-caption" id="monthlySampleCaption">Each month: 100 min of chain time (0.22-0.23% of the month; Dec* 1.15%, month to date)</p>
+      <div class="table-wrap monthly-table-wrap" id="monthlySampleTableWrap">
+        <table class="data-table monthly-sample-table">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="num"><span class="lbl-desktop">Classified / seen payers</span><span class="lbl-mobile">n</span></th>
+              <th class="num">Agent (95% CI)</th>
+              <th class="num">Script</th>
+              <th class="num monthly-col-desktop-only">Human</th>
+              <th class="num monthly-col-desktop-only">Op. test</th>
+            </tr>
+          </thead>
+          <tbody id="monthlySampleTableBody"></tbody>
+        </table>
+      </div>
+      <p class="chart-footnote" id="monthlyChartFootnote">Method v2, Dec 2026: all months use v2 rules and block-header timestamps. 95% intervals use a payer-clustered bootstrap (2,000 reps) for settlement shares and Wilson intervals over classified payers for payer-address shares; Dec* is month-to-date. Heuristic estimate, not an accusation.</p>
     </section>
 
     <section class="data-section">
@@ -324,7 +343,8 @@
       <div class="method-columns">
         <div class="method-block">
           <h3>Stratified Base mainnet sample</h3>
-          <p id="methodDataText">Stratified 500s time windows across the rolling 30-day period, resolved to exact Base block headers (no fixed block-time assumption), matching USDC AuthorizationUsed logs routed through registered x402 facilitators.</p>
+          <p id="methodDataText">Rolling 30-day figures use stratified 500s windows resolved to Base block headers across USDC AuthorizationUsed logs from registered x402 facilitators. Closed monthly bars each sample 30 stratified 200s windows (100 min, 0.22-0.23% of the month), with 95% payer-clustered bootstrap intervals on settlement shares and Wilson intervals on classified payer shares.</p>
+          <p class="method-limits">Limits: tiny repeated payments can be legitimate metered usage, so they are a suspicion signal, not proof; the funding trace is 1 hop and USDC-only, so payer-only fan-out clusters and ETH funding are not detected.</p>
         </div>
         <div class="method-block">
           <h3>Operator-test bucket (checked first)</h3>

@@ -15,7 +15,7 @@
     payers: [],
     sellersByAddr: new Map(),
     metric: "payments",
-    monthlyMetric: "settlements",
+    monthlyMetric: "payers",
     classFilter: "all",
     facilitatorFilter: "all",
     searchQuery: "",
@@ -425,6 +425,44 @@
     });
   }
 
+  function fmtChainTime(seconds, compact = false) {
+    const s = Number(seconds || 0);
+    if (s <= 0) return "—";
+    const mins = Math.round(s / 60);
+    return compact ? `${fmtInt(mins)}m` : `${fmtInt(mins)} min`;
+  }
+
+  function wilsonCi95(k, n) {
+    if (!n || n <= 0) return { low: 0, high: 0, half_width: 0 };
+    const z = 1.96;
+    const p = Math.max(0, Math.min(1, k / n));
+    const z2 = z * z;
+    const denom = 1 + z2 / n;
+    const center = (p + z2 / (2 * n)) / denom;
+    const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom;
+    const low = Math.max(0, center - half);
+    const high = Math.min(1, center + half);
+    return { low, high, half_width: (high - low) / 2 };
+  }
+
+  function getMonthCi95(m, cls, sharesKey) {
+    const pre = m?.ci_95?.[cls]?.[sharesKey];
+    if (pre && typeof pre.low === "number" && typeof pre.high === "number") return pre;
+    const isPayers = sharesKey.startsWith("payer_");
+    const counts = (isPayers ? m.payer_counts : m.settlement_counts) || {};
+    const total = isPayers
+      ? sharesKey === "payer_shares_classified" && cls !== "insufficient_data"
+        ? Number(m.classified_payers || 0)
+        : Number(m.unique_payers || 0)
+      : Number(m.total_payments || 0);
+    return wilsonCi95(Number(counts[cls] || 0), total);
+  }
+
+  function intervalsOverlap(a, b) {
+    if (!a || !b) return false;
+    return Math.max(Number(a.low), Number(b.low)) <= Math.min(Number(a.high), Number(b.high));
+  }
+
   function fmtMonthShort(ym, isPartial, includeYear) {
     const [y, m] = String(ym || "").split("-").map(Number);
     const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -450,15 +488,69 @@
     section.hidden = false;
 
     const isPayers = state.monthlyMetric === "payers";
-    const sharesKey = isPayers ? "payer_shares_all" : "settlement_shares_all";
+    const sharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_all";
     const clsSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_classified";
     const countsKey = isPayers ? "payer_counts" : "settlement_counts";
-    const order = ["operator_test", "script", "agent", "human", "insufficient_data"];
+    const order = isPayers
+      ? ["operator_test", "script", "agent", "human"]
+      : ["operator_test", "script", "agent", "human", "insufficient_data"];
 
     if (subEl) {
       subEl.textContent = isPayers
-        ? "Monthly share of all sampled Base x402 payer addresses by behavioural class"
+        ? "Monthly share of classified Base x402 payer addresses by behavioural class"
         : "Monthly share of all sampled Base x402 settlements by behavioural class";
+    }
+
+    const takeawayEl = document.getElementById("monthlyTrendTakeaway");
+    const octNoteEl = document.getElementById("monthlyOctNote");
+    if (takeawayEl) {
+      const octM = months.find((m) => m.month === "2026-10");
+      const sepM = months.find((m) => m.month === "2026-09");
+      const novM = months.find((m) => m.month === "2026-11");
+      const octRealDip =
+        octM &&
+        sepM &&
+        novM &&
+        !intervalsOverlap(
+          getMonthCi95(octM, "agent", "payer_shares_classified"),
+          getMonthCi95(sepM, "agent", "payer_shares_classified")
+        ) &&
+        !intervalsOverlap(
+          getMonthCi95(octM, "agent", "payer_shares_classified"),
+          getMonthCi95(novM, "agent", "payer_shares_classified")
+        );
+      const nonOctPayerAgent = months
+        .filter((m) => m.month !== "2026-10")
+        .map((m) => Number((m.payer_shares_classified || {}).agent || 0) * 100);
+      const pMin = nonOctPayerAgent.length ? Math.round(Math.min(...nonOctPayerAgent)) : 18;
+      const pMax = nonOctPayerAgent.length ? Math.round(Math.max(...nonOctPayerAgent)) : 20;
+      const octAgentPct = octM ? (Number((octM.payer_shares_classified || {}).agent || 0) * 100).toFixed(1) : "9.1";
+      const stlAgentVals = months.map((m) => Number((m.settlement_shares_all || {}).agent || 0) * 100);
+      const sMin = stlAgentVals.length ? Math.min(...stlAgentVals).toFixed(1) : "1.0";
+      const sMax = stlAgentVals.length ? Math.max(...stlAgentVals).toFixed(1) : "11.2";
+
+      if (isPayers) {
+        const octClause = octRealDip
+          ? `Oct lower at ${octAgentPct}%, outside Sep and Nov intervals`
+          : `Oct ${octAgentPct}%, within sampling intervals`;
+        takeawayEl.textContent =
+          `Agent-like payer addresses: ${pMin}–${pMax}% in most months (${octClause}); no clear month-to-month trend. ` +
+          `Agent share of settlements ranges ${sMin}–${sMax}% with wide intervals, so a rise since Sep is suggested, not established.`;
+        if (octNoteEl) {
+          if (octRealDip) {
+            octNoteEl.textContent =
+              "Oct difference: 142 of 336 script-like payers (42%) sent fixed $0.02 payments to one seller (AX1 Console / Q Verdict).";
+            octNoteEl.hidden = false;
+          } else {
+            octNoteEl.hidden = true;
+          }
+        }
+      } else {
+        takeawayEl.textContent =
+          `Agent share of settlements ranges ${sMin}–${sMax}% with wide payer-clustered intervals, so a rise since Sep is suggested, not established. ` +
+          `Payer-address share stays near ${pMin}–${pMax}% in most months (Oct ${octAgentPct}%).`;
+        if (octNoteEl) octNoteEl.hidden = true;
+      }
     }
 
     const latest = months[months.length - 1];
@@ -480,7 +572,9 @@
       return `${pp > 0 ? "+" : ""}${pp.toFixed(1)}pp`;
     };
 
+    const tableSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_all";
     const momRow = document.getElementById("monthlyMomRow");
+    const momNote = document.getElementById("monthlyMomNote");
     if (momRow) {
       if (months.length >= 2) {
         const prevM = months[months.length - 2];
@@ -490,38 +584,81 @@
         const itemsHtml = order
           .slice()
           .reverse()
-          .map(
-            (id) =>
-              `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(latestShares[id], prevShares[id])}</span>`
-          )
+          .map((id) => {
+            const ciKey = id === "insufficient_data" ? sharesKey : tableSharesKey;
+            const curVal = (latest[ciKey] || {})[id];
+            const prevVal = (prevM[ciKey] || {})[id];
+            const curCi = getMonthCi95(latest, id, ciKey);
+            const prevCi = getMonthCi95(prevM, id, ciKey);
+            const overlapTag = intervalsOverlap(curCi, prevCi) ? `<span class="ci-range">&nbsp;(intervals overlap)</span>` : "";
+            return `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(curVal, prevVal)}${overlapTag}</span>`;
+          })
           .join("");
         momRow.innerHTML = `<span class="monthly-mom-label">vs prior month (${esc(curLbl)} vs ${esc(prevLbl)}):</span>${itemsHtml}`;
         momRow.hidden = false;
+        if (momNote) momNote.hidden = false;
       } else {
         momRow.hidden = true;
+        if (momNote) momNote.hidden = true;
       }
     }
 
-    if (footEl) {
-      const closedCount = months.filter((m) => !m.is_partial).length;
+    const captionEl = document.getElementById("monthlySampleCaption");
+    if (captionEl) {
+      const closedMonths = months.filter((m) => !m.is_partial);
       const partial = months.find((m) => m.is_partial);
-      const partialAgentShare = partial ? fmtPct((partial[sharesKey] || {}).agent || 0) : "";
-      const partialNote = partial
-        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date with a smaller sample (${fmtInt(partial.blocks_sampled)} blocks, ${fmtInt(partial.classified_payers)} of ${fmtInt(partial.unique_payers)} classified payer addresses), so its ${partialAgentShare} agent share is provisional, not a confirmed jump.`
+      const covs = closedMonths.map((m) => Number(m.coverage_pct || 0)).filter((v) => v > 0);
+      const minCov = covs.length ? Math.min(...covs).toFixed(2) : "0.22";
+      const maxCov = covs.length ? Math.max(...covs).toFixed(2) : "0.23";
+      const covRange = minCov === maxCov ? `${minCov}%` : `${minCov}-${maxCov}%`;
+      const mins = closedMonths[0] ? Math.round(Number(closedMonths[0].seconds_sampled || 6000) / 60) : 100;
+      const partialBit = partial
+        ? `; ${fmtMonthShort(partial.month, true, false)} ${Number(partial.coverage_pct || 0).toFixed(2)}%, month to date`
         : "";
+      captionEl.textContent = `Each month: ${mins} min of chain time (${covRange} of the month${partialBit})`;
+    }
+
+    if (footEl) {
+      const partial = months.find((m) => m.is_partial);
+      const partialLbl = partial ? fmtMonthShort(partial.month, true, false) : "Dec*";
       footEl.textContent =
-        `Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules and block-header timestamps (earlier published figures used v1). ` +
-        `${closedCount} closed months sample 15 stratified 200s windows each; ${partialNote} ` +
-        `Heuristic estimate, not an accusation.`;
+        `Method v2, Dec 2026: all months use v2 rules and block-header timestamps. ` +
+        `95% intervals use a payer-clustered bootstrap (2,000 reps) for settlement shares and Wilson intervals over classified payers for payer-address shares; ` +
+        `${partialLbl} is month-to-date. Heuristic estimate, not an accusation.`;
+    }
+
+    const sampleTbody = document.getElementById("monthlySampleTableBody");
+    if (sampleTbody) {
+      sampleTbody.innerHTML = months
+        .map((m) => {
+          const shares = m[tableSharesKey] || {};
+          const agentCi = getMonthCi95(m, "agent", tableSharesKey);
+          const ciSpan = `${(agentCi.low * 100).toFixed(1)}–${(agentCi.high * 100).toFixed(1)}%`;
+          const mLabelDesktop = `${fmtMonthShort(m.month, m.is_partial, true)}${m.is_partial ? " (MTD)" : ""}`;
+          const mLabelMobile = fmtMonthShort(m.month, m.is_partial, false);
+          return `<tr>
+            <td><strong class="lbl-desktop">${esc(mLabelDesktop)}</strong><strong class="lbl-mobile">${esc(mLabelMobile)}</strong></td>
+            <td class="num"><span class="lbl-desktop">${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)}</span><span class="lbl-mobile">${fmtInt(m.classified_payers)}</span></td>
+            <td class="num">${fmtPct(shares.agent || 0)} <span class="ci-range">(${esc(ciSpan)})</span></td>
+            <td class="num">${fmtPct(shares.script || 0)}</td>
+            <td class="num monthly-col-desktop-only">${fmtPct(shares.human || 0)}</td>
+            <td class="num monthly-col-desktop-only">${fmtPct(shares.operator_test || 0)}</td>
+          </tr>`;
+        })
+        .join("");
     }
 
     const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
     const isPhone = containerW <= 600;
     const W = containerW;
-    const H = isPhone ? 256 : 292;
-    const margin = isPhone
-      ? { top: 14, right: 8, bottom: 56, left: 38 }
-      : { top: 16, right: 176, bottom: 54, left: 48 };
+    const H = isPayers ? (isPhone ? 256 : 292) : isPhone ? 242 : 278;
+    const margin = isPayers
+      ? isPhone
+        ? { top: 14, right: 8, bottom: 54, left: 38 }
+        : { top: 16, right: 176, bottom: 54, left: 48 }
+      : isPhone
+        ? { top: 14, right: 8, bottom: 42, left: 38 }
+        : { top: 16, right: 176, bottom: 40, left: 48 };
     const plotW = W - margin.left - margin.right;
     const plotH = H - margin.top - margin.bottom;
 
@@ -581,10 +718,11 @@
         }
 
         const mLbl = fmtMonthShort(m.month, m.is_partial, !isPhone);
-        const blkLbl = isPhone ? `${(m.blocks_sampled / 1000).toFixed(1)}k` : `${fmtInt(m.blocks_sampled)} blocks`;
-        const clsLbl = isPhone
-          ? `${fmtInt(m.classified_payers)}/${fmtInt(m.unique_payers)}`
-          : `${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified`;
+        const nLbl = `n ${fmtInt(m.classified_payers)}`;
+        const unclsCount = Number((m.payer_counts || {}).insufficient_data ?? Math.max(0, (m.unique_payers || 0) - (m.classified_payers || 0)));
+        const unclsLine = isPayers
+          ? `<text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 47).toFixed(1)}" text-anchor="middle" fill="#8A857A" font-size="${isPhone ? 10 : 11}" font-family="Instrument Sans, sans-serif">${esc(isPhone ? `+${fmtInt(unclsCount)}` : `+${fmtInt(unclsCount)} not classified`)}</text>`
+          : "";
         const subFontSize = isPhone ? 11 : 12;
 
         return `<g class="monthly-bar-group" data-midx="${i}" tabindex="0" role="button" aria-label="${esc(m.month)} monthly breakdown">
@@ -592,8 +730,8 @@
           <rect class="monthly-bar-outline" x="${x.toFixed(1)}" y="${margin.top}" width="${barW.toFixed(1)}" height="${plotH}" fill="transparent" stroke="transparent" stroke-width="1.2" />
           ${directLbls.join("")}
           <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 17).toFixed(1)}" text-anchor="middle" fill="#EDEAE2" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${esc(mLbl)}</text>
-          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(blkLbl)}</text>
-          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 48).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(clsLbl)}</text>
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(nLbl)}</text>
+          ${unclsLine}
         </g>`;
       })
       .join("");
@@ -671,9 +809,12 @@
           return `<div>${CLASS_META[id].label}: ${allPct}${delta} · ${cnt} ${unit}${clsExtra}</div>`;
         })
         .join("");
+      const agentCi = getMonthCi95(m, "agent", tableSharesKey);
+      const ciKind = isPayers ? "Wilson 95% CI (classified)" : "95% bootstrap CI";
+      const agentCiStr = `${ciKind} ${(agentCi.low * 100).toFixed(1)}–${(agentCi.high * 100).toFixed(1)}%`;
       tooltip.innerHTML =
-        `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${fmtInt(m.blocks_sampled)} blocks</div>` +
-        `<div>${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified payer addresses · ${fmtInt(m.total_payments)} txs</div>` +
+        `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${esc(fmtChainTime(m.seconds_sampled))} (${Number(m.coverage_pct || 0).toFixed(2)}%)</div>` +
+        `<div>${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified payers · ${fmtInt(m.total_payments)} txs · Agent ${esc(agentCiStr)}</div>` +
         rowsHtml;
       tooltip.hidden = false;
       const tipW = 280;
@@ -814,11 +955,11 @@
     if (methodDataEl && meta.windows_sampled) {
       const winSec = meta.window_seconds || 500;
       methodDataEl.textContent =
-        `${fmtInt(meta.windows_sampled)} stratified ${winSec}s windows ` +
-        `(${fmtInt(meta.total_blocks_scanned)} blocks, ${meta.coverage_pct}% time coverage) across the rolling ` +
-        `${meta.window_days || 30}-day period using real block-header timestamps, matching USDC AuthorizationUsed logs ` +
-        `routed through ${fmtInt(meta.facilitator_registry_count)} registered x402 facilitators ` +
-        `(${fmtInt(meta.facilitator_address_count)} relayer addresses).`;
+        `Rolling ${meta.window_days || 30}-day figures use ${fmtInt(meta.windows_sampled)} stratified ${winSec}s windows ` +
+        `(${fmtInt(meta.total_blocks_scanned)} blocks, ${meta.coverage_pct}% coverage) over Base USDC AuthorizationUsed logs from ` +
+        `${fmtInt(meta.facilitator_registry_count)} registered x402 facilitators. ` +
+        `Closed monthly bars each sample 30 stratified 200s windows (100 min, 0.22-0.23% of the month), ` +
+        `with 95% payer-clustered bootstrap intervals on settlement shares and Wilson intervals on classified payer shares.`;
     }
     const tbody = document.getElementById("rulesTableBody");
     if (!tbody) return;
