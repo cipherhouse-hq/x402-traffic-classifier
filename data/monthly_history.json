@@ -2,7 +2,7 @@
   "version": 2,
   "heuristic_version": "2.0.0",
   "timestamp_source": "block_header",
-  "updated_at": "2026-12-06T06:11:21+00:00",
+  "updated_at": "2026-12-07T01:32:32+00:00",
   "months": {
     "2026-06": {
       "month": "2026-06",
@@ -337,57 +337,57 @@
     "2026-12": {
       "month": "2026-12",
       "is_partial": true,
-      "blocks_sampled": 27511,
-      "coverage_pct": 1.21,
-      "unique_payers": 1526,
-      "classified_payers": 927,
-      "total_payments": 16201,
-      "classified_payments": 15296,
-      "total_usdc_volume": 553.2017,
+      "blocks_sampled": 30012,
+      "coverage_pct": 1.15,
+      "unique_payers": 1542,
+      "classified_payers": 931,
+      "total_payments": 17362,
+      "classified_payments": 16436,
+      "total_usdc_volume": 592.6321,
       "payer_counts": {
-        "operator_test": 43,
+        "operator_test": 5,
         "human": 3,
-        "agent": 163,
-        "script": 718,
-        "insufficient_data": 599
+        "agent": 170,
+        "script": 753,
+        "insufficient_data": 611
       },
       "payer_shares_all": {
-        "operator_test": 0.0282,
-        "human": 0.002,
-        "agent": 0.1068,
-        "script": 0.4705,
-        "insufficient_data": 0.3925
+        "operator_test": 0.0032,
+        "human": 0.0019,
+        "agent": 0.1102,
+        "script": 0.4883,
+        "insufficient_data": 0.3962
       },
       "payer_shares_classified": {
-        "operator_test": 0.0464,
+        "operator_test": 0.0054,
         "human": 0.0032,
-        "agent": 0.1758,
-        "script": 0.7745
+        "agent": 0.1826,
+        "script": 0.8088
       },
       "settlement_counts": {
-        "operator_test": 1175,
+        "operator_test": 259,
         "human": 13,
-        "agent": 1665,
-        "script": 12443,
-        "insufficient_data": 905
+        "agent": 1913,
+        "script": 14251,
+        "insufficient_data": 926
       },
       "settlement_shares_all": {
-        "operator_test": 0.0725,
-        "human": 0.0008,
-        "agent": 0.1028,
-        "script": 0.768,
-        "insufficient_data": 0.0559
+        "operator_test": 0.0149,
+        "human": 0.0007,
+        "agent": 0.1102,
+        "script": 0.8208,
+        "insufficient_data": 0.0533
       },
       "settlement_shares_classified": {
-        "operator_test": 0.0768,
+        "operator_test": 0.0158,
         "human": 0.0008,
-        "agent": 0.1089,
-        "script": 0.8135
+        "agent": 0.1164,
+        "script": 0.8671
       },
       "method": "MTD rolling sample, heuristic v2.0.0",
       "heuristic_version": "2.0.0",
       "timestamp_source": "block_header",
-      "seconds_sampled": 5500
+      "seconds_sampled": 6000
     }
   }
 }
