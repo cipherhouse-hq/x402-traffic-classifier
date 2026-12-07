@@ -593,36 +593,46 @@
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.0088,
-            "high": 0.0109,
-            "half_width": 0.001
+            "low": 0.003,
+            "high": 0.0963,
+            "half_width": 0.0467,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202606
           },
           "payer_shares_all": {
             "low": 0.0395,
             "high": 0.065,
-            "half_width": 0.0128
+            "half_width": 0.0128,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.1542,
             "high": 0.2441,
-            "half_width": 0.045
+            "half_width": 0.045,
+            "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.957,
-            "high": 0.9612,
-            "half_width": 0.0021
+            "low": 0.6522,
+            "high": 0.9866,
+            "half_width": 0.1672,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202607
           },
           "payer_shares_all": {
             "low": 0.174,
             "high": 0.22,
-            "half_width": 0.023
+            "half_width": 0.023,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.7022,
             "high": 0.7997,
-            "half_width": 0.0488
+            "half_width": 0.0488,
+            "method": "wilson"
           }
         }
       },
@@ -687,36 +697,46 @@
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.0346,
-            "high": 0.0392,
-            "half_width": 0.0023
+            "low": 0.0064,
+            "high": 0.3036,
+            "half_width": 0.1486,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202607
           },
           "payer_shares_all": {
             "low": 0.0282,
             "high": 0.0495,
-            "half_width": 0.0107
+            "half_width": 0.0107,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.1481,
             "high": 0.2482,
-            "half_width": 0.05
+            "half_width": 0.05,
+            "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.9098,
-            "high": 0.9167,
-            "half_width": 0.0035
+            "low": 0.4695,
+            "high": 0.9725,
+            "half_width": 0.2515,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202608
           },
           "payer_shares_all": {
             "low": 0.1269,
             "high": 0.1663,
-            "half_width": 0.0197
+            "half_width": 0.0197,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.6935,
             "high": 0.8027,
-            "half_width": 0.0546
+            "half_width": 0.0546,
+            "method": "wilson"
           }
         }
       },
@@ -781,36 +801,46 @@
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.015,
-            "high": 0.0189,
-            "half_width": 0.0019
+            "low": 0.0057,
+            "high": 0.0836,
+            "half_width": 0.039,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202608
           },
           "payer_shares_all": {
             "low": 0.0316,
             "high": 0.0562,
-            "half_width": 0.0123
+            "half_width": 0.0123,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.1525,
             "high": 0.2578,
-            "half_width": 0.0527
+            "half_width": 0.0527,
+            "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.9148,
-            "high": 0.9229,
-            "half_width": 0.004
+            "low": 0.6494,
+            "high": 0.9685,
+            "half_width": 0.1595,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202609
           },
           "payer_shares_all": {
             "low": 0.1365,
             "high": 0.1808,
-            "half_width": 0.0221
+            "half_width": 0.0221,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.684,
             "high": 0.7985,
-            "half_width": 0.0572
+            "half_width": 0.0572,
+            "method": "wilson"
           }
         }
       },
@@ -825,13 +855,13 @@
     {
       "month": "2026-09",
       "is_partial": false,
-      "blocks_sampled": 3031,
+      "blocks_sampled": 3029,
       "coverage_pct": 0.23,
       "unique_payers": 1110,
       "classified_payers": 263,
-      "total_payments": 4064,
-      "classified_payments": 3028,
-      "total_usdc_volume": 1032.813,
+      "total_payments": 4061,
+      "classified_payments": 3025,
+      "total_usdc_volume": 1032.753,
       "payer_counts": {
         "operator_test": 0,
         "human": 18,
@@ -856,62 +886,72 @@
         "operator_test": 0,
         "human": 54,
         "agent": 350,
-        "script": 2624,
+        "script": 2621,
         "insufficient_data": 1036
       },
       "settlement_shares_all": {
         "operator_test": 0.0,
         "human": 0.0133,
-        "agent": 0.0861,
-        "script": 0.6457,
-        "insufficient_data": 0.2549
+        "agent": 0.0862,
+        "script": 0.6454,
+        "insufficient_data": 0.2551
       },
       "settlement_shares_classified": {
         "operator_test": 0.0,
-        "human": 0.0178,
-        "agent": 0.1156,
-        "script": 0.8666
+        "human": 0.0179,
+        "agent": 0.1157,
+        "script": 0.8664
       },
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.0779,
-            "high": 0.0951,
-            "half_width": 0.0086
+            "low": 0.0554,
+            "high": 0.1205,
+            "half_width": 0.0326,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202609
           },
           "payer_shares_all": {
             "low": 0.032,
             "high": 0.0559,
-            "half_width": 0.0119
+            "half_width": 0.0119,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.1371,
             "high": 0.2295,
-            "half_width": 0.0462
+            "half_width": 0.0462,
+            "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.6308,
-            "high": 0.6602,
-            "half_width": 0.0147
+            "low": 0.5849,
+            "high": 0.6971,
+            "half_width": 0.0561,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202610
           },
           "payer_shares_all": {
             "low": 0.157,
             "high": 0.202,
-            "half_width": 0.0225
+            "half_width": 0.0225,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.6973,
             "high": 0.8011,
-            "half_width": 0.0519
+            "half_width": 0.0519,
+            "method": "wilson"
           }
         }
       },
       "method": "30\u00d7200s stratified windows, heuristic v2.0.0",
       "heuristic_version": "2.0.0",
       "timestamp_source": "block_header",
-      "seconds_sampled": 6002,
+      "seconds_sampled": 5998,
       "windows_sampled": 30,
       "window_seconds": 200,
       "sample_spec": "30x200s"
@@ -969,36 +1009,46 @@
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.1048,
-            "high": 0.12,
-            "half_width": 0.0076
+            "low": 0.032,
+            "high": 0.2244,
+            "half_width": 0.0962,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202610
           },
           "payer_shares_all": {
             "low": 0.0191,
             "high": 0.0359,
-            "half_width": 0.0084
+            "half_width": 0.0084,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.067,
             "high": 0.1234,
-            "half_width": 0.0282
+            "half_width": 0.0282,
+            "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.6724,
-            "high": 0.6947,
-            "half_width": 0.0112
+            "low": 0.5819,
+            "high": 0.7659,
+            "half_width": 0.092,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202611
           },
           "payer_shares_all": {
             "low": 0.2163,
             "high": 0.2607,
-            "half_width": 0.0222
+            "half_width": 0.0222,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.79,
             "high": 0.8631,
-            "half_width": 0.0366
+            "half_width": 0.0366,
+            "method": "wilson"
           }
         }
       },
@@ -1016,43 +1066,43 @@
       "blocks_sampled": 26430,
       "coverage_pct": 0.23,
       "unique_payers": 2008,
-      "classified_payers": 963,
-      "total_payments": 22277,
-      "classified_payments": 20766,
-      "total_usdc_volume": 960.9165,
+      "classified_payers": 962,
+      "total_payments": 22278,
+      "classified_payments": 20765,
+      "total_usdc_volume": 960.9655,
       "payer_counts": {
         "operator_test": 0,
         "human": 17,
         "agent": 177,
-        "script": 769,
-        "insufficient_data": 1045
+        "script": 768,
+        "insufficient_data": 1046
       },
       "payer_shares_all": {
         "operator_test": 0.0,
         "human": 0.0085,
         "agent": 0.0881,
-        "script": 0.383,
-        "insufficient_data": 0.5204
+        "script": 0.3825,
+        "insufficient_data": 0.5209
       },
       "payer_shares_classified": {
         "operator_test": 0.0,
         "human": 0.0177,
-        "agent": 0.1838,
-        "script": 0.7985
+        "agent": 0.184,
+        "script": 0.7983
       },
       "settlement_counts": {
         "operator_test": 0,
         "human": 54,
         "agent": 1453,
-        "script": 19259,
-        "insufficient_data": 1511
+        "script": 19258,
+        "insufficient_data": 1513
       },
       "settlement_shares_all": {
         "operator_test": 0.0,
         "human": 0.0024,
         "agent": 0.0652,
-        "script": 0.8645,
-        "insufficient_data": 0.0678
+        "script": 0.8644,
+        "insufficient_data": 0.0679
       },
       "settlement_shares_classified": {
         "operator_test": 0.0,
@@ -1063,36 +1113,46 @@
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.0621,
-            "high": 0.0685,
-            "half_width": 0.0032
+            "low": 0.0421,
+            "high": 0.0989,
+            "half_width": 0.0284,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202611
           },
           "payer_shares_all": {
             "low": 0.0765,
             "high": 0.1013,
-            "half_width": 0.0124
+            "half_width": 0.0124,
+            "method": "wilson"
           },
           "payer_shares_classified": {
-            "low": 0.1606,
-            "high": 0.2095,
-            "half_width": 0.0244
+            "low": 0.1608,
+            "high": 0.2097,
+            "half_width": 0.0245,
+            "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.86,
-            "high": 0.869,
-            "half_width": 0.0045
+            "low": 0.8219,
+            "high": 0.895,
+            "half_width": 0.0365,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202612
           },
           "payer_shares_all": {
-            "low": 0.3619,
-            "high": 0.4044,
-            "half_width": 0.0212
+            "low": 0.3615,
+            "high": 0.4039,
+            "half_width": 0.0212,
+            "method": "wilson"
           },
           "payer_shares_classified": {
-            "low": 0.772,
-            "high": 0.8227,
-            "half_width": 0.0253
+            "low": 0.7718,
+            "high": 0.8225,
+            "half_width": 0.0253,
+            "method": "wilson"
           }
         }
       },
@@ -1161,36 +1221,46 @@
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.1056,
-            "high": 0.1149,
-            "half_width": 0.0047
+            "low": 0.0802,
+            "high": 0.1443,
+            "half_width": 0.032,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202612
           },
           "payer_shares_all": {
             "low": 0.0956,
             "high": 0.1269,
-            "half_width": 0.0156
+            "half_width": 0.0156,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.1591,
             "high": 0.2087,
-            "half_width": 0.0248
+            "half_width": 0.0248,
+            "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.815,
-            "high": 0.8264,
-            "half_width": 0.0057
+            "low": 0.7773,
+            "high": 0.8606,
+            "half_width": 0.0417,
+            "method": "payer_cluster_bootstrap",
+            "reps": 2000,
+            "seed": 202613
           },
           "payer_shares_all": {
             "low": 0.4634,
             "high": 0.5133,
-            "half_width": 0.0249
+            "half_width": 0.0249,
+            "method": "wilson"
           },
           "payer_shares_classified": {
             "low": 0.7823,
             "high": 0.8328,
-            "half_width": 0.0252
+            "half_width": 0.0252,
+            "method": "wilson"
           }
         }
       }

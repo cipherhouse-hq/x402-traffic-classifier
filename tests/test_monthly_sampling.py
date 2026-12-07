@@ -14,6 +14,7 @@ from src.monthly import (
     MONTHLY_TIMESTAMP_SOURCE,
     aggregate_month_from_settlements,
     load_monthly_history,
+    payer_cluster_bootstrap_ci_95,
     save_monthly_history,
     update_monthly_history,
     wilson_ci_95,
@@ -29,9 +30,10 @@ class TestMonthlySampling(unittest.TestCase):
 
     def test_wilson_ci_95_bounds_and_width(self):
         # Zero total -> zeros
-        self.assertEqual(wilson_ci_95(0, 0), {"low": 0.0, "high": 0.0, "half_width": 0.0})
+        self.assertEqual(wilson_ci_95(0, 0), {"low": 0.0, "high": 0.0, "half_width": 0.0, "method": "wilson"})
         # 100 / 1000 = 10% -> ~[8.29%, 12.02%]
         ci = wilson_ci_95(100, 1000)
+        self.assertEqual(ci["method"], "wilson")
         self.assertGreater(ci["low"], 0.08)
         self.assertLess(ci["low"], 0.10)
         self.assertGreater(ci["high"], 0.10)
@@ -41,6 +43,18 @@ class TestMonthlySampling(unittest.TestCase):
         ci_full = wilson_ci_95(50, 50)
         self.assertLessEqual(ci_full["high"], 1.0)
         self.assertGreater(ci_full["low"], 0.9)
+
+    def test_payer_cluster_bootstrap_is_seeded_and_wider_than_naive_settlement_wilson(self):
+        # 10 payers total: 2 heavy-hitter agent payers with 500 txs each, 8 script payers with 500 txs each (5,000 txs total, 20% agent)
+        clusters = [("agent", 500)] * 2 + [("script", 500)] * 8
+        b1 = payer_cluster_bootstrap_ci_95(clusters, "agent", reps=1500, seed=202606)
+        b2 = payer_cluster_bootstrap_ci_95(clusters, "agent", reps=1500, seed=202606)
+        self.assertEqual(b1, b2)  # deterministic given seed
+        self.assertEqual(b1["method"], "payer_cluster_bootstrap")
+        self.assertEqual(b1["reps"], 1500)
+        naive = wilson_ci_95(1000, 5000)
+        # Cluster bootstrap over 10 payers must be far wider than naive Wilson over 5,000 txs
+        self.assertGreater(b1["half_width"], naive["half_width"] * 5)
 
     def test_aggregate_month_includes_ci_95_and_sample_metadata(self):
         settlements = [
@@ -81,8 +95,10 @@ class TestMonthlySampling(unittest.TestCase):
         self.assertIn("agent", entry["ci_95"])
         self.assertIn("settlement_shares_all", entry["ci_95"]["agent"])
         ci_agent = entry["ci_95"]["agent"]["settlement_shares_all"]
-        self.assertLess(ci_agent["low"], entry["settlement_shares_all"]["agent"])
-        self.assertGreater(ci_agent["high"], entry["settlement_shares_all"]["agent"])
+        self.assertEqual(ci_agent["method"], "payer_cluster_bootstrap")
+        self.assertLessEqual(ci_agent["low"], entry["settlement_shares_all"]["agent"])
+        self.assertGreaterEqual(ci_agent["high"], entry["settlement_shares_all"]["agent"])
+        self.assertEqual(entry["ci_95"]["agent"]["payer_shares_classified"]["method"], "wilson")
 
     def test_closed_months_with_matching_sample_spec_are_cached_without_rpc(self):
         class FailIfCalledRpc:
@@ -116,7 +132,12 @@ class TestMonthlySampling(unittest.TestCase):
                     "settlement_counts": {"operator_test": 0, "human": 20, "agent": 500, "script": 3980, "insufficient_data": 500},
                     "settlement_shares_all": {"operator_test": 0.0, "human": 0.004, "agent": 0.1, "script": 0.796, "insufficient_data": 0.1},
                     "settlement_shares_classified": {"operator_test": 0.0, "human": 0.0044, "agent": 0.1111, "script": 0.8844},
-                    "ci_95": {"agent": {"settlement_shares_all": wilson_ci_95(500, 5000)}},
+                    "ci_95": {
+                        "agent": {
+                            "settlement_shares_all": payer_cluster_bootstrap_ci_95([("agent", 10), ("script", 90)], "agent", reps=200, seed=1),
+                            "payer_shares_classified": wilson_ci_95(50, 250),
+                        }
+                    },
                     "method": "30×200s stratified windows, heuristic v2.0.0",
                     "heuristic_version": HEURISTIC_VERSION,
                     "timestamp_source": MONTHLY_TIMESTAMP_SOURCE,

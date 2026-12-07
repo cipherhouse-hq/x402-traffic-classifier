@@ -531,55 +531,47 @@
       }
     }
 
-    if (footEl) {
+    const captionEl = document.getElementById("monthlySampleCaption");
+    if (captionEl) {
       const closedMonths = months.filter((m) => !m.is_partial);
-      const closedCount = closedMonths.length;
       const partial = months.find((m) => m.is_partial);
-      const partialAgentShare = partial ? fmtPct((partial[sharesKey] || {}).agent || 0) : "";
-      const partialTime = partial ? fmtChainTime(partial.seconds_sampled) : "";
-      const partialNote = partial
-        ? `${fmtMonthShort(partial.month, true, false)} is month-to-date (${partialTime}, ${fmtInt(partial.classified_payers)} of ${fmtInt(partial.unique_payers)} classified payer addresses), so its ${partialAgentShare} agent share is provisional.`
-        : "";
-      const specKeys = Array.from(
-        new Set(
-          closedMonths.map((m) =>
-            m.windows_sampled && m.window_seconds ? `${m.windows_sampled}×${m.window_seconds}s` : fmtChainTime(m.seconds_sampled)
-          )
-        )
-      );
       const covs = closedMonths.map((m) => Number(m.coverage_pct || 0)).filter((v) => v > 0);
-      const minCov = covs.length ? Math.min(...covs).toFixed(2) : "0.00";
-      const maxCov = covs.length ? Math.max(...covs).toFixed(2) : "0.00";
-      const covRange = minCov === maxCov ? `${minCov}%` : `${minCov}–${maxCov}%`;
-      const firstClosed = closedMonths[0];
-      const closedDesc =
-        specKeys.length === 1 && firstClosed?.windows_sampled && firstClosed?.window_seconds
-          ? `${closedCount} closed months sample ${firstClosed.windows_sampled} stratified ${firstClosed.window_seconds}s windows (${fmtChainTime(firstClosed.seconds_sampled)}, ${covRange} of each month) each`
-          : `${closedCount} closed months (${specKeys.join(", ")}, ${covRange} coverage)`;
-      footEl.textContent =
-        `Method v2, Dec 2026: adds operator-test bucket and dependent-call signal. All months use v2 rules and block-header timestamps (earlier published figures used v1). ` +
-        `${closedDesc}, sized for tight 95% Wilson intervals at $0 public-RPC cost and cached once; ${partialNote} ` +
-        `Heuristic estimate, not an accusation.`;
+      const minCov = covs.length ? Math.min(...covs).toFixed(2) : "0.22";
+      const maxCov = covs.length ? Math.max(...covs).toFixed(2) : "0.23";
+      const covRange = minCov === maxCov ? `${minCov}%` : `${minCov}-${maxCov}%`;
+      const mins = closedMonths[0] ? Math.round(Number(closedMonths[0].seconds_sampled || 6000) / 60) : 100;
+      const partialBit = partial
+        ? `; ${fmtMonthShort(partial.month, true, false)} ${Number(partial.coverage_pct || 0).toFixed(2)}%, month to date`
+        : "";
+      captionEl.textContent = `Each month: ${mins} min of chain time (${covRange} of the month${partialBit})`;
     }
 
+    if (footEl) {
+      const partial = months.find((m) => m.is_partial);
+      const partialLbl = partial ? fmtMonthShort(partial.month, true, false) : "Dec*";
+      footEl.textContent =
+        `Method v2, Dec 2026: all months use v2 rules and block-header timestamps. ` +
+        `95% intervals use a payer-clustered bootstrap (2,000 reps) for settlement shares and Wilson intervals over classified payers for payer-address shares; ` +
+        `${partialLbl} is month-to-date. Heuristic estimate, not an accusation.`;
+    }
+
+    const tableSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_all";
     const sampleTbody = document.getElementById("monthlySampleTableBody");
     if (sampleTbody) {
       sampleTbody.innerHTML = months
         .map((m) => {
-          const shares = m[sharesKey] || {};
-          const agentCi = getMonthCi95(m, "agent", sharesKey);
+          const shares = m[tableSharesKey] || {};
+          const agentCi = getMonthCi95(m, "agent", tableSharesKey);
           const ciSpan = `${(agentCi.low * 100).toFixed(1)}–${(agentCi.high * 100).toFixed(1)}%`;
-          const mLabel = `${fmtMonthShort(m.month, m.is_partial, true)}${m.is_partial ? " (MTD)" : ""}`;
-          const timeStr = `${fmtChainTime(m.seconds_sampled)} (${Number(m.coverage_pct || 0).toFixed(2)}%)`;
-          const payersStr = `${fmtInt(m.classified_payers)} / ${fmtInt(m.unique_payers)}`;
+          const mLabelDesktop = `${fmtMonthShort(m.month, m.is_partial, true)}${m.is_partial ? " (MTD)" : ""}`;
+          const mLabelMobile = fmtMonthShort(m.month, m.is_partial, false);
           return `<tr>
-            <td><strong>${esc(mLabel)}</strong></td>
-            <td class="num">${esc(timeStr)}</td>
-            <td class="num">${esc(payersStr)}</td>
-            <td class="num">${fmtPct(shares.script || 0)}</td>
+            <td><strong class="lbl-desktop">${esc(mLabelDesktop)}</strong><strong class="lbl-mobile">${esc(mLabelMobile)}</strong></td>
+            <td class="num"><span class="lbl-desktop">${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)}</span><span class="lbl-mobile">${fmtInt(m.classified_payers)}</span></td>
             <td class="num">${fmtPct(shares.agent || 0)} <span class="ci-range">(${esc(ciSpan)})</span></td>
-            <td class="num">${fmtPct(shares.human || 0)}</td>
-            <td class="num">${fmtPct(shares.operator_test || 0)}</td>
+            <td class="num">${fmtPct(shares.script || 0)}</td>
+            <td class="num monthly-col-desktop-only">${fmtPct(shares.human || 0)}</td>
+            <td class="num monthly-col-desktop-only">${fmtPct(shares.operator_test || 0)}</td>
           </tr>`;
         })
         .join("");
@@ -588,10 +580,10 @@
     const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
     const isPhone = containerW <= 600;
     const W = containerW;
-    const H = isPhone ? 256 : 292;
+    const H = isPhone ? 242 : 278;
     const margin = isPhone
-      ? { top: 14, right: 8, bottom: 56, left: 38 }
-      : { top: 16, right: 176, bottom: 54, left: 48 };
+      ? { top: 14, right: 8, bottom: 42, left: 38 }
+      : { top: 16, right: 176, bottom: 40, left: 48 };
     const plotW = W - margin.left - margin.right;
     const plotH = H - margin.top - margin.bottom;
 
@@ -651,16 +643,7 @@
         }
 
         const mLbl = fmtMonthShort(m.month, m.is_partial, !isPhone);
-        const timeLbl = m.seconds_sampled
-          ? isPhone
-            ? fmtChainTime(m.seconds_sampled, true)
-            : `${fmtChainTime(m.seconds_sampled)} (${Number(m.coverage_pct || 0).toFixed(2)}%)`
-          : isPhone
-            ? `${(m.blocks_sampled / 1000).toFixed(1)}k`
-            : `${fmtInt(m.blocks_sampled)} blocks`;
-        const clsLbl = isPhone
-          ? `${fmtInt(m.classified_payers)} cls`
-          : `${fmtInt(m.classified_payers)} / ${fmtInt(m.unique_payers)} cls`;
+        const nLbl = `n ${fmtInt(m.classified_payers)}`;
         const subFontSize = isPhone ? 11 : 12;
 
         return `<g class="monthly-bar-group" data-midx="${i}" tabindex="0" role="button" aria-label="${esc(m.month)} monthly breakdown">
@@ -668,8 +651,7 @@
           <rect class="monthly-bar-outline" x="${x.toFixed(1)}" y="${margin.top}" width="${barW.toFixed(1)}" height="${plotH}" fill="transparent" stroke="transparent" stroke-width="1.2" />
           ${directLbls.join("")}
           <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 17).toFixed(1)}" text-anchor="middle" fill="#EDEAE2" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${esc(mLbl)}</text>
-          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(timeLbl)}</text>
-          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 48).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(clsLbl)}</text>
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(nLbl)}</text>
         </g>`;
       })
       .join("");
@@ -747,11 +729,12 @@
           return `<div>${CLASS_META[id].label}: ${allPct}${delta} · ${cnt} ${unit}${clsExtra}</div>`;
         })
         .join("");
-      const agentCi = getMonthCi95(m, "agent", sharesKey);
-      const agentCiStr = `95% CI ${(agentCi.low * 100).toFixed(1)}–${(agentCi.high * 100).toFixed(1)}%`;
+      const agentCi = getMonthCi95(m, "agent", tableSharesKey);
+      const ciKind = isPayers ? "Wilson 95% CI (classified)" : "95% bootstrap CI";
+      const agentCiStr = `${ciKind} ${(agentCi.low * 100).toFixed(1)}–${(agentCi.high * 100).toFixed(1)}%`;
       tooltip.innerHTML =
-        `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${esc(fmtChainTime(m.seconds_sampled))} (${Number(m.coverage_pct || 0).toFixed(2)}%) · ${fmtInt(m.blocks_sampled)} blocks</div>` +
-        `<div>${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified payer addresses · ${fmtInt(m.total_payments)} txs · Agent ${esc(agentCiStr)}</div>` +
+        `<div><strong>${esc(m.month)}${m.is_partial ? " (MTD)" : ""}</strong> · ${esc(fmtChainTime(m.seconds_sampled))} (${Number(m.coverage_pct || 0).toFixed(2)}%)</div>` +
+        `<div>${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)} classified payers · ${fmtInt(m.total_payments)} txs · Agent ${esc(agentCiStr)}</div>` +
         rowsHtml;
       tooltip.hidden = false;
       const tipW = 280;
@@ -892,14 +875,11 @@
     if (methodDataEl && meta.windows_sampled) {
       const winSec = meta.window_seconds || 500;
       methodDataEl.textContent =
-        `${fmtInt(meta.windows_sampled)} stratified ${winSec}s windows ` +
-        `(${fmtInt(meta.total_blocks_scanned)} blocks, ${meta.coverage_pct}% time coverage) across the rolling ` +
-        `${meta.window_days || 30}-day period using real block-header timestamps, matching USDC AuthorizationUsed logs ` +
-        `routed through ${fmtInt(meta.facilitator_registry_count)} registered x402 facilitators ` +
-        `(${fmtInt(meta.facilitator_address_count)} relayer addresses). ` +
-        `Closed monthly bars each sample 30 stratified 200s windows (100 min, ~0.23% of the month; 1 window/day rotating across all 24 UTC hours), ` +
-        `sized to keep 95% Wilson intervals on monthly agent and script shares within a few percentage points at $0 public-RPC cost; ` +
-        `closed months are cached once so daily runs only update the current month-to-date bar.`;
+        `Rolling ${meta.window_days || 30}-day figures use ${fmtInt(meta.windows_sampled)} stratified ${winSec}s windows ` +
+        `(${fmtInt(meta.total_blocks_scanned)} blocks, ${meta.coverage_pct}% coverage) over Base USDC AuthorizationUsed logs from ` +
+        `${fmtInt(meta.facilitator_registry_count)} registered x402 facilitators. ` +
+        `Closed monthly bars each sample 30 stratified 200s windows (100 min, 0.22-0.23% of the month), ` +
+        `with 95% payer-clustered bootstrap intervals on settlement shares and Wilson intervals on classified payer shares.`;
     }
     const tbody = document.getElementById("rulesTableBody");
     if (!tbody) return;

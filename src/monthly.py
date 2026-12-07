@@ -12,6 +12,7 @@ import calendar
 import json
 import math
 import os
+import random
 import sys
 import time
 from collections import defaultdict
@@ -69,10 +70,14 @@ ARCHIVE_TX_RPCS = [
 ]
 
 
-def wilson_ci_95(successes: int, total: int, z: float = 1.96) -> dict[str, float]:
-    """Return 95% Wilson score interval {low, high, half_width} as proportions in [0, 1]."""
+DEFAULT_BOOTSTRAP_REPS = 2000
+DEFAULT_BOOTSTRAP_SEED = 20261207
+
+
+def wilson_ci_95(successes: int, total: int, z: float = 1.96) -> dict[str, Any]:
+    """Return 95% Wilson score interval {low, high, half_width, method} as proportions in [0, 1]."""
     if total <= 0:
-        return {"low": 0.0, "high": 0.0, "half_width": 0.0}
+        return {"low": 0.0, "high": 0.0, "half_width": 0.0, "method": "wilson"}
     k = max(0, min(int(total), int(successes)))
     n = float(total)
     p = k / n
@@ -86,7 +91,85 @@ def wilson_ci_95(successes: int, total: int, z: float = 1.96) -> dict[str, float
         "low": round(low, 4),
         "high": round(high, 4),
         "half_width": round((high - low) / 2.0, 4),
+        "method": "wilson",
     }
+
+
+def payer_cluster_bootstrap_ci_95(
+    payer_clusters: list[tuple[str, int]],
+    target_class: str,
+    reps: int = DEFAULT_BOOTSTRAP_REPS,
+    seed: int = DEFAULT_BOOTSTRAP_SEED,
+) -> dict[str, Any]:
+    """Return 95% percentile bootstrap CI for a settlement share, resampling payer addresses with replacement.
+
+    Each element of payer_clusters is (payer_class, settlement_count) for one unique payer address.
+    Resampling whole payers preserves within-payer correlation (heavy-hitter clustering) that naive
+    per-settlement Wilson intervals ignore.
+    """
+    n = len(payer_clusters)
+    if n == 0 or reps <= 0:
+        return {
+            "low": 0.0,
+            "high": 0.0,
+            "half_width": 0.0,
+            "method": "payer_cluster_bootstrap",
+            "reps": int(reps),
+            "seed": int(seed),
+        }
+    total_all = sum(cnt for _, cnt in payer_clusters)
+    if total_all <= 0:
+        return {
+            "low": 0.0,
+            "high": 0.0,
+            "half_width": 0.0,
+            "method": "payer_cluster_bootstrap",
+            "reps": int(reps),
+            "seed": int(seed),
+        }
+
+    # Collapse identical (is_target, count) pairs into weighted buckets to speed up pure-Python resampling
+    # while remaining mathematically identical to uniform resampling over all n payers.
+    bucket_counts: dict[tuple[bool, int], int] = defaultdict(int)
+    for cls, cnt in payer_clusters:
+        bucket_counts[(cls == target_class, int(cnt))] += 1
+    items = list(bucket_counts.items())
+    # If n is small or buckets are numerous, direct indexing is fast; choices(population, weights, k=n) is O(n log B)
+    pop_tgt = [cnt if is_t else 0 for (is_t, cnt), _ in items]
+    pop_tot = [cnt for (_, cnt), _ in items]
+    weights = [w for _, w in items]
+    indices = list(range(len(items)))
+
+    rng = random.Random(int(seed))
+    shares: list[float] = []
+    choices = rng.choices
+    for _ in range(reps):
+        picked = choices(indices, weights=weights, k=n)
+        t_sum = 0
+        a_sum = 0
+        for idx in picked:
+            t_sum += pop_tgt[idx]
+            a_sum += pop_tot[idx]
+        shares.append(t_sum / a_sum if a_sum > 0 else 0.0)
+
+    shares.sort()
+    lo_idx = max(0, min(reps - 1, int(math.floor(0.025 * reps))))
+    hi_idx = max(0, min(reps - 1, int(math.ceil(0.975 * reps)) - 1))
+    low = shares[lo_idx]
+    high = shares[hi_idx]
+    return {
+        "low": round(low, 4),
+        "high": round(high, 4),
+        "half_width": round((high - low) / 2.0, 4),
+        "method": "payer_cluster_bootstrap",
+        "reps": int(reps),
+        "seed": int(seed),
+    }
+
+
+def _month_bootstrap_seed(month_key: str) -> int:
+    digits = "".join(ch for ch in str(month_key) if ch.isdigit())
+    return int(digits) if digits else DEFAULT_BOOTSTRAP_SEED
 
 
 def _build_ci_95(
@@ -95,15 +178,25 @@ def _build_ci_95(
     classified_payers: int,
     txs_by_cls: dict[str, int],
     total_payments: int,
+    payer_clusters: list[tuple[str, int]] | None = None,
+    month_key: str = "",
+    bootstrap_reps: int = DEFAULT_BOOTSTRAP_REPS,
 ) -> dict[str, Any]:
+    seed = _month_bootstrap_seed(month_key)
+    if payer_clusters is not None:
+        agent_stl_ci = payer_cluster_bootstrap_ci_95(payer_clusters, "agent", reps=bootstrap_reps, seed=seed)
+        script_stl_ci = payer_cluster_bootstrap_ci_95(payer_clusters, "script", reps=bootstrap_reps, seed=seed + 1)
+    else:
+        agent_stl_ci = wilson_ci_95(txs_by_cls.get("agent", 0), total_payments)
+        script_stl_ci = wilson_ci_95(txs_by_cls.get("script", 0), total_payments)
     return {
         "agent": {
-            "settlement_shares_all": wilson_ci_95(txs_by_cls.get("agent", 0), total_payments),
+            "settlement_shares_all": agent_stl_ci,
             "payer_shares_all": wilson_ci_95(payer_counts.get("agent", 0), unique_payers),
             "payer_shares_classified": wilson_ci_95(payer_counts.get("agent", 0), classified_payers),
         },
         "script": {
-            "settlement_shares_all": wilson_ci_95(txs_by_cls.get("script", 0), total_payments),
+            "settlement_shares_all": script_stl_ci,
             "payer_shares_all": wilson_ci_95(payer_counts.get("script", 0), unique_payers),
             "payer_shares_classified": wilson_ci_95(payer_counts.get("script", 0), classified_payers),
         },
@@ -189,6 +282,8 @@ def aggregate_month_from_settlements(
         "insufficient_data": 0.0,
     }
 
+    txs_by_payer: dict[str, int] = defaultdict(int)
+    cls_of_payer: dict[str, str] = {}
     for s in settlements:
         cls = class_by_payer.get(s.payer, "insufficient_data")
         if cls not in payers_by_cls:
@@ -196,6 +291,10 @@ def aggregate_month_from_settlements(
         payers_by_cls[cls].add(s.payer)
         txs_by_cls[cls] += 1
         usdc_by_cls[cls] += float(s.amount_usdc)
+        txs_by_payer[s.payer] += 1
+        cls_of_payer[s.payer] = cls
+
+    payer_clusters = [(cls_of_payer[addr], cnt) for addr, cnt in txs_by_payer.items()]
 
     payer_counts = {k: len(v) for k, v in payers_by_cls.items()}
     unique_payers = sum(payer_counts.values())
@@ -232,7 +331,15 @@ def aggregate_month_from_settlements(
         "settlement_shares_classified": {
             k: share(txs_by_cls[k], classified_payments) for k in classified_keys
         },
-        "ci_95": _build_ci_95(payer_counts, unique_payers, classified_payers, txs_by_cls, total_payments),
+        "ci_95": _build_ci_95(
+            payer_counts,
+            unique_payers,
+            classified_payers,
+            txs_by_cls,
+            total_payments,
+            payer_clusters=payer_clusters,
+            month_key=month_key,
+        ),
         "method": method_label,
         "heuristic_version": HEURISTIC_VERSION,
         "timestamp_source": MONTHLY_TIMESTAMP_SOURCE,
@@ -372,7 +479,7 @@ def sample_historical_month(
     ts_from_blocks: dict[int, int] = {}
     if multi_tx_blocks:
         blk_calls = [("eth_getBlockByNumber", [hex(bn), True]) for bn in multi_tx_blocks]
-        blk_results = tx_rpc.batch(blk_calls, chunk_size=10, workers=2)
+        blk_results = tx_rpc.batch(blk_calls, chunk_size=10, workers=3)
         for bn, blk in zip(multi_tx_blocks, blk_results):
             if not isinstance(blk, dict):
                 continue
@@ -386,7 +493,7 @@ def sample_historical_month(
                         tx_by_hash[h] = tx_obj
     if single_tx_hashes:
         tx_calls = [("eth_getTransactionByHash", [h]) for h in single_tx_hashes]
-        tx_results = tx_rpc.batch(tx_calls, chunk_size=10, workers=2)
+        tx_results = tx_rpc.batch(tx_calls, chunk_size=10, workers=3)
         for h, r in zip(single_tx_hashes, tx_results):
             if isinstance(r, dict):
                 tx_by_hash[h] = r
@@ -551,7 +658,7 @@ def update_monthly_history(
                 and existing.get("heuristic_version") == HEURISTIC_VERSION
                 and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
                 and existing.get("sample_spec") == MONTHLY_SAMPLE_SPEC
-                and isinstance(existing.get("ci_95"), dict)
+                and existing.get("ci_95", {}).get("agent", {}).get("settlement_shares_all", {}).get("method") == "payer_cluster_bootstrap"
             ):
                 continue
             print(f"[monthly] Backfilling closed month {mkey} under v{HEURISTIC_VERSION} (block_header timing)...", flush=True)
@@ -657,7 +764,7 @@ def main() -> int:
             and existing.get("heuristic_version") == HEURISTIC_VERSION
             and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
             and existing.get("sample_spec") == MONTHLY_SAMPLE_SPEC
-            and isinstance(existing.get("ci_95"), dict)
+            and existing.get("ci_95", {}).get("agent", {}).get("settlement_shares_all", {}).get("method") == "payer_cluster_bootstrap"
         ):
             print(f"[monthly] Cached closed month {mkey}: {existing['unique_payers']} payers, {existing['total_payments']} txs", flush=True)
             continue
@@ -691,15 +798,49 @@ def main() -> int:
         cur_key = f"{cur_year:04d}-{cur_month:02d}"
         existing_cur = months_cache.get(cur_key)
         if existing_cur and existing_cur.get("is_partial"):
-            # Ensure MTD entry carries 95% Wilson CI fields while preserving exact rolling-indexer MTD counts
+            # Build payer-clustered bootstrap for MTD from public/data/payers.json (scaled to MTD settlement_counts per class)
             p_counts = existing_cur.get("payer_counts", {})
             tx_counts = existing_cur.get("settlement_counts", {})
+            payers_path = ROOT / "public" / "data" / "payers.json"
+            dec_clusters: list[tuple[str, int]] | None = None
+            if payers_path.exists():
+                payers_obj = json.loads(payers_path.read_text(encoding="utf-8"))
+                by_cls_raw: dict[str, list[float]] = defaultdict(list)
+                cur_start_iso = f"{cur_key}-01"
+                for p in payers_obj.get("payers", []):
+                    ls = str(p.get("last_seen", ""))
+                    if not ls.startswith(cur_key):
+                        continue
+                    c = p.get("class", "insufficient_data")
+                    if c not in tx_counts:
+                        c = "insufficient_data"
+                    fs = str(p.get("first_seen", ls))
+                    try:
+                        d_fs = datetime.fromisoformat(fs.replace("Z", "+00:00"))
+                        d_ls = datetime.fromisoformat(ls.replace("Z", "+00:00"))
+                        d_cs = datetime.fromisoformat(cur_start_iso + "T00:00:00+00:00")
+                        span_s = max(1.0, (d_ls - d_fs).total_seconds())
+                        ov_s = max(1.0, (d_ls - max(d_fs, d_cs)).total_seconds())
+                        frac = min(1.0, ov_s / span_s)
+                    except ValueError:
+                        frac = 1.0
+                    by_cls_raw[c].append(max(1.0, float(p.get("payments", 1)) * frac))
+                if by_cls_raw:
+                    dec_clusters = []
+                    for c, weights in by_cls_raw.items():
+                        target_tx = int(tx_counts.get(c, 0))
+                        raw_sum = sum(weights) or 1.0
+                        scale = target_tx / raw_sum if target_tx > 0 else 0.0
+                        for w in weights:
+                            dec_clusters.append((c, max(1, round(w * scale)) if target_tx > 0 else 0))
             existing_cur["ci_95"] = _build_ci_95(
                 p_counts,
                 int(existing_cur.get("unique_payers", 0)),
                 int(existing_cur.get("classified_payers", 0)),
                 tx_counts,
                 int(existing_cur.get("total_payments", 0)),
+                payer_clusters=dec_clusters,
+                month_key=cur_key,
             )
             months_cache[cur_key] = existing_cur
             save_monthly_history(months_cache, history_path)
