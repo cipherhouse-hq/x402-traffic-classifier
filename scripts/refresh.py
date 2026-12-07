@@ -126,6 +126,18 @@ def main() -> int:
                     rf"\g<1>{generated_at_iso}\g<2>",
                     updated_html,
                 )
+                if html_path.parent.name == "sellers":
+                    sm = sellers_obj["meta"]
+                    deck_text = (
+                        f"{int(sm['displayed_sellers']):,} sellers with &ge; {int(sm['min_payers'])} distinct payer addresses "
+                        f"out of {int(sm['total_sellers_observed']):,} observed &middot; "
+                        f"{sm['coverage_pct']}% sample ({sm['start_date']} to {sm['end_date']})"
+                    )
+                    updated_html = re.sub(
+                        r'(<p class="context-summary" id="sellersDeck">)[^<]*(</p>)',
+                        rf"\g<1>{deck_text}\g<2>",
+                        updated_html,
+                    )
                 html_path.write_text(updated_html, encoding="utf-8")
 
         elapsed = time.monotonic() - started

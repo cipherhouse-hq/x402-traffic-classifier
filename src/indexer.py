@@ -952,6 +952,10 @@ def run_index(
     )
 
     avg_window_blocks = round(total_blocks_scanned / len(windows)) if windows else 0
+    rolling_start_ts = int(datetime.fromisoformat(f"{window_start_date}T00:00:00+00:00").timestamp())
+    rolling_start_block = block_index.find_block_at_timestamp(rolling_start_ts, round_up=True, tolerance_sec=1)
+    rolling_total_blocks = max(1, int(latest_block) - int(rolling_start_block) + 1)
+    rolling_coverage_pct = round((total_blocks_scanned / rolling_total_blocks) * 100.0, 2)
     dashboard = {
         "meta": {
             "brand": "CipherHouse",
@@ -970,7 +974,9 @@ def run_index(
             "window_blocks": avg_window_blocks,
             "total_seconds_sampled": total_seconds_sampled,
             "total_blocks_scanned": total_blocks_scanned,
-            "coverage_pct": round((total_seconds_sampled / (days * SECONDS_PER_DAY)) * 100, 2),
+            "window_start_block": int(rolling_start_block),
+            "window_total_blocks": int(rolling_total_blocks),
+            "coverage_pct": rolling_coverage_pct,
             "sample_covered_utc_hours": covered_utc_hours,
             "hour_spread_threshold": spread_thresh,
             "hour_spread_formula": HOUR_SPREAD_FORMULA,
