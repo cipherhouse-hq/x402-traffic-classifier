@@ -488,14 +488,16 @@
     section.hidden = false;
 
     const isPayers = state.monthlyMetric === "payers";
-    const sharesKey = isPayers ? "payer_shares_all" : "settlement_shares_all";
+    const sharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_all";
     const clsSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_classified";
     const countsKey = isPayers ? "payer_counts" : "settlement_counts";
-    const order = ["operator_test", "script", "agent", "human", "insufficient_data"];
+    const order = isPayers
+      ? ["operator_test", "script", "agent", "human"]
+      : ["operator_test", "script", "agent", "human", "insufficient_data"];
 
     if (subEl) {
       subEl.textContent = isPayers
-        ? "Monthly share of all sampled Base x402 payer addresses by behavioural class"
+        ? "Monthly share of classified Base x402 payer addresses by behavioural class"
         : "Monthly share of all sampled Base x402 settlements by behavioural class";
     }
 
@@ -649,10 +651,14 @@
     const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
     const isPhone = containerW <= 600;
     const W = containerW;
-    const H = isPhone ? 242 : 278;
-    const margin = isPhone
-      ? { top: 14, right: 8, bottom: 42, left: 38 }
-      : { top: 16, right: 176, bottom: 40, left: 48 };
+    const H = isPayers ? (isPhone ? 256 : 292) : isPhone ? 242 : 278;
+    const margin = isPayers
+      ? isPhone
+        ? { top: 14, right: 8, bottom: 54, left: 38 }
+        : { top: 16, right: 176, bottom: 54, left: 48 }
+      : isPhone
+        ? { top: 14, right: 8, bottom: 42, left: 38 }
+        : { top: 16, right: 176, bottom: 40, left: 48 };
     const plotW = W - margin.left - margin.right;
     const plotH = H - margin.top - margin.bottom;
 
@@ -713,6 +719,10 @@
 
         const mLbl = fmtMonthShort(m.month, m.is_partial, !isPhone);
         const nLbl = `n ${fmtInt(m.classified_payers)}`;
+        const unclsCount = Number((m.payer_counts || {}).insufficient_data ?? Math.max(0, (m.unique_payers || 0) - (m.classified_payers || 0)));
+        const unclsLine = isPayers
+          ? `<text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 47).toFixed(1)}" text-anchor="middle" fill="#8A857A" font-size="${isPhone ? 10 : 11}" font-family="Instrument Sans, sans-serif">${esc(isPhone ? `+${fmtInt(unclsCount)}` : `+${fmtInt(unclsCount)} not classified`)}</text>`
+          : "";
         const subFontSize = isPhone ? 11 : 12;
 
         return `<g class="monthly-bar-group" data-midx="${i}" tabindex="0" role="button" aria-label="${esc(m.month)} monthly breakdown">
@@ -721,6 +731,7 @@
           ${directLbls.join("")}
           <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 17).toFixed(1)}" text-anchor="middle" fill="#EDEAE2" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${esc(mLbl)}</text>
           <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(nLbl)}</text>
+          ${unclsLine}
         </g>`;
       })
       .join("");
