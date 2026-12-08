@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>x402 on Base — Week 2026-50 — CipherHouse</title>
+  <meta name="description" content="Base mainnet x402 weekly snapshot for ISO week 2026-50 (2026-12-07 to 2026-12-13): 50.2% script-like classified payments, 82.8% top-3 seller concentration, 47.1% script-like USDC volume." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://cipherhouse-x402-classifier.pages.dev/weekly/2026-50/" />
+  <meta property="og:title" content="x402 on Base — Week 2026-50 — CipherHouse" />
+  <meta property="og:description" content="Base mainnet x402 weekly snapshot for ISO week 2026-50 (2026-12-07 to 2026-12-13): 50.2% script-like classified payments, 82.8% top-3 seller concentration, 47.1% script-like USDC volume." />
+  <meta property="og:image" content="https://cipherhouse-x402-classifier.pages.dev/weekly/2026-50/chart.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="675" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="x402 on Base — Week 2026-50 — CipherHouse" />
+  <meta name="twitter:description" content="Base mainnet x402 weekly snapshot for ISO week 2026-50 (2026-12-07 to 2026-12-13): 50.2% script-like classified payments, 82.8% top-3 seller concentration, 47.1% script-like USDC volume." />
+  <meta name="twitter:image" content="https://cipherhouse-x402-classifier.pages.dev/weekly/2026-50/chart.png" />
+  <link rel="canonical" href="https://cipherhouse-x402-classifier.pages.dev/weekly/2026-50/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container topbar">
+      <div class="topbar-left">
+        <a class="wordmark" href="/">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <rect x="1" y="1" width="5" height="5" fill="#E0963E" />
+            <rect x="8" y="1" width="5" height="5" fill="#6A8242" />
+            <rect x="1" y="8" width="5" height="5" fill="#B2C0CC" />
+            <rect x="8" y="8" width="5" height="5" fill="#6E6A61" />
+          </svg>
+          <span>CipherHouse</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="/">Payer overview</a>
+          <a class="nav-link" href="/sellers">Top sellers</a>
+          <a class="nav-link active" href="/weekly/" aria-current="page">Weekly</a>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-08 12:13:38 UTC</div>
+        <a class="btn-primary" href="/weekly/2026-50/data.json" target="_blank" rel="noopener">data.json</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/weekly/">&larr; All weekly snapshots</a>
+      <span class="breadcrumb-sep">&middot;</span>
+      <span>Open week (updates daily)</span>
+    </nav>
+
+    <div class="context-bar">
+      <div class="context-title">
+        <h1>x402 on Base &mdash; Week 2026-50</h1>
+        <p class="context-summary">
+          ISO week 2026-50 (2026-12-07 to 2026-12-13 UTC) &middot;
+          Sampled blocks span 2026-12-07 06:00–2026-12-08 09:08 UTC, 7,503 blocks (1.54% of blocks between the first and last sample; 1.15% of all blocks in the week) &middot;
+          Blocks 67,164,126&ndash;67,652,623
+        </p>
+      </div>
+    </div>
+
+    <section class="dashboard-frame" aria-label="Three weekly numbers">
+      <div class="stats-strip cols-3">
+        <div class="stat-cell" data-metric-id="script_payment_share">
+          <div class="stat-label">Script-like share of classified payments</div>
+          <div class="stat-line"><span class="stat-value">50.2%</span></div>
+          <div class="stat-sub">1,868 / 3,720 classified settlements</div>
+          <div class="weekly-metric-meta">sampled blocks span 2026-12-07 06:00–2026-12-08 09:08 UTC, 7,503 blocks (1.54% of blocks between the first and last sample; 1.15% of all blocks in the week)</div>
+          <div class="weekly-metric-links">
+            <a href="#daily-table">Inspect table</a> &middot; <a href="/weekly/2026-50/data.json" target="_blank" rel="noopener">data.json (daily_breakdown)</a>
+          </div>
+        </div>
+        <div class="stat-cell" data-metric-id="top3_seller_settlement_share">
+          <div class="stat-label">Top 3 sellers&#x27; share of settlements</div>
+          <div class="stat-line"><span class="stat-value">82.8%</span></div>
+          <div class="stat-sub">3,165 / 3,820 total sampled settlements</div>
+          <div class="weekly-metric-meta">sampled blocks span 2026-12-07 06:00–2026-12-08 09:08 UTC, 7,503 blocks (1.54% of blocks between the first and last sample; 1.15% of all blocks in the week)</div>
+          <div class="weekly-metric-links">
+            <a href="#sellers-table">Inspect table</a> &middot; <a href="/weekly/2026-50/data.json" target="_blank" rel="noopener">data.json (top_sellers)</a>
+          </div>
+        </div>
+        <div class="stat-cell" data-metric-id="script_usdc_share">
+          <div class="stat-label">Script-like share of USDC volume</div>
+          <div class="stat-line"><span class="stat-value">47.1%</span></div>
+          <div class="stat-sub">$56.78 / $120.48 USDC</div>
+          <div class="weekly-metric-meta">sampled blocks span 2026-12-07 06:00–2026-12-08 09:08 UTC, 7,503 blocks (1.54% of blocks between the first and last sample; 1.15% of all blocks in the week)</div>
+          <div class="weekly-metric-links">
+            <a href="#daily-table">Inspect table</a> &middot; <a href="/weekly/2026-50/data.json" target="_blank" rel="noopener">data.json (daily_breakdown)</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="data-section" aria-label="Weekly summary">
+      <div class="section-head">
+        <div>
+          <h2>Finding</h2>
+        </div>
+        <a class="section-link" href="/weekly/2026-50/data.json" target="_blank" rel="noopener">Verify in data.json &rarr;</a>
+      </div>
+      <p class="weekly-finding">In ISO week 2026-50 on Base mainnet, script-like wallets accounted for 50.2% of classified x402 settlements (1,868 of 3,720), while accounting for 47.1% of sampled USDC volume ($56.78 of $120.48). Settlement volume concentrated heavily at the top: the 3 busiest payTo endpoints took 82.8% of all sampled settlements (3,165 of 3,820 across 154 observed sellers). This snapshot is a stratified block sample, not a full-chain scan (sampled blocks span 2026-12-07 06:00–2026-12-08 09:08 UTC, 7,503 blocks (1.54% of blocks between the first and last sample; 1.15% of all blocks in the week)). Estimates from published heuristics, not identities.</p>
+    </section>
+
+    <section class="data-section" aria-label="Daily settlements chart">
+      <div class="section-head">
+        <div>
+          <h2>Daily settlements by payer class</h2>
+          <p class="section-sub">Base mainnet EIP-3009 USDC settlements across the 3 sampled 500-second windows in week 2026-50.</p>
+        </div>
+        <a class="section-link" href="/weekly/2026-50/chart.png" target="_blank" rel="noopener">Open PNG (1200&times;675) &rarr;</a>
+      </div>
+      <figure class="weekly-chart-figure">
+        <img
+          src="/weekly/2026-50/chart.png"
+          alt="Stacked bar chart of Base x402 daily settlements by payer class for ISO week 2026-50"
+          width="1200"
+          height="675"
+          class="weekly-chart-img"
+        />
+      </figure>
+    </section>
+
+    <section class="data-section" id="daily-table" aria-label="Daily breakdown table">
+      <div class="section-head">
+        <div>
+          <h2>Daily breakdown</h2>
+          <p class="section-sub">Checkable rows matching <code>daily_breakdown</code> in <a href="/weekly/2026-50/data.json" target="_blank" rel="noopener">data.json</a>.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table mobile-card-table">
+          <thead>
+            <tr>
+              <th>Date (UTC)</th>
+              <th class="num">Script</th>
+              <th class="num">Agent</th>
+              <th class="num">Op-test</th>
+              <th class="num">Human</th>
+              <th class="num">Insuff.</th>
+              <th class="num">Total</th>
+              <th class="num">Script % (cls.)</th>
+              <th class="num">USDC</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono cell-primary" data-label="Date (UTC)">2026-12-07</td>
+              <td class="num" data-label="Script">1,154</td>
+              <td class="num" data-label="Agent">330</td>
+              <td class="num" data-label="Op-test">911</td>
+              <td class="num" data-label="Human">1</td>
+              <td class="num muted-pct" data-label="Insuff.">42</td>
+              <td class="num" data-label="Total"><strong>2,438</strong></td>
+              <td class="num" data-label="Script % (cls.)">48.2%</td>
+              <td class="num" data-label="USDC">$69.85</td>
+            </tr>
+            <tr>
+              <td class="mono cell-primary" data-label="Date (UTC)">2026-12-08</td>
+              <td class="num" data-label="Script">714</td>
+              <td class="num" data-label="Agent">186</td>
+              <td class="num" data-label="Op-test">424</td>
+              <td class="num" data-label="Human">0</td>
+              <td class="num muted-pct" data-label="Insuff.">58</td>
+              <td class="num" data-label="Total"><strong>1,382</strong></td>
+              <td class="num" data-label="Script % (cls.)">53.9%</td>
+              <td class="num" data-label="USDC">$50.63</td>
+            </tr>
+            <tr>
+              <td class="mono cell-primary" data-label="Date (UTC)">2026-12-09</td>
+              <td class="num" data-label="Script">0</td>
+              <td class="num" data-label="Agent">0</td>
+              <td class="num" data-label="Op-test">0</td>
+              <td class="num" data-label="Human">0</td>
+              <td class="num muted-pct" data-label="Insuff.">0</td>
+              <td class="num" data-label="Total"><strong>0</strong></td>
+              <td class="num" data-label="Script % (cls.)">0.0%</td>
+              <td class="num" data-label="USDC">$0.0000</td>
+            </tr>
+            <tr>
+              <td class="mono cell-primary" data-label="Date (UTC)">2026-12-10</td>
+              <td class="num" data-label="Script">0</td>
+              <td class="num" data-label="Agent">0</td>
+              <td class="num" data-label="Op-test">0</td>
+              <td class="num" data-label="Human">0</td>
+              <td class="num muted-pct" data-label="Insuff.">0</td>
+              <td class="num" data-label="Total"><strong>0</strong></td>
+              <td class="num" data-label="Script % (cls.)">0.0%</td>
+              <td class="num" data-label="USDC">$0.0000</td>
+            </tr>
+            <tr>
+              <td class="mono cell-primary" data-label="Date (UTC)">2026-12-11</td>
+              <td class="num" data-label="Script">0</td>
+              <td class="num" data-label="Agent">0</td>
+              <td class="num" data-label="Op-test">0</td>
+              <td class="num" data-label="Human">0</td>
+              <td class="num muted-pct" data-label="Insuff.">0</td>
+              <td class="num" data-label="Total"><strong>0</strong></td>
+              <td class="num" data-label="Script % (cls.)">0.0%</td>
+              <td class="num" data-label="USDC">$0.0000</td>
+            </tr>
+            <tr>
+              <td class="mono cell-primary" data-label="Date (UTC)">2026-12-12</td>
+              <td class="num" data-label="Script">0</td>
+              <td class="num" data-label="Agent">0</td>
+              <td class="num" data-label="Op-test">0</td>
+              <td class="num" data-label="Human">0</td>
+              <td class="num muted-pct" data-label="Insuff.">0</td>
+              <td class="num" data-label="Total"><strong>0</strong></td>
+              <td class="num" data-label="Script % (cls.)">0.0%</td>
+              <td class="num" data-label="USDC">$0.0000</td>
+            </tr>
+            <tr>
+              <td class="mono cell-primary" data-label="Date (UTC)">2026-12-13</td>
+              <td class="num" data-label="Script">0</td>
+              <td class="num" data-label="Agent">0</td>
+              <td class="num" data-label="Op-test">0</td>
+              <td class="num" data-label="Human">0</td>
+              <td class="num muted-pct" data-label="Insuff.">0</td>
+              <td class="num" data-label="Total"><strong>0</strong></td>
+              <td class="num" data-label="Script % (cls.)">0.0%</td>
+              <td class="num" data-label="USDC">$0.0000</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr class="row-total">
+              <td class="mono cell-primary" data-label="Summary">Week 2026-50</td>
+              <td class="num" data-label="Script">1,868</td>
+              <td class="num" data-label="Agent">516</td>
+              <td class="num" data-label="Op-test">1,335</td>
+              <td class="num" data-label="Human">1</td>
+              <td class="num muted-pct" data-label="Insuff.">100</td>
+              <td class="num" data-label="Total"><strong>3,820</strong></td>
+              <td class="num" data-label="Script % (cls.)"><strong>50.2%</strong></td>
+              <td class="num" data-label="USDC"><strong>$120.48</strong></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="data-section" id="sellers-table" aria-label="Top sellers in week">
+      <div class="section-head">
+        <div>
+          <h2>Top sellers in week 2026-50</h2>
+          <p class="section-sub">Top 10 of 154 observed <code>payTo</code> addresses, matching <code>top_sellers</code> in <a href="/weekly/2026-50/data.json" target="_blank" rel="noopener">data.json</a>.</p>
+        </div>
+        <a class="section-link" href="/sellers">30-day seller ranking &rarr;</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table mobile-card-table">
+          <thead>
+            <tr>
+              <th class="num">Rank</th>
+              <th>Seller (payTo)</th>
+              <th class="num">Settlements</th>
+              <th class="num">Share</th>
+              <th class="num">Payer addrs</th>
+              <th class="num">USDC</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num" data-label="Rank">#1</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="/seller/0x7284d41b5b852f2bd4c99bdf95043d84452d299c/">AX1 Console (Q Verdict)</a> <span class="mono muted-pct">0x7284…299c</span></td>
+              <td class="num" data-label="Settlements">2,722</td>
+              <td class="num" data-label="Share">71.3%</td>
+              <td class="num" data-label="Payer addrs">277</td>
+              <td class="num" data-label="USDC">$49.37</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#2</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="/seller/0xa9dd7cc9cbf0e05551332209289f04be36bc2315/">0xa9dd…2315</a></td>
+              <td class="num" data-label="Settlements">232</td>
+              <td class="num" data-label="Share">6.1%</td>
+              <td class="num" data-label="Payer addrs">6</td>
+              <td class="num" data-label="USDC">$0.464</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#3</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="/seller/0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d/">Clash of Coins</a> <span class="mono muted-pct">0x8b29…721d</span></td>
+              <td class="num" data-label="Settlements">211</td>
+              <td class="num" data-label="Share">5.5%</td>
+              <td class="num" data-label="Payer addrs">114</td>
+              <td class="num" data-label="USDC">$4.22</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#4</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="/seller/0xf732ea490c5766071785a2310523f7fa2cebb829/">Pocket Network Agent</a> <span class="mono muted-pct">0xf732…b829</span></td>
+              <td class="num" data-label="Settlements">75</td>
+              <td class="num" data-label="Share">2.0%</td>
+              <td class="num" data-label="Payer addrs">28</td>
+              <td class="num" data-label="USDC">$0.375</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#5</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="/seller/0x29a57013bbf3fdbe2ccd6d3612fd45fd7ef27984/">0x29a5…7984</a></td>
+              <td class="num" data-label="Settlements">62</td>
+              <td class="num" data-label="Share">1.6%</td>
+              <td class="num" data-label="Payer addrs">5</td>
+              <td class="num" data-label="USDC">$0.062</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#6</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="/seller/0x6d6e695b09861467c7d462f5aaf31cf3540b9192/">Exa</a> <span class="mono muted-pct">0x6d6e…9192</span></td>
+              <td class="num" data-label="Settlements">59</td>
+              <td class="num" data-label="Share">1.5%</td>
+              <td class="num" data-label="Payer addrs">3</td>
+              <td class="num" data-label="USDC">$0.413</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#7</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="/seller/0xe9030014f5dae217d0a152f02a043567b16c1abf/">BlockRun</a> <span class="mono muted-pct">0xe903…1abf</span></td>
+              <td class="num" data-label="Settlements">47</td>
+              <td class="num" data-label="Share">1.2%</td>
+              <td class="num" data-label="Payer addrs">5</td>
+              <td class="num" data-label="USDC">$0.398</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#8</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="/seller/0xcc1984e79726e7a0ae2b9df2ac9e79fb4983930e/">0xcc19…930e</a></td>
+              <td class="num" data-label="Settlements">45</td>
+              <td class="num" data-label="Share">1.2%</td>
+              <td class="num" data-label="Payer addrs">21</td>
+              <td class="num" data-label="USDC">$4.50</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#9</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="https://basescan.org/address/0x9fb365e4e9385e2a39febad70368267e6f571d9a" target="_blank" rel="noopener noreferrer">win.oneshotagent.com</a> <span class="mono muted-pct">0x9fb3…1d9a</span></td>
+              <td class="num" data-label="Settlements">24</td>
+              <td class="num" data-label="Share">0.6%</td>
+              <td class="num" data-label="Payer addrs">1</td>
+              <td class="num" data-label="USDC">$0.942</td>
+            </tr>
+            <tr>
+              <td class="num" data-label="Rank">#10</td>
+              <td class="cell-primary" data-label="Seller (payTo)"><a href="https://basescan.org/address/0x2880edfff13100677bf97a3cbdf3bc34771c4e5e" target="_blank" rel="noopener noreferrer">energy.halowerk.com</a> <span class="mono muted-pct">0x2880…4e5e</span></td>
+              <td class="num" data-label="Settlements">22</td>
+              <td class="num" data-label="Share">0.6%</td>
+              <td class="num" data-label="Payer addrs">3</td>
+              <td class="num" data-label="USDC">$0.028</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="data-section" id="block-windows" aria-label="Sampled block windows">
+      <div class="section-head">
+        <div>
+          <h2>Sampled block windows</h2>
+          <p class="section-sub">
+            Timestamps fetched directly from Base mainnet block headers (<code>eth_getBlockByNumber</code>), never inferred from assumed block times.
+            Sampled span: 7,503 / 488,498 blocks (1.54% of blocks between the first and last sample, blocks 67,164,126&ndash;67,652,623).
+            Full ISO week: 7,503 / 650,285 blocks (1.15% of all blocks in the week, blocks 67,056,124&ndash;67,706,408).
+          </p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table mobile-card-table">
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th>Block range</th>
+              <th class="num">Blocks</th>
+              <th>Start block (UTC)</th>
+              <th>End block (UTC)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num cell-primary" data-label="Window">#1</td>
+              <td class="mono" data-label="Block range">67,164,126 &ndash; 67,166,626</td>
+              <td class="num" data-label="Blocks">2,501</td>
+              <td class="mono" data-label="Start (UTC)">2026-12-07 06:00:00 UTC</td>
+              <td class="mono" data-label="End (UTC)">2026-12-07 06:08:20 UTC</td>
+            </tr>
+            <tr>
+              <td class="num cell-primary" data-label="Window">#2</td>
+              <td class="mono" data-label="Block range">67,380,125 &ndash; 67,382,625</td>
+              <td class="num" data-label="Blocks">2,501</td>
+              <td class="mono" data-label="Start (UTC)">2026-12-07 18:00:00 UTC</td>
+              <td class="mono" data-label="End (UTC)">2026-12-07 18:08:20 UTC</td>
+            </tr>
+            <tr>
+              <td class="num cell-primary" data-label="Window">#3</td>
+              <td class="mono" data-label="Block range">67,650,123 &ndash; 67,652,623</td>
+              <td class="num" data-label="Blocks">2,501</td>
+              <td class="mono" data-label="Start (UTC)">2026-12-08 09:00:00 UTC</td>
+              <td class="mono" data-label="End (UTC)">2026-12-08 09:08:20 UTC</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="method-note">
+        Archive: <a href="/weekly/2026-50/" class="active-week">2026-50</a> &middot; <a href="/weekly/2026-49/">2026-49</a>. <a href="/#method">Read the full classification rule set</a>.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-row">
+        <span>CipherHouse &mdash; Public onchain analytics for Base x402 settlements</span>
+        <span class="footer-links">
+          <a href="https://github.com/cipherhouse-hq" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://x.com/cipher__house" target="_blank" rel="noopener noreferrer">@cipher__house</a>
+          <a href="https://cipherhouse-hq.github.io/" target="_blank" rel="noopener noreferrer">Hub</a>
+          <a href="https://github.com/cipherhouse-hq/x402-traffic-classifier/issues" target="_blank" rel="noopener noreferrer">Contact</a>
+        </span>
+      </div>
+      <div class="footer-row">
+        <span class="footer-links">
+          <span>Data and API:</span>
+          <a href="/weekly/2026-50/data.json" target="_blank" rel="noopener">weekly data.json</a>
+          <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
+          <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
+        </span>
+        <span>Base mainnet &middot; USDC EIP-3009 &middot; Heuristic v2.0.0</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
