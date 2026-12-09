@@ -674,14 +674,15 @@ h2 {
 
 .table-actions {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .btn-table-share {
-  padding: 4px 8px;
-  font-size: var(--t-xs);
+  padding: 3px 8px;
+  font-size: 11px;
+  line-height: 1.3;
   white-space: nowrap;
 }
 
