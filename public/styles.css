@@ -686,6 +686,24 @@ h2 {
   white-space: nowrap;
 }
 
+.notes-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 14px;
+}
+
+.notes-row .correction-note {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .notes-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
