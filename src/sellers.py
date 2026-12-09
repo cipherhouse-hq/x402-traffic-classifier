@@ -160,6 +160,24 @@ def resolve_seller_directory(
     return merged
 
 
+def compute_top_payer_stats(
+    payer_settlement_counts: dict[str, int],
+    total_settlements: int,
+) -> tuple[str | None, int, float]:
+    """Return (top_payer, top_payer_settlements, top_payer_share) for a seller.
+
+    Deterministic tie-breaker: highest settlement count, then lexicographically
+    smallest lowercase payer address.
+    """
+    if not payer_settlement_counts or total_settlements <= 0:
+        return None, 0, 0.0
+    top_payer, top_count = min(
+        payer_settlement_counts.items(),
+        key=lambda kv: (-kv[1], kv[0]),
+    )
+    return top_payer, top_count, round(top_count / total_settlements, 4)
+
+
 def aggregate_sellers(
     settlements: Iterable[Any],
     class_by_payer: dict[str, str],
@@ -167,8 +185,13 @@ def aggregate_sellers(
     min_payers: int = DEFAULT_MIN_PAYERS,
     limit: int | None = DEFAULT_TOP_LIMIT,
     shared_payto: dict[str, dict[str, Any]] | None = None,
+    window_start_ts: int | None = None,
+    window_end_ts: int | None = None,
 ) -> dict[str, Any]:
     """Aggregate settlement and payer-cohort metrics per seller (payTo address).
+
+    When `window_start_ts` / `window_end_ts` are provided, settlements outside the
+    inclusive block-timestamp window `[window_start_ts, window_end_ts]` are excluded.
 
     Returns a dict with:
       - `sellers`: ranked list of qualifying sellers (`distinct_payers >= min_payers`),
@@ -188,6 +211,10 @@ def aggregate_sellers(
             continue
         amount = float(_get_field(s, "amount_usdc", 0.0) or 0.0)
         ts = int(_get_field(s, "timestamp", 0) or 0)
+        if window_start_ts is not None and ts < window_start_ts:
+            continue
+        if window_end_ts is not None and ts > window_end_ts:
+            continue
         facilitator = str(_get_field(s, "facilitator", "Unknown") or "Unknown")
         cls = norm_classes.get(payer, "insufficient_data")
         if cls not in ALL_CLASSES:
@@ -199,6 +226,7 @@ def aggregate_sellers(
                 "pay_to": pay_to,
                 "payers_by_class": {c: set() for c in ALL_CLASSES},
                 "settlement_counts": {c: 0 for c in ALL_CLASSES},
+                "payer_settlements": {},
                 "payer_days": {},
                 "usdc_volume": 0.0,
                 "first_ts": ts,
@@ -209,6 +237,7 @@ def aggregate_sellers(
 
         b["payers_by_class"][cls].add(payer)
         b["settlement_counts"][cls] += 1
+        b["payer_settlements"][payer] = b["payer_settlements"].get(payer, 0) + 1
         day_str = datetime.fromtimestamp(ts, tz=timezone.utc).date().isoformat()
         b["payer_days"].setdefault(payer, set()).add(day_str)
         b["usdc_volume"] += amount
@@ -244,6 +273,9 @@ def aggregate_sellers(
         dominant_payer_class = max(ALL_CLASSES, key=lambda c: payer_counts[c])
         returning_payers = sum(1 for days_set in b["payer_days"].values() if len(days_set) >= 2)
         returning_payers_share = round(returning_payers / distinct_payers, 4) if distinct_payers else 0.0
+        top_payer, top_payer_settlements, top_payer_share = compute_top_payer_stats(
+            b["payer_settlements"], total_settlements
+        )
         info = dir_map.get(pay_to) or {}
         shared_info = shared_map.get(pay_to)
         if shared_info:
@@ -272,6 +304,9 @@ def aggregate_sellers(
             "classified_payers": classified_payers,
             "settlements": total_settlements,
             "classified_settlements": classified_settlements,
+            "top_payer": top_payer,
+            "top_payer_settlements": top_payer_settlements,
+            "top_payer_share": top_payer_share,
             "usdc_volume": round(b["usdc_volume"], 4),
             "first_seen": _format_iso_utc(b["first_ts"]),
             "last_seen": _format_iso_utc(b["last_ts"]),
@@ -327,6 +362,8 @@ def build_sellers_dataset(
     min_payers: int = DEFAULT_MIN_PAYERS,
     limit: int = DEFAULT_TOP_LIMIT,
     shared_payto: dict[str, dict[str, Any]] | None = None,
+    window_start_ts: int | None = None,
+    window_end_ts: int | None = None,
 ) -> dict[str, Any]:
     """Build the complete public/data/sellers.json payload."""
     agg = aggregate_sellers(
@@ -336,6 +373,8 @@ def build_sellers_dataset(
         min_payers=min_payers,
         limit=limit,
         shared_payto=shared_payto,
+        window_start_ts=window_start_ts,
+        window_end_ts=window_end_ts,
     )
     return {
         "meta": {

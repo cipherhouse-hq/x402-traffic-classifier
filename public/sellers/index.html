@@ -43,7 +43,7 @@
         </nav>
       </div>
       <div class="topbar-right">
-        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-09 04:14:50 UTC</div>
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-09 17:21:59 UTC</div>
         <a class="btn-primary" href="/">Payer overview</a>
       </div>
     </div>
@@ -53,7 +53,7 @@
     <div class="context-bar">
       <div class="context-title">
         <h1>Top Base x402 sellers</h1>
-        <p class="context-summary" id="sellersDeck">25 sellers with &ge; 5 distinct payer addresses out of 1,173 observed &middot; 1.17% sample (2026-11-10 to 2026-12-09)</p>
+        <p class="context-summary" id="sellersDeck">25 sellers with &ge; 5 distinct payer addresses out of 1,196 observed &middot; 1.17% sample (2026-11-10 to 2026-12-09)</p>
       </div>
       <div class="explorer-inputs">
         <div class="segmented" id="sellerSortToggle" role="group" aria-label="Sort sellers">
@@ -132,13 +132,14 @@
               <th scope="col" class="num">Human-like</th>
               <th scope="col" id="mixColHeader">Payer address bar</th>
               <th scope="col" class="num">Settlements</th>
+              <th scope="col" class="num">Top payer share</th>
               <th scope="col" class="num">USDC</th>
               <th scope="col">Active window</th>
               <th scope="col">Share</th>
             </tr>
           </thead>
           <tbody id="sellersTableBody">
-            <tr><td colspan="10">Loading seller ranking…</td></tr>
+            <tr><td colspan="11">Loading seller ranking…</td></tr>
           </tbody>
         </table>
       </div>
@@ -161,6 +162,7 @@
         <div class="method-block">
           <h3>Returning addresses and automated callers</h3>
           <p>Returning addresses counts distinct payer addresses that paid a seller on 2+ different UTC days in the 30-day window (count and % of that seller's payer addresses). Polling scripts, scheduled jobs, and health probes are ordinary x402 callers; a high script-like share describes cadence rather than seller quality.</p>
+          <p id="methodTopPayerText">Top payer share divides a seller's 30-day settlements from its single largest payer address by all its settlements in that window (including operator-test payers, which are bucketed separately in the class breakdown), and is a lower bound on concentration because one operator can control many addresses.</p>
         </div>
         <div class="method-block">
           <h3>Public Base mainnet logs only</h3>

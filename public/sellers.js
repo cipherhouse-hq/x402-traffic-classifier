@@ -244,6 +244,12 @@
 
         const firstDay = String(s.first_seen || "").slice(5, 10);
         const lastDay = String(s.last_seen || "").slice(5, 10);
+        const topPayerAddr = String(s.top_payer || "").toLowerCase();
+        const topPayerShare = Number(s.top_payer_share ?? 0);
+        const topPayerHtml = topPayerAddr
+          ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
+             <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer" aria-label="View top payer ${esc(topPayerAddr)} on BaseScan" title="${esc(topPayerAddr)}">${shortAddr(topPayerAddr)}</a></div>`
+          : "—";
 
         const captionParts = [
           ["S", sc],
@@ -272,12 +278,13 @@
             <div class="mix-meta">${captionParts.join(" · ") || "—"}</div>
           </td>
           <td class="num">${fmtInt(s.settlements)}</td>
+          <td class="num">${topPayerHtml}</td>
           <td class="num">${fmtUsd(s.usdc_volume)}</td>
           <td class="num">${esc(firstDay)} to ${esc(lastDay)}</td>
           <td class="share-col">
             <div class="table-actions">
               <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="link" data-copy-text="${esc(shareUrl)}" aria-label="Copy share link for ${esc(displayLabel)}">Copy link</button>
-              <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="badge" data-copy-text="${esc(badgeMd)}" aria-label="Copy badge markdown for ${esc(displayLabel)}">Copy badge markdown</button>
+              <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="badge" data-copy-text="${esc(badgeMd)}" aria-label="Copy badge markdown for ${esc(displayLabel)}">Copy badge</button>
             </div>
           </td>
         </tr>`;

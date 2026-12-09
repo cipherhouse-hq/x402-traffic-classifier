@@ -50,6 +50,7 @@ from src.sellers import (
     DEFAULT_MIN_PAYERS,
     DEFAULT_TOP_LIMIT,
     build_sellers_dataset,
+    compute_top_payer_stats,
     resolve_seller_directory,
 )
 
@@ -862,6 +863,7 @@ def run_index(
                 "payments": 0,
                 "usdc_volume": 0.0,
                 "payers": set(),
+                "payer_settlements": defaultdict(int),
                 "operator_test": 0,
                 "human": 0,
                 "agent": 0,
@@ -881,6 +883,7 @@ def run_index(
                 "payments": 0,
                 "usdc_volume": 0.0,
                 "payers": set(),
+                "payer_settlements": defaultdict(int),
                 "operator_test": 0,
                 "human": 0,
                 "agent": 0,
@@ -892,6 +895,7 @@ def run_index(
         pt["payments"] += 1
         pt["usdc_volume"] += s.amount_usdc
         pt["payers"].add(s.payer)
+        pt["payer_settlements"][s.payer] += 1
         pt[cls] += 1
         pt["facilitators"].add(s.facilitator)
 
@@ -914,12 +918,18 @@ def run_index(
     top_pay_to = []
     for pt in sorted(pay_to_stats.values(), key=lambda x: (-x["payments"], -x["usdc_volume"]))[:20]:
         dom = max(all_classes, key=lambda c: pt[c])
+        top_payer, top_payer_settlements, top_payer_share = compute_top_payer_stats(
+            pt["payer_settlements"], pt["payments"]
+        )
         top_pay_to.append(
             {
                 "pay_to": pt["pay_to"],
                 "payments": pt["payments"],
                 "usdc_volume": round(pt["usdc_volume"], 4),
                 "unique_payers": len(pt["payers"]),
+                "top_payer": top_payer,
+                "top_payer_settlements": top_payer_settlements,
+                "top_payer_share": top_payer_share,
                 "dominant_class": dom,
                 "operator_test": pt["operator_test"],
                 "human": pt["human"],
@@ -1049,6 +1059,8 @@ def run_index(
         local_directory_path=ROOT / "data" / "sellers_directory.json",
         enable_remote=True,
     )
+    window_start_ts = min(s_t for s_t, _ in window_time_bounds) if window_time_bounds else None
+    window_end_ts = max(e_t for _, e_t in window_time_bounds) if window_time_bounds else None
     sellers_dataset = build_sellers_dataset(
         settlements=settlements,
         class_by_payer=class_by_payer,
@@ -1056,6 +1068,8 @@ def run_index(
         directory=seller_directory,
         min_payers=DEFAULT_MIN_PAYERS,
         limit=DEFAULT_TOP_LIMIT,
+        window_start_ts=window_start_ts,
+        window_end_ts=window_end_ts,
     )
 
     (out_dir / "dashboard.json").write_text(json.dumps(dashboard, indent=2) + "\n", encoding="utf-8")

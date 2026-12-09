@@ -56,7 +56,7 @@
         "creator": {
           "@id": "https://cipherhouse-x402-classifier.pages.dev/#organization"
         },
-        "dateModified": "2026-12-09T04:14:50+00:00",
+        "dateModified": "2026-12-09T17:21:59+00:00",
         "isAccessibleForFree": true,
         "license": "https://github.com/cipherhouse-hq/x402-traffic-classifier/blob/main/LICENSE",
         "distribution": [
@@ -101,7 +101,7 @@
         </nav>
       </div>
       <div class="topbar-right">
-        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-09 04:14:50 UTC</div>
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-09 17:21:59 UTC</div>
         <a class="btn-primary" href="/sellers">Top sellers</a>
       </div>
     </div>
@@ -290,20 +290,23 @@
           </div>
           <a class="section-link" href="/sellers">Full seller ranking</a>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap table-wrap-sticky">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Seller</th>
-                <th>30d trend</th>
-                <th>Dominant</th>
-                <th class="num">Settlements</th>
-                <th class="num">Payer addresses</th>
+                <th scope="col" class="sticky-col">Seller</th>
+                <th scope="col">30d trend</th>
+                <th scope="col">Dominant</th>
+                <th scope="col" class="num">Settlements</th>
+                <th scope="col" class="num">Payer addresses</th>
+                <th scope="col" class="num">Top payer share</th>
               </tr>
             </thead>
             <tbody id="payToTableBody"></tbody>
           </table>
         </div>
+        <span class="sr-only" id="overviewCopyStatus" aria-live="polite"></span>
+        <p class="table-footer" id="overviewTopPayerNote">Top payer share divides a seller's 30-day settlements from its single largest payer address by all its settlements in that window (including operator-test payers, which are bucketed separately in the class breakdown), and is a lower bound on concentration because one operator can control many addresses.</p>
       </div>
     </section>
 

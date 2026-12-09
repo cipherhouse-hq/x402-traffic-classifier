@@ -900,12 +900,21 @@
           const label = seller && seller.name
             ? `<span class="seller-name">${esc(seller.name)}</span><span class="seller-addr mono">${shortAddr(r.pay_to)}</span>`
             : `<a class="mono" href="https://basescan.org/address/${esc(r.pay_to)}" target="_blank" rel="noopener noreferrer">${shortAddr(r.pay_to)}</a>`;
+          const topPayerAddr = String((seller && seller.top_payer) || r.top_payer || "").toLowerCase();
+          const topPayerShare = Number(
+            seller && seller.top_payer_share != null ? seller.top_payer_share : r.top_payer_share ?? 0
+          );
+          const topPayerHtml = topPayerAddr
+            ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
+               <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer" aria-label="View top payer ${esc(topPayerAddr)} on BaseScan" title="${esc(topPayerAddr)}">${shortAddr(topPayerAddr)}</a></div>`
+            : "—";
           return `<tr>
-            <td>${label}</td>
+            <th scope="row" class="sticky-col">${label}</th>
             <td>${renderSparklineSvg(spark, dom)}</td>
             <td>${renderClassBadge(dom)}</td>
             <td class="num">${fmtInt(r.payments)}</td>
             <td class="num">${fmtInt(r.unique_payers)}</td>
+            <td class="num">${topPayerHtml}</td>
           </tr>`;
         })
         .join("");

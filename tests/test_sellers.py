@@ -185,6 +185,74 @@ class TestSellerAggregation(unittest.TestCase):
         self.assertEqual(row["shared_agent_count"], 60)
         self.assertEqual(row["url"], "https://payapi.market")
 
+    def test_top_payer_share_basic_and_ties(self):
+        seller_tie = "0xaaaa000000000000000000000000000000000001"
+        p_b = "0xbbbb000000000000000000000000000000000002"
+        p_a = "0xaaaa000000000000000000000000000000000001"
+        p_c = "0xcccc000000000000000000000000000000000003"
+        # p_b and p_a both have 3 settlements; p_c has 2 -> tie broken by lexicographically smallest (p_a)
+        settlements = [
+            _mk_settlement(seller_tie, p_b, 0.1, 1795176000),
+            _mk_settlement(seller_tie, p_b, 0.1, 1795176060),
+            _mk_settlement(seller_tie, p_b, 0.1, 1795176120),
+            _mk_settlement(seller_tie, p_a, 0.1, 1795176180),
+            _mk_settlement(seller_tie, p_a, 0.1, 1795176240),
+            _mk_settlement(seller_tie, p_a, 0.1, 1795176300),
+            _mk_settlement(seller_tie, p_c, 0.1, 1795176360),
+            _mk_settlement(seller_tie, p_c, 0.1, 1795176420),
+        ]
+        res = aggregate_sellers(settlements, {p_a: "human", p_b: "agent", p_c: "script"}, min_payers=2, limit=25)
+        row = res["sellers"][0]
+        self.assertEqual(row["settlements"], 8)
+        self.assertEqual(row["top_payer"], p_a)
+        self.assertEqual(row["top_payer_settlements"], 3)
+        self.assertAlmostEqual(row["top_payer_share"], 0.375, places=4)
+
+    def test_top_payer_share_single_payer(self):
+        seller = "0x1234000000000000000000000000000000000001"
+        payer = "0x9999000000000000000000000000000000000009"
+        settlements = [
+            _mk_settlement(seller, payer, 0.5, 1795176000 + i * 60)
+            for i in range(4)
+        ]
+        res = aggregate_sellers(settlements, {payer: "operator_test"}, min_payers=1, limit=25)
+        row = res["sellers"][0]
+        self.assertEqual(row["top_payer"], payer)
+        self.assertEqual(row["top_payer_settlements"], 4)
+        self.assertEqual(row["top_payer_share"], 1.0)
+
+    def test_top_payer_share_window_edges_and_exclusions(self):
+        seller = "0x5555000000000000000000000000000000000001"
+        w_start = 1795000000
+        w_end = w_start + 30 * 86400
+        p_in_1 = "0x1111000000000000000000000000000000000001"
+        p_in_2 = "0x2222000000000000000000000000000000000002"
+        p_out = "0x3333000000000000000000000000000000000003"
+        settlements = [
+            # Outside window (must be excluded)
+            _mk_settlement(seller, p_out, 1.0, w_start - 1),
+            _mk_settlement(seller, p_out, 1.0, w_start - 100),
+            _mk_settlement(seller, p_out, 1.0, w_end + 1),
+            # Exact window edges (must be included)
+            _mk_settlement(seller, p_in_1, 1.0, w_start),
+            _mk_settlement(seller, p_in_1, 1.0, w_end),
+            _mk_settlement(seller, p_in_2, 1.0, w_start + 1000),
+        ]
+        res = aggregate_sellers(
+            settlements,
+            {p_in_1: "human", p_in_2: "agent", p_out: "script"},
+            min_payers=2,
+            limit=25,
+            window_start_ts=w_start,
+            window_end_ts=w_end,
+        )
+        row = res["sellers"][0]
+        self.assertEqual(row["distinct_payers"], 2)
+        self.assertEqual(row["settlements"], 3)
+        self.assertEqual(row["top_payer"], p_in_1)
+        self.assertEqual(row["top_payer_settlements"], 2)
+        self.assertAlmostEqual(row["top_payer_share"], 0.6667, places=4)
+
 
 if __name__ == "__main__":
     unittest.main()
