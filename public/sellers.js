@@ -247,8 +247,8 @@
         const topPayerAddr = String(s.top_payer || "").toLowerCase();
         const topPayerShare = Number(s.top_payer_share ?? 0);
         const topPayerHtml = topPayerAddr
-          ? `<div class="top-payer-top"><span class="top-payer-pct">${fmtPct(topPayerShare)}</span><button type="button" class="copy-addr-btn copy-addr-btn-compact" data-copy-text="${esc(topPayerAddr)}" aria-label="Copy top payer address ${esc(topPayerAddr)}">Copy</button></div>
-             <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer">${shortAddr(topPayerAddr)}</a></div>`
+          ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
+             <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer" aria-label="View top payer ${esc(topPayerAddr)} on BaseScan" title="${esc(topPayerAddr)}">${shortAddr(topPayerAddr)}</a></div>`
           : "—";
 
         const captionParts = [

@@ -905,8 +905,8 @@
             seller && seller.top_payer_share != null ? seller.top_payer_share : r.top_payer_share ?? 0
           );
           const topPayerHtml = topPayerAddr
-            ? `<div class="top-payer-top"><span class="top-payer-pct">${fmtPct(topPayerShare)}</span><button type="button" class="copy-addr-btn copy-addr-btn-compact" data-copy-text="${esc(topPayerAddr)}" aria-label="Copy top payer address ${esc(topPayerAddr)}">Copy</button></div>
-               <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer">${shortAddr(topPayerAddr)}</a></div>`
+            ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
+               <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer" aria-label="View top payer ${esc(topPayerAddr)} on BaseScan" title="${esc(topPayerAddr)}">${shortAddr(topPayerAddr)}</a></div>`
             : "—";
           return `<tr>
             <th scope="row" class="sticky-col">${label}</th>
@@ -918,31 +918,6 @@
           </tr>`;
         })
         .join("");
-
-      const statusEl = document.getElementById("overviewCopyStatus");
-      sBody.querySelectorAll(".copy-addr-btn").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const text = btn.getAttribute("data-copy-text") || "";
-          if (!text) return;
-          const prev = btn.dataset.origLabel || btn.textContent;
-          btn.dataset.origLabel = prev;
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(text);
-            }
-            btn.textContent = "Copied";
-            btn.classList.add("is-copied");
-            if (statusEl) statusEl.textContent = "Copied to clipboard";
-            clearTimeout(btn._copyTimer);
-            btn._copyTimer = setTimeout(() => {
-              btn.textContent = prev;
-              btn.classList.remove("is-copied");
-            }, 1600);
-          } catch {
-            // Ignore clipboard errors in restricted contexts
-          }
-        });
-      });
     }
   }
 

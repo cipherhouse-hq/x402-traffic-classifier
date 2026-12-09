@@ -25,7 +25,8 @@ test("sellers/index.html, sellers.js, index.html, and app.js render Top payer sh
 
   const sellersJs = fs.readFileSync(path.join(root, "public", "sellers.js"), "utf8");
   assert.match(sellersJs, /s\.top_payer_share/);
-  assert.match(sellersJs, /Copy top payer address/);
+  assert.match(sellersJs, /View top payer/);
+  assert.doesNotMatch(sellersJs, /Copy top payer address/);
 
   const indexHtml = fs.readFileSync(path.join(root, "public", "index.html"), "utf8");
   assert.match(indexHtml, /<th scope="col" class="num">Top payer share<\/th>/);
@@ -34,5 +35,6 @@ test("sellers/index.html, sellers.js, index.html, and app.js render Top payer sh
 
   const appJs = fs.readFileSync(path.join(root, "public", "app.js"), "utf8");
   assert.match(appJs, /top_payer_share/);
-  assert.match(appJs, /Copy top payer address/);
+  assert.match(appJs, /View top payer/);
+  assert.doesNotMatch(appJs, /Copy top payer address/);
 });

@@ -670,21 +670,8 @@ h2 {
   }
 }
 
-.top-payer-top {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 5px;
-}
-
 .top-payer-pct {
   font-variant-numeric: tabular-nums;
-}
-
-.copy-addr-btn-compact {
-  padding: 0 4px;
-  font-size: 10px;
-  line-height: 1.35;
 }
 
 .top-payer-addr {
