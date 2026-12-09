@@ -43,3 +43,18 @@ Share any x402 seller's actual classified payer split from our Base mainnet samp
 - Per-seller OG cards live at `public/seller/<payTo>/og.png` (already covered by `git add ... public/seller` in `daily-refresh.yml`), and the ranking OG card lives at `public/sellers/og.png` (added to `git add` in `daily-refresh.yml`).
 - Badge markdown links use `?ref=badge&utm_source=share` so existing `badge_clicks_*` tracking and tests remain compatible while also counting `share_landings_*`.
 - Classified payer split percentages on cards use `classified_payers` as the denominator (human + agent + script + operator_test = 100%); when `classified_payers == 0`, the card honestly states `0 classified payers in our sample`.
+
+---
+
+# Addendum: Top Payer Share Metric (`preview-top-payer`, 2026-12-10)
+
+## Request
+Add `top_payer_share` (and `top_payer`, `top_payer_settlements` in `sellers.json`) to `/sellers/` and the home page (`/`) Top sellers table, with a distribution report in `docs/reports/top-payer-share.md` and a one-sentence method note. Private preview only on branch `preview-top-payer`.
+
+## One message & proof
+Show how much of each seller's 30-day settlement volume in our Base mainnet sample comes from its single largest payer address, with a direct BaseScan link and one-click copy, while stating clearly that one operator can control many addresses (so this is a lower bound on concentration).
+
+## Surface & constraints
+- **Surfaces**: `/sellers/` leaderboard table (`Top payer share` column) and `/` Top sellers overview table (`Top payer share` column), reusing existing `public/styles.css` dark carbon tokens (`--bg`, `--ink`, `--ink-muted`, `--hairline`).
+- **Hard checks**: TB1–TB5 (tabular-nums right-aligned, `<th scope="col">` / `<th scope="row">`, 390px sticky first column inside `overflow-x: auto`, hairline rules + desktop hover, short address `0x1234…abcd` with accessible copy button) and design gate G1–G16 at 1440px and 390px.
+- **No invented cut-off**: Flag threshold (if any) is derived from the observed distribution in `docs/reports/top-payer-share.md`, never hardcoded without evidence.

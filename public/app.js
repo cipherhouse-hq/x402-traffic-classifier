@@ -900,15 +900,49 @@
           const label = seller && seller.name
             ? `<span class="seller-name">${esc(seller.name)}</span><span class="seller-addr mono">${shortAddr(r.pay_to)}</span>`
             : `<a class="mono" href="https://basescan.org/address/${esc(r.pay_to)}" target="_blank" rel="noopener noreferrer">${shortAddr(r.pay_to)}</a>`;
+          const topPayerAddr = String((seller && seller.top_payer) || r.top_payer || "").toLowerCase();
+          const topPayerShare = Number(
+            seller && seller.top_payer_share != null ? seller.top_payer_share : r.top_payer_share ?? 0
+          );
+          const topPayerHtml = topPayerAddr
+            ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
+               <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer">${shortAddr(topPayerAddr)}</a> <button type="button" class="copy-addr-btn" data-copy-text="${esc(topPayerAddr)}" aria-label="Copy top payer address ${esc(topPayerAddr)}">Copy</button></div>`
+            : "—";
           return `<tr>
-            <td>${label}</td>
+            <th scope="row" class="sticky-col">${label}</th>
             <td>${renderSparklineSvg(spark, dom)}</td>
             <td>${renderClassBadge(dom)}</td>
             <td class="num">${fmtInt(r.payments)}</td>
             <td class="num">${fmtInt(r.unique_payers)}</td>
+            <td class="num">${topPayerHtml}</td>
           </tr>`;
         })
         .join("");
+
+      const statusEl = document.getElementById("overviewCopyStatus");
+      sBody.querySelectorAll(".copy-addr-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const text = btn.getAttribute("data-copy-text") || "";
+          if (!text) return;
+          const prev = btn.dataset.origLabel || btn.textContent;
+          btn.dataset.origLabel = prev;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+            }
+            btn.textContent = "Copied";
+            btn.classList.add("is-copied");
+            if (statusEl) statusEl.textContent = "Copied to clipboard";
+            clearTimeout(btn._copyTimer);
+            btn._copyTimer = setTimeout(() => {
+              btn.textContent = prev;
+              btn.classList.remove("is-copied");
+            }, 1600);
+          } catch {
+            // Ignore clipboard errors in restricted contexts
+          }
+        });
+      });
     }
   }
 

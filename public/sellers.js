@@ -244,6 +244,12 @@
 
         const firstDay = String(s.first_seen || "").slice(5, 10);
         const lastDay = String(s.last_seen || "").slice(5, 10);
+        const topPayerAddr = String(s.top_payer || "").toLowerCase();
+        const topPayerShare = Number(s.top_payer_share ?? 0);
+        const topPayerHtml = topPayerAddr
+          ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
+             <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer">${shortAddr(topPayerAddr)}</a> <button type="button" class="copy-addr-btn" data-copy-text="${esc(topPayerAddr)}" aria-label="Copy top payer address ${esc(topPayerAddr)}">Copy</button></div>`
+          : "—";
 
         const captionParts = [
           ["S", sc],
@@ -272,6 +278,7 @@
             <div class="mix-meta">${captionParts.join(" · ") || "—"}</div>
           </td>
           <td class="num">${fmtInt(s.settlements)}</td>
+          <td class="num">${topPayerHtml}</td>
           <td class="num">${fmtUsd(s.usdc_volume)}</td>
           <td class="num">${esc(firstDay)} to ${esc(lastDay)}</td>
           <td class="share-col">
