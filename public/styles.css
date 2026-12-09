@@ -584,13 +584,117 @@ h2 {
   padding-right: 0;
 }
 
-.data-table tbody tr:hover {
-  background: var(--surface-hover);
+.data-table tbody tr {
+  background: var(--bg);
 }
 
-.data-table tr.row-muted td {
+.data-table tbody th[scope="row"] {
+  text-align: left;
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--ink);
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+  white-space: normal;
+}
+
+@media (hover: hover) {
+  .data-table tbody tr:hover,
+  .data-table tbody tr:hover th.sticky-col {
+    background: var(--surface-hover);
+  }
+}
+
+.data-table tr.row-muted td,
+.data-table tr.row-muted th[scope="row"] {
   color: var(--ink-muted);
   border-top: 1px solid var(--hairline-strong);
+}
+
+.table-wrap-sticky {
+  position: relative;
+}
+
+.ranking-table th.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--bg);
+  min-width: 176px;
+  padding-right: 12px;
+}
+
+.ranking-table thead th.sticky-col {
+  z-index: 3;
+}
+
+@media (max-width: 960px) {
+  .ranking-table th.sticky-col {
+    border-right: 1px solid var(--hairline-strong);
+    box-shadow: 8px 0 14px -8px rgba(0, 0, 0, 0.65);
+  }
+}
+
+.seller-cell-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.seller-rank-inline {
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.copy-addr-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 2px;
+  padding: 1px 5px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-muted);
+  cursor: pointer;
+  vertical-align: baseline;
+}
+
+.copy-addr-btn:hover {
+  color: var(--ink);
+  border-color: var(--ink-muted);
+}
+
+.share-col {
+  white-space: nowrap;
+}
+
+.table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.btn-table-share {
+  padding: 4px 8px;
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .sparkline-svg {
@@ -742,6 +846,28 @@ h2 {
 
 .btn-ghost:hover {
   background: var(--surface-hover);
+}
+
+.btn-ghost:focus-visible,
+.share-btn:focus-visible,
+.copy-addr-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn-ghost.is-copied,
+.share-btn.is-copied,
+.copy-addr-btn.is-copied {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.seller-share-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
 }
 
 /* Methodology */

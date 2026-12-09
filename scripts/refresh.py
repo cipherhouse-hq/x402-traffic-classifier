@@ -104,6 +104,9 @@ def main() -> int:
         atomic_copy(staged_dash, live_data_dir / "dashboard.json")
         atomic_copy(staged_payers, live_data_dir / "payers.json")
         atomic_copy(staged_sellers, live_data_dir / "sellers.json")
+        monthly_history_src = ROOT / "data" / "monthly_history.json"
+        if monthly_history_src.exists():
+            atomic_copy(monthly_history_src, live_data_dir / "monthly_history.json")
 
         seller_assets = generate_seller_assets(sellers_obj, ROOT / "public")
 

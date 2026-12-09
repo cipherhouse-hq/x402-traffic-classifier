@@ -537,9 +537,22 @@
           `Agent-like payer addresses: ${pMin}–${pMax}% in most months (${octClause}); no clear month-to-month trend. ` +
           `Agent share of settlements ranges ${sMin}–${sMax}% with wide intervals, so a rise since Sep is suggested, not established.`;
         if (octNoteEl) {
-          if (octRealDip) {
+          const topScript = octM?.top_pay_to_by_class?.script?.[0] || null;
+          const scriptTotal = Number(octM?.payer_counts?.script || 0);
+          const topCount = Number(topScript?.payer_count || 0);
+          const topSharePct = scriptTotal > 0 ? Math.round((topCount / scriptTotal) * 100) : 0;
+          const modalAmt = Number(topScript?.modal_amount || 0);
+          const modalShare = Number(topScript?.modal_amount_share || 0);
+          if (octRealDip && topScript && scriptTotal > 0 && topCount > 0 && topCount / scriptTotal >= 0.25) {
+            const sellerLabel = topScript.name || shortAddr(topScript.pay_to);
+            const amtLabel = fmtUsd(modalAmt);
+            const modalPhrase =
+              modalShare >= 0.95
+                ? `fixed ${amtLabel}`
+                : `modal ${amtLabel} (${Math.round(modalShare * 100)}% of that seller's script payers)`;
             octNoteEl.textContent =
-              "Oct difference: 142 of 336 script-like payers (42%) sent fixed $0.02 payments to one seller (AX1 Console / Q Verdict).";
+              `Oct difference: ${fmtInt(topCount)} of ${fmtInt(scriptTotal)} script-like payers (${topSharePct}%) ` +
+              `sent ${modalPhrase} payments to one seller (${sellerLabel}).`;
             octNoteEl.hidden = false;
           } else {
             octNoteEl.hidden = true;

@@ -343,7 +343,7 @@
       <div class="method-columns">
         <div class="method-block">
           <h3>Stratified Base mainnet sample</h3>
-          <p id="methodDataText">Rolling 30-day figures use stratified 500s windows resolved to Base block headers across USDC AuthorizationUsed logs from registered x402 facilitators. Closed monthly bars each sample 30 stratified 200s windows (100 min, 0.22-0.23% of the month), with 95% payer-clustered bootstrap intervals on settlement shares and Wilson intervals on classified payer shares.</p>
+          <p id="methodDataText">Rolling 30-day figures use stratified 500s windows resolved to Base block headers across USDC AuthorizationUsed logs from registered x402 facilitators. Closed monthly bars each sample 30 stratified 200s windows (100 min, 0.22-0.23% of the month), with 95% payer-clustered bootstrap intervals on settlement shares and Wilson intervals on classified payer shares. Monthly counts and per-month top-seller breakdowns are published in <a href="/data/monthly_history.json" target="_blank" rel="noopener">monthly_history.json</a>.</p>
           <p class="method-limits">Limits: tiny repeated payments can be legitimate metered usage, so they are a suspicion signal, not proof; the funding trace is 1 hop and USDC-only, so payer-only fan-out clusters and ETH funding are not detected.</p>
         </div>
         <div class="method-block">
@@ -390,6 +390,7 @@
           <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
           <a href="/data/payers.json" target="_blank" rel="noopener">payers.json</a>
           <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
+          <a href="/data/monthly_history.json" target="_blank" rel="noopener">monthly_history.json</a>
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </span>
         <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v2.0.0</span>

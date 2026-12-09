@@ -13,6 +13,7 @@ from src.monthly import (
     MONTHLY_SAMPLE_SPEC,
     MONTHLY_TIMESTAMP_SOURCE,
     aggregate_month_from_settlements,
+    build_top_pay_to_by_class,
     load_monthly_history,
     payer_cluster_bootstrap_ci_95,
     save_monthly_history,
@@ -163,6 +164,99 @@ class TestMonthlySampling(unittest.TestCase):
             self.assertTrue(res[-1]["is_partial"])
             reloaded = load_monthly_history(hpath)
             self.assertEqual(reloaded["2026-06"]["sample_spec"], "30x200s")
+
+    def test_top_pay_to_by_class_breakdown(self):
+        seller_a = "0x7284d41b5b852f2bd4c99bdf95043d84452d299c"
+        seller_b = "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d"
+        seller_c = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        seller_d = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        settlements = []
+        cls_map = {}
+
+        # 4 script payers paying seller_a: 3 at $0.02, 1 at $0.05 -> modal_amount=0.02, share=0.75
+        for idx, amt in enumerate([0.02, 0.02, 0.02, 0.05], start=1):
+            payer = f"0x{idx:040x}"
+            cls_map[payer] = "script"
+            for j in range(3):
+                settlements.append(
+                    Settlement(
+                        tx_hash=f"0x{idx:02x}{j:062x}",
+                        block_number=50_000_000 + idx * 10 + j,
+                        timestamp=1780300000 + idx * 10 + j,
+                        payer=payer,
+                        pay_to=seller_a,
+                        amount_usdc=amt,
+                        facilitator="Coinbase CDP",
+                        facilitator_address="0x" + "f" * 40,
+                        method="transferWithAuthorization",
+                    )
+                )
+
+        # 2 script payers paying seller_b at $0.01, 1 paying seller_c, 1 paying seller_d
+        for idx, (pt, amt) in enumerate([(seller_b, 0.01), (seller_b, 0.01), (seller_c, 0.03), (seller_d, 0.04)], start=10):
+            payer = f"0x{idx:040x}"
+            cls_map[payer] = "script"
+            settlements.append(
+                Settlement(
+                    tx_hash=f"0x{idx:064x}",
+                    block_number=50_001_000 + idx,
+                    timestamp=1780301000 + idx,
+                    payer=payer,
+                    pay_to=pt,
+                    amount_usdc=amt,
+                    facilitator="Coinbase CDP",
+                    facilitator_address="0x" + "f" * 40,
+                    method="transferWithAuthorization",
+                )
+            )
+
+        # 2 agent payers paying seller_b at $0.10
+        for idx in (20, 21):
+            payer = f"0x{idx:040x}"
+            cls_map[payer] = "agent"
+            settlements.append(
+                Settlement(
+                    tx_hash=f"0x{idx:064x}",
+                    block_number=50_002_000 + idx,
+                    timestamp=1780302000 + idx,
+                    payer=payer,
+                    pay_to=seller_b,
+                    amount_usdc=0.10,
+                    facilitator="Coinbase CDP",
+                    facilitator_address="0x" + "f" * 40,
+                    method="transferWithAuthorization",
+                )
+            )
+
+        names = {seller_a: "AX1 Console (Q Verdict)", seller_b: "Clash of Coins"}
+        breakdown = build_top_pay_to_by_class(settlements, cls_map, seller_names=names, top_n=3)
+        self.assertEqual(len(breakdown["script"]), 3)  # capped at top 3
+        self.assertEqual(breakdown["script"][0]["pay_to"], seller_a)
+        self.assertEqual(breakdown["script"][0]["name"], "AX1 Console (Q Verdict)")
+        self.assertEqual(breakdown["script"][0]["payer_count"], 4)
+        self.assertEqual(breakdown["script"][0]["modal_amount"], 0.02)
+        self.assertEqual(breakdown["script"][0]["modal_amount_payers"], 3)
+        self.assertAlmostEqual(breakdown["script"][0]["modal_amount_share"], 0.75, places=4)
+        self.assertEqual(breakdown["script"][2]["name"], None)
+
+        self.assertEqual(len(breakdown["agent"]), 1)
+        self.assertEqual(breakdown["agent"][0]["pay_to"], seller_b)
+        self.assertEqual(breakdown["agent"][0]["payer_count"], 2)
+        self.assertEqual(breakdown["agent"][0]["modal_amount"], 0.1)
+        self.assertAlmostEqual(breakdown["agent"][0]["modal_amount_share"], 1.0, places=4)
+
+        entry = aggregate_month_from_settlements(
+            month_key="2026-10",
+            settlements=settlements,
+            class_by_payer=cls_map,
+            blocks_sampled=3031,
+            total_month_blocks=1_339_200,
+            is_partial=False,
+            method_label="30×200s stratified windows, heuristic v2.0.0",
+            seller_names=names,
+        )
+        self.assertIn("top_pay_to_by_class", entry)
+        self.assertEqual(entry["top_pay_to_by_class"]["script"][0]["pay_to"], seller_a)
 
 
 if __name__ == "__main__":

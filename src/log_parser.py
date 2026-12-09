@@ -50,8 +50,18 @@ def normalize_address(raw: str | None) -> str:
     return "0x" + s
 
 
-def parse_authorization_used_log(log: dict[str, Any]) -> dict[str, Any] | None:
-    """Extract tx_hash, block_number, optional block_timestamp, authorizer (payer), and nonce."""
+def parse_authorization_used_log(
+    log: dict[str, Any],
+    usdc_address: str = USDC_BASE,
+) -> dict[str, Any] | None:
+    """Extract tx_hash, block_number, optional block_timestamp, authorizer (payer), and nonce.
+
+    Rejects logs emitted by any contract other than native Base USDC (`usdc_address`),
+    including legacy USDbC and spoof token contracts.
+    """
+    if "address" in log:
+        if normalize_address(log.get("address")) != normalize_address(usdc_address):
+            return None
     topics = log.get("topics") or []
     if len(topics) < 3:
         return None

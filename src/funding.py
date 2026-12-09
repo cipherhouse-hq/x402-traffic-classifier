@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
-from src.log_parser import TOPIC_AUTHORIZATION_USED, USDC_BASE
+from src.log_parser import TOPIC_AUTHORIZATION_USED, USDC_BASE, normalize_address
 
 # ERC-20 Transfer(address indexed from, address indexed to, uint256 value)
 TOPIC_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
@@ -224,7 +224,15 @@ def _rpc_get_transfer_logs(
             ],
         )
         time.sleep(0.05)
-        return res if isinstance(res, list) else []
+        if not isinstance(res, list):
+            return []
+        target_usdc = normalize_address(USDC_BASE)
+        return [
+            lg
+            for lg in res
+            if isinstance(lg, dict)
+            and ("address" not in lg or normalize_address(lg.get("address")) == target_usdc)
+        ]
     except RuntimeError:
         span = end_b - start_b + 1
         if span <= 4_000:
@@ -468,8 +476,10 @@ def resolve_operator_test_links(
                 tx_from = str(rcpt.get("from") or "").lower()
                 if tx_from in fac_addrs:
                     continue
+                target_usdc = normalize_address(USDC_BASE)
                 has_auth_used = any(
-                    (lg.get("topics") or [""])[0].lower() == TOPIC_AUTHORIZATION_USED
+                    ("address" not in lg or normalize_address(lg.get("address")) == target_usdc)
+                    and (lg.get("topics") or [""])[0].lower() == TOPIC_AUTHORIZATION_USED
                     for lg in (rcpt.get("logs") or [])
                     if isinstance(lg, dict)
                 )

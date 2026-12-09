@@ -1,8 +1,11 @@
-"""Static per-seller HTML page and SVG badge generator for CipherHouse x402 ranking.
+"""Static per-seller HTML page, SVG badge, and 1200x630 OG PNG card generator
+for CipherHouse x402 ranking.
 
 Reads the same sellers.json payload produced by the refresh pipeline and writes:
   - public/seller/<pay_to>/index.html  (one stable URL per ranked seller)
+  - public/seller/<pay_to>/og.png      (1200x630 static OG share card)
   - public/badge/<pay_to>.svg          (light/dark-safe embeddable SVG badge)
+  - public/sellers/og.png              (1200x630 site-level ranking OG card)
 """
 from __future__ import annotations
 
@@ -13,7 +16,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from PIL import Image, ImageDraw, ImageFont
+
 CANONICAL_ORIGIN = "https://cipherhouse-x402-classifier.pages.dev"
+
+OG_WIDTH = 1200
+OG_HEIGHT = 630
 
 CLASS_SPECS: tuple[tuple[str, str, str, str], ...] = (
     ("human", "Human-like", "#B2C0CC", "#B2C0CC"),
@@ -21,6 +29,13 @@ CLASS_SPECS: tuple[tuple[str, str, str, str], ...] = (
     ("script", "Script-like", "#E0963E", "#E0963E"),
     ("operator_test", "Operator test", "#5B8E8A", "#78ABA7"),
     ("insufficient_data", "Insufficient data", "#6E6A61", "#A39E93"),
+)
+
+CLASSIFIED_SPECS: tuple[tuple[str, str, str, str], ...] = (
+    ("human", "Human-like", "#B2C0CC", "#B2C0CC"),
+    ("agent", "Agent-like", "#6A8242", "#89A35B"),
+    ("script", "Script-like", "#E0963E", "#E0963E"),
+    ("operator_test", "Operator test", "#5B8E8A", "#78ABA7"),
 )
 
 BADGE_SHORT_LABEL = {
@@ -39,10 +54,41 @@ BADGE_DOT_COLOR = {
     "insufficient_data": "#A39E93",
 }
 
+# CipherHouse dark carbon palette (mirrors public/styles.css)
+PALETTE = {
+    "bg": "#141413",
+    "surface": "#1B1A18",
+    "ink": "#EDEAE2",
+    "ink_muted": "#A39E93",
+    "hairline": "#2B2A26",
+    "hairline_strong": "#3A3833",
+    "accent": "#E0963E",
+    "empty_bar": "#262522",
+}
+
 
 def format_utc_label(iso_str: str) -> str:
     dt = datetime.fromisoformat(str(iso_str).replace("Z", "+00:00")).astimezone(timezone.utc)
     return dt.strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+def format_window_label(start_date: str, end_date: str) -> str:
+    """Format ISO YYYY-MM-DD dates into a compact human window label, e.g. 'Nov 10 - Dec 9, 2026'."""
+    s_raw = str(start_date or "").strip()[:10]
+    e_raw = str(end_date or "").strip()[:10]
+    if not s_raw or not e_raw:
+        return f"{s_raw} - {e_raw}".strip(" -") or "Rolling window"
+    try:
+        sd = datetime.strptime(s_raw, "%Y-%m-%d")
+        ed = datetime.strptime(e_raw, "%Y-%m-%d")
+    except ValueError:
+        return f"{s_raw} - {e_raw}"
+
+    s_month = sd.strftime("%b")
+    e_month = ed.strftime("%b")
+    if sd.year == ed.year:
+        return f"{s_month} {sd.day} - {e_month} {ed.day}, {ed.year}"
+    return f"{s_month} {sd.day}, {sd.year} - {e_month} {ed.day}, {ed.year}"
 
 
 def short_addr(addr: str) -> str:
@@ -69,6 +115,431 @@ def fmt_usd(val: Any) -> str:
     if v >= 0.01:
         return f"${v:.3f}"
     return f"${v:.4f}"
+
+
+def compute_classified_split(seller: dict[str, Any]) -> dict[str, Any]:
+    """Compute the exact split of classified payers (human / agent / script / operator_test).
+
+    Uses largest-remainder rounding to 0.1% when classified_payers > 0 so the four
+    displayed percentages sum to exactly 100.0%.
+    """
+    payer_counts = seller.get("payer_counts") or {}
+    keys = ("human", "agent", "script", "operator_test")
+    counts = {k: int(payer_counts.get(k, 0) or 0) for k in keys}
+    classified_total = sum(counts.values())
+    distinct_payers = int(seller.get("distinct_payers") or 0)
+    insufficient_data = int(payer_counts.get("insufficient_data", max(0, distinct_payers - classified_total)) or 0)
+
+    if classified_total <= 0:
+        return {
+            "classified_payers": 0,
+            "distinct_payers": distinct_payers,
+            "insufficient_data": insufficient_data,
+            "counts": counts,
+            "shares": {k: 0.0 for k in keys},
+            "pct_tenths": {k: 0 for k in keys},
+            "pct_labels": {k: "0.0%" for k in keys},
+        }
+
+    raw_shares = {k: counts[k] / classified_total for k in keys}
+    # Largest-remainder allocation in tenths of a percent (total = 1000 tenths = 100.0%)
+    exact_tenths = {k: raw_shares[k] * 1000.0 for k in keys}
+    floors = {k: int(exact_tenths[k]) for k in keys}
+    remainder = 1000 - sum(floors.values())
+    order = sorted(keys, key=lambda k: (exact_tenths[k] - floors[k], counts[k]), reverse=True)
+    for k in order[:remainder]:
+        floors[k] += 1
+
+    return {
+        "classified_payers": classified_total,
+        "distinct_payers": distinct_payers,
+        "insufficient_data": insufficient_data,
+        "counts": counts,
+        "shares": raw_shares,
+        "pct_tenths": floors,
+        "pct_labels": {k: f"{floors[k] / 10:.1f}%" for k in keys},
+    }
+
+
+def build_share_url(pay_to: str, canonical_origin: str = CANONICAL_ORIGIN) -> str:
+    addr = str(pay_to or "").lower().strip()
+    origin = str(canonical_origin).rstrip("/")
+    return f"{origin}/seller/{addr}/?utm_source=share"
+
+
+def build_badge_link_url(pay_to: str, canonical_origin: str = CANONICAL_ORIGIN) -> str:
+    addr = str(pay_to or "").lower().strip()
+    origin = str(canonical_origin).rstrip("/")
+    return f"{origin}/seller/{addr}/?ref=badge&utm_source=share"
+
+
+def build_badge_markdown(seller: dict[str, Any], canonical_origin: str = CANONICAL_ORIGIN) -> str:
+    pay_to = str(seller.get("pay_to") or "").lower().strip()
+    origin = str(canonical_origin).rstrip("/")
+    cls_key, cls_pct = pick_badge_highlight(seller)
+    cls_short = BADGE_SHORT_LABEL.get(cls_key, "insuff. data")
+    badge_url = f"{origin}/badge/{pay_to}.svg"
+    embed_link = build_badge_link_url(pay_to, origin)
+    return f"[![x402 payers: {cls_pct}% {cls_short} — CipherHouse]({badge_url})]({embed_link})"
+
+
+def build_seller_card_data(
+    seller: dict[str, Any],
+    meta: dict[str, Any],
+    total_ranked: int,
+) -> dict[str, Any]:
+    """Build all verified text fields for a seller OG card and social meta description."""
+    pay_to = str(seller["pay_to"]).lower().strip()
+    display_name = str(seller.get("name") or short_addr(pay_to))
+    rank = int(seller.get("rank") or 0)
+    split = compute_classified_split(seller)
+    window_label = format_window_label(str(meta.get("start_date") or ""), str(meta.get("end_date") or ""))
+    coverage_pct = meta.get("coverage_pct")
+    coverage_str = f"{coverage_pct}% of Base blocks" if coverage_pct is not None else "Base block sample"
+
+    classified = split["classified_payers"]
+    distinct = split["distinct_payers"]
+    insuff = split["insufficient_data"]
+    pcts = split["pct_labels"]
+
+    if classified > 0:
+        split_summary = (
+            f"Human {pcts['human']} · Agent {pcts['agent']} · "
+            f"Script {pcts['script']} · Operator test {pcts['operator_test']}"
+        )
+        sample_line = (
+            f"{fmt_int(classified)} classified payers (of {fmt_int(distinct)} distinct) "
+            f"in our sample · {coverage_str}"
+        )
+        og_description = (
+            f"{display_name} ({short_addr(pay_to)}) classified payers in our sample "
+            f"({window_label}): {split_summary}. "
+            f"Sample: {fmt_int(classified)} classified of {fmt_int(distinct)} payers ({coverage_str})."
+        )
+    else:
+        split_summary = f"0 classified payers in our sample ({fmt_int(insuff)} insufficient data)"
+        sample_line = (
+            f"0 classified payers (of {fmt_int(distinct)} distinct) "
+            f"in our sample · {coverage_str}"
+        )
+        og_description = (
+            f"{display_name} ({short_addr(pay_to)}): 0 classified payers in our sample "
+            f"({fmt_int(insuff)} insufficient data) across {window_label} ({coverage_str})."
+        )
+
+    return {
+        "pay_to": pay_to,
+        "display_name": display_name,
+        "short_address": short_addr(pay_to),
+        "rank": rank,
+        "total_ranked": total_ranked,
+        "window_label": window_label,
+        "coverage_str": coverage_str,
+        "split": split,
+        "split_summary": split_summary,
+        "sample_line": sample_line,
+        "og_title": f"{display_name} — Base x402 Seller #{rank} — CipherHouse",
+        "og_description": og_description,
+    }
+
+
+def _find_font(candidates: list[str], size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    for path in candidates:
+        if path and os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def _load_og_fonts() -> dict[str, ImageFont.FreeTypeFont | ImageFont.ImageFont]:
+    """Load deterministic sans/bold/mono fonts (prefers matplotlib bundled DejaVu)."""
+    mpl_ttf: Path | None = None
+    try:
+        import matplotlib
+
+        mpl_ttf = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
+    except Exception:
+        mpl_ttf = None
+
+    def _candidates(mpl_name: str, win_names: list[str], linux_paths: list[str]) -> list[str]:
+        out: list[str] = []
+        if mpl_ttf is not None:
+            out.append(str(mpl_ttf / mpl_name))
+        for p in linux_paths:
+            out.append(p)
+        win_dir = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+        for name in win_names:
+            out.append(str(win_dir / name))
+        return out
+
+    sans_paths = _candidates(
+        "DejaVuSans.ttf",
+        ["segoeui.ttf", "arial.ttf"],
+        ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
+    )
+    bold_paths = _candidates(
+        "DejaVuSans-Bold.ttf",
+        ["segoeuib.ttf", "arialbd.ttf"],
+        ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"],
+    )
+    mono_paths = _candidates(
+        "DejaVuSansMono.ttf",
+        ["consola.ttf", "cour.ttf"],
+        ["/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"],
+    )
+
+    return {
+        "brand": _find_font(bold_paths, 22),
+        "meta": _find_font(sans_paths, 19),
+        "title": _find_font(bold_paths, 44),
+        "subtitle": _find_font(sans_paths, 22),
+        "mono": _find_font(mono_paths, 20),
+        "section": _find_font(sans_paths, 18),
+        "pct": _find_font(bold_paths, 38),
+        "label": _find_font(bold_paths, 19),
+        "sub": _find_font(sans_paths, 18),
+        "row": _find_font(sans_paths, 20),
+        "row_bold": _find_font(bold_paths, 20),
+        "footer": _find_font(sans_paths, 17),
+    }
+
+
+def _truncate_text(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int) -> str:
+    if draw.textlength(text, font=font) <= max_width:
+        return text
+    ellipsis = "…"
+    lo, hi = 0, len(text)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if draw.textlength(text[:mid] + ellipsis, font=font) <= max_width:
+            lo = mid
+        else:
+            hi = mid - 1
+    return text[:lo].rstrip() + ellipsis
+
+
+def _draw_wordmark(draw: ImageDraw.ImageDraw, x: int, y: int, fonts: dict[str, Any]) -> None:
+    # 4-square CipherHouse mark
+    sq = 9
+    gap = 3
+    draw.rectangle([x, y + 3, x + sq, y + 3 + sq], fill="#E0963E")
+    draw.rectangle([x + sq + gap, y + 3, x + 2 * sq + gap, y + 3 + sq], fill="#6A8242")
+    draw.rectangle([x, y + 3 + sq + gap, x + sq, y + 3 + 2 * sq + gap], fill="#B2C0CC")
+    draw.rectangle([x + sq + gap, y + 3 + sq + gap, x + 2 * sq + gap, y + 3 + 2 * sq + gap], fill="#6E6A61")
+    draw.text((x + 32, y), "CipherHouse", font=fonts["brand"], fill=PALETTE["ink"])
+
+
+def _atomic_write_png(path: Path, img: Image.Image) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp.png")
+    img.save(tmp, format="PNG", optimize=True)
+    os.replace(tmp, path)
+
+
+def render_seller_og_png(
+    seller: dict[str, Any],
+    meta: dict[str, Any],
+    total_ranked: int,
+    out_path: Path,
+) -> dict[str, Any]:
+    """Render a 1200x630 static PNG share card for one x402 seller."""
+    card = build_seller_card_data(seller, meta, total_ranked)
+    fonts = _load_og_fonts()
+
+    img = Image.new("RGB", (OG_WIDTH, OG_HEIGHT), PALETTE["bg"])
+    draw = ImageDraw.Draw(img)
+
+    pad_x = 56
+    # Outer hairline frame inset slightly for clean card edge
+    draw.rectangle([1, 1, OG_WIDTH - 2, OG_HEIGHT - 2], outline=PALETTE["hairline"], width=1)
+
+    # Top bar
+    _draw_wordmark(draw, pad_x, 38, fonts)
+    top_right = "Base mainnet · x402 payer classifier"
+    tr_w = draw.textlength(top_right, font=fonts["meta"])
+    draw.text((OG_WIDTH - pad_x - tr_w, 41), top_right, font=fonts["meta"], fill=PALETTE["ink_muted"])
+    draw.line([(pad_x, 86), (OG_WIDTH - pad_x, 86)], fill=PALETTE["hairline"], width=1)
+
+    # Seller title + rank + short address
+    rank_label = f"Rank #{card['rank']} of {fmt_int(card['total_ranked'])}"
+    rank_w = draw.textlength(rank_label, font=fonts["subtitle"])
+    max_title_w = int(OG_WIDTH - 2 * pad_x - rank_w - 28)
+    title_text = _truncate_text(draw, card["display_name"], fonts["title"], max_title_w)
+    draw.text((pad_x, 110), title_text, font=fonts["title"], fill=PALETTE["ink"])
+    draw.text((OG_WIDTH - pad_x - rank_w, 124), rank_label, font=fonts["subtitle"], fill=PALETTE["accent"])
+
+    sub_left = f"{card['short_address']}  ·  {card['window_label']}"
+    draw.text((pad_x, 168), sub_left, font=fonts["mono"], fill=PALETTE["ink_muted"])
+
+    # Main classified payer panel (surface tone + 1px hairline, no gradients/glow)
+    panel_top = 216
+    panel_bottom = 524
+    draw.rectangle(
+        [pad_x, panel_top, OG_WIDTH - pad_x, panel_bottom],
+        fill=PALETTE["surface"],
+        outline=PALETTE["hairline_strong"],
+        width=1,
+    )
+
+    inner_x = pad_x + 32
+    inner_right = OG_WIDTH - pad_x - 32
+    inner_w = inner_right - inner_x
+
+    split = card["split"]
+    classified = split["classified_payers"]
+
+    draw.text(
+        (inner_x, panel_top + 26),
+        "Classified payers in our sample",
+        font=fonts["section"],
+        fill=PALETTE["ink_muted"],
+    )
+    sample_badge = f"{fmt_int(classified)} classified / {fmt_int(split['distinct_payers'])} distinct"
+    sb_w = draw.textlength(sample_badge, font=fonts["section"])
+    draw.text((inner_right - sb_w, panel_top + 26), sample_badge, font=fonts["section"], fill=PALETTE["ink_muted"])
+
+    # Horizontal stacked bar
+    bar_y = panel_top + 66
+    bar_h = 28
+    draw.rectangle(
+        [inner_x, bar_y, inner_right, bar_y + bar_h],
+        fill=PALETTE["empty_bar"],
+        outline=PALETTE["hairline_strong"],
+        width=1,
+    )
+    if classified > 0:
+        cur_x = float(inner_x)
+        # Visual order: script, agent, human, operator_test (matches site bar)
+        bar_order = (
+            ("script", "#E0963E"),
+            ("agent", "#6A8242"),
+            ("human", "#B2C0CC"),
+            ("operator_test", "#5B8E8A"),
+        )
+        for idx, (k, fill_hex) in enumerate(bar_order):
+            share = split["shares"][k]
+            if share <= 0:
+                continue
+            seg_w = share * inner_w
+            next_x = inner_right if idx == len(bar_order) - 1 else min(inner_right, cur_x + seg_w)
+            if next_x > cur_x:
+                draw.rectangle([round(cur_x), bar_y + 1, round(next_x), bar_y + bar_h - 1], fill=fill_hex)
+            cur_x = next_x
+
+    # 4-column breakdown for Human / Agent / Script / Operator test
+    col_top = bar_y + bar_h + 34
+    col_w = inner_w / 4.0
+    for idx, (key, label, fill_hex, ink_hex) in enumerate(CLASSIFIED_SPECS):
+        cx = int(inner_x + idx * col_w)
+        if idx > 0:
+            draw.line([(cx - 14, col_top), (cx - 14, panel_bottom - 30)], fill=PALETTE["hairline"], width=1)
+        # Color square + label
+        draw.rectangle([cx, col_top + 4, cx + 12, col_top + 16], fill=fill_hex)
+        draw.text((cx + 20, col_top), label, font=fonts["label"], fill=ink_hex)
+        # Big tabular percentage
+        draw.text((cx, col_top + 38), split["pct_labels"][key], font=fonts["pct"], fill=PALETTE["ink"])
+        # Raw count
+        cnt = split["counts"][key]
+        unit = "payer" if cnt == 1 else "payers"
+        draw.text((cx, col_top + 92), f"{fmt_int(cnt)} {unit}", font=fonts["sub"], fill=PALETTE["ink_muted"])
+
+    if classified == 0:
+        note = f"0 classified payers in our sample ({fmt_int(split['insufficient_data'])} insufficient data)"
+        draw.text((inner_x, panel_bottom - 38), note, font=fonts["sub"], fill=PALETTE["accent"])
+
+    # Footer
+    draw.line([(pad_x, 552), (OG_WIDTH - pad_x, 552)], fill=PALETTE["hairline"], width=1)
+    footer_left = f"{card['window_label']}  ·  {card['coverage_str']}  ·  Heuristic estimates in our sample"
+    draw.text((pad_x, 570), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
+    footer_right = "cipherhouse-x402-classifier.pages.dev"
+    fr_w = draw.textlength(footer_right, font=fonts["footer"])
+    draw.text((OG_WIDTH - pad_x - fr_w, 570), footer_right, font=fonts["footer"], fill=PALETTE["ink_muted"])
+
+    _atomic_write_png(out_path, img)
+    return card
+
+
+def render_ranking_og_png(sellers_payload: dict[str, Any], out_path: Path) -> None:
+    """Render a 1200x630 site-level OG share card for /sellers ranking page."""
+    meta = sellers_payload.get("meta") or {}
+    sellers = sellers_payload.get("sellers") or []
+    fonts = _load_og_fonts()
+
+    window_label = format_window_label(str(meta.get("start_date") or ""), str(meta.get("end_date") or ""))
+    coverage_pct = meta.get("coverage_pct")
+    displayed = int(meta.get("displayed_sellers") or len(sellers))
+    observed = int(meta.get("total_sellers_observed") or len(sellers))
+    min_payers = int(meta.get("min_payers") or 5)
+
+    img = Image.new("RGB", (OG_WIDTH, OG_HEIGHT), PALETTE["bg"])
+    draw = ImageDraw.Draw(img)
+    pad_x = 56
+    draw.rectangle([1, 1, OG_WIDTH - 2, OG_HEIGHT - 2], outline=PALETTE["hairline"], width=1)
+
+    _draw_wordmark(draw, pad_x, 38, fonts)
+    top_right = f"{window_label} · {coverage_pct}% of Base blocks"
+    tr_w = draw.textlength(top_right, font=fonts["meta"])
+    draw.text((OG_WIDTH - pad_x - tr_w, 41), top_right, font=fonts["meta"], fill=PALETTE["ink_muted"])
+    draw.line([(pad_x, 86), (OG_WIDTH - pad_x, 86)], fill=PALETTE["hairline"], width=1)
+
+    draw.text((pad_x, 108), "Top Base x402 sellers", font=fonts["title"], fill=PALETTE["ink"])
+    deck = (
+        f"{fmt_int(displayed)} ranked sellers (≥ {min_payers} payers) out of "
+        f"{fmt_int(observed)} observed in our sample"
+    )
+    draw.text((pad_x, 166), deck, font=fonts["subtitle"], fill=PALETTE["ink_muted"])
+
+    # Compact top-5 ledger
+    panel_top = 216
+    panel_bottom = 524
+    draw.rectangle(
+        [pad_x, panel_top, OG_WIDTH - pad_x, panel_bottom],
+        fill=PALETTE["surface"],
+        outline=PALETTE["hairline_strong"],
+        width=1,
+    )
+
+    inner_x = pad_x + 28
+    inner_right = OG_WIDTH - pad_x - 28
+    hdr_y = panel_top + 20
+    draw.text((inner_x, hdr_y), "#", font=fonts["section"], fill=PALETTE["ink_muted"])
+    draw.text((inner_x + 48, hdr_y), "Seller", font=fonts["section"], fill=PALETTE["ink_muted"])
+    draw.text((inner_x + 370, hdr_y), "Classified", font=fonts["section"], fill=PALETTE["ink_muted"])
+    draw.text((inner_x + 510, hdr_y), "Classified split in our sample", font=fonts["section"], fill=PALETTE["ink_muted"])
+    draw.line([(inner_x, hdr_y + 30), (inner_right, hdr_y + 30)], fill=PALETTE["hairline_strong"], width=1)
+
+    row_y = hdr_y + 44
+    row_h = 48
+    for s in sellers[:5]:
+        rank = int(s.get("rank") or 0)
+        name = _truncate_text(draw, str(s.get("name") or short_addr(s.get("pay_to", ""))), fonts["row_bold"], 300)
+        split = compute_classified_split(s)
+        pcts = split["pct_labels"]
+        if split["classified_payers"] > 0:
+            split_txt = (
+                f"H {pcts['human']} · A {pcts['agent']} · S {pcts['script']} · Op {pcts['operator_test']}"
+            )
+        else:
+            split_txt = f"0 classified ({fmt_int(split['insufficient_data'])} insuff.)"
+
+        draw.text((inner_x, row_y), f"#{rank}", font=fonts["row"], fill=PALETTE["accent"])
+        draw.text((inner_x + 48, row_y), name, font=fonts["row_bold"], fill=PALETTE["ink"])
+        draw.text((inner_x + 370, row_y), fmt_int(split["classified_payers"]), font=fonts["row"], fill=PALETTE["ink"])
+        draw.text((inner_x + 510, row_y), split_txt, font=fonts["row"], fill=PALETTE["ink_muted"])
+        row_y += row_h
+        if row_y < panel_bottom - 14:
+            draw.line([(inner_x, row_y - 10), (inner_right, row_y - 10)], fill=PALETTE["hairline"], width=1)
+
+    draw.line([(pad_x, 552), (OG_WIDTH - pad_x, 552)], fill=PALETTE["hairline"], width=1)
+    footer_left = "Base mainnet USDC EIP-3009 · Heuristic estimates in our sample"
+    draw.text((pad_x, 570), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
+    footer_right = "cipherhouse-x402-classifier.pages.dev/sellers"
+    fr_w = draw.textlength(footer_right, font=fonts["footer"])
+    draw.text((OG_WIDTH - pad_x - fr_w, 570), footer_right, font=fonts["footer"], fill=PALETTE["ink_muted"])
+
+    _atomic_write_png(out_path, img)
 
 
 def pick_badge_highlight(seller: dict[str, Any]) -> tuple[str, int]:
@@ -148,9 +619,11 @@ def render_seller_page_html(
     canonical_origin: str = CANONICAL_ORIGIN,
 ) -> str:
     """Render a standalone, static HTML page for a single ranked x402 seller."""
-    pay_to = str(seller["pay_to"]).lower()
-    display_name = seller.get("name") or short_addr(pay_to)
-    rank = int(seller.get("rank") or 0)
+    origin = str(canonical_origin).rstrip("/")
+    pay_to = str(seller["pay_to"]).lower().strip()
+    card = build_seller_card_data(seller, meta, total_ranked)
+    display_name = card["display_name"]
+    rank = card["rank"]
     distinct_payers = int(seller.get("distinct_payers") or 0)
     returning_payers = int(seller.get("returning_payers") or 0)
     returning_share = float(seller.get("returning_payers_share") or 0.0)
@@ -177,23 +650,21 @@ def render_seller_page_html(
     cls_key, cls_pct = pick_badge_highlight(seller)
     cls_short = BADGE_SHORT_LABEL.get(cls_key, "insuff. data")
 
-    canonical_url = f"{canonical_origin}/seller/{pay_to}/"
-    badge_url = f"{canonical_origin}/badge/{pay_to}.svg"
-    embed_link = f"{canonical_url}?ref=badge"
+    canonical_url = f"{origin}/seller/{pay_to}/"
+    og_image_url = f"{origin}/seller/{pay_to}/og.png"
+    badge_url = f"{origin}/badge/{pay_to}.svg"
+    share_url = build_share_url(pay_to, origin)
+    embed_link = build_badge_link_url(pay_to, origin)
 
-    md_snippet = f"[![x402 payers: {cls_pct}% {cls_short} — CipherHouse]({badge_url})]({embed_link})"
+    md_snippet = build_badge_markdown(seller, origin)
     html_snippet = (
         f'<a href="{embed_link}" target="_blank" rel="noopener noreferrer">'
         f'<img src="{badge_url}" alt="x402 payers: {cls_pct}% {cls_short} — CipherHouse" height="24" />'
         f"</a>"
     )
 
-    page_title = f"{display_name} — Base x402 Seller #{rank} — CipherHouse"
-    page_desc = (
-        f"Base mainnet x402 payer mix for {display_name} ({short_addr(pay_to)}): "
-        f"rank #{rank}, {fmt_int(distinct_payers)} distinct payer addresses, "
-        f"{fmt_int(settlements)} settlements, {fmt_usd(usdc_volume)} USDC."
-    )
+    page_title = card["og_title"]
+    page_desc = card["og_description"]
 
     # Stacked bar segments in visual order: script, agent, human, insufficient_data, operator_test
     bar_order = ("script", "agent", "human", "insufficient_data", "operator_test")
@@ -203,7 +674,7 @@ def render_seller_page_html(
         for k in bar_order
     )
 
-    # Breakdown table rows
+    # Breakdown table rows (TB2: row headers use <th scope="row">)
     rows_html_parts: list[str] = []
     for key, label, _fill, _ink in CLASS_SPECS:
         p_cnt = int(payer_counts.get(key, 0))
@@ -213,7 +684,7 @@ def render_seller_page_html(
         row_cls = ' class="row-muted"' if key == "insufficient_data" else ""
         rows_html_parts.append(
             f"            <tr{row_cls}>\n"
-            f'              <td class="cell-primary" data-label="Behaviour class"><span class="class-label class-{key}"><span class="swatch swatch-{key}"></span>{html.escape(label)}</span></td>\n'
+            f'              <th scope="row" class="cell-primary" data-label="Behaviour class"><span class="class-label class-{key}"><span class="swatch swatch-{key}"></span>{html.escape(label)}</span></th>\n'
             f'              <td class="num" data-label="Payer addresses">{fmt_int(p_cnt)} <span class="muted-pct">({fmt_pct(p_shr)})</span></td>\n'
             f'              <td class="num" data-label="Settlements">{fmt_int(s_cnt)} <span class="muted-pct">({fmt_pct(s_shr)})</span></td>\n'
             f"            </tr>"
@@ -247,13 +718,13 @@ def render_seller_page_html(
   <meta property="og:url" content="{html.escape(canonical_url, quote=True)}" />
   <meta property="og:title" content="{html.escape(page_title, quote=True)}" />
   <meta property="og:description" content="{html.escape(page_desc, quote=True)}" />
-  <meta property="og:image" content="{html.escape(canonical_origin, quote=True)}/og.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
+  <meta property="og:image" content="{html.escape(og_image_url, quote=True)}" />
+  <meta property="og:image:width" content="{OG_WIDTH}" />
+  <meta property="og:image:height" content="{OG_HEIGHT}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="{html.escape(page_title, quote=True)}" />
   <meta name="twitter:description" content="{html.escape(page_desc, quote=True)}" />
-  <meta name="twitter:image" content="{html.escape(canonical_origin, quote=True)}/og.png" />
+  <meta name="twitter:image" content="{html.escape(og_image_url, quote=True)}" />
   <link rel="canonical" href="{html.escape(canonical_url, quote=True)}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -300,7 +771,12 @@ def render_seller_page_html(
         </div>
         <div class="seller-addr-row">
           <code class="mono seller-full-addr" id="sellerAddress">{pay_to}</code>
-          <button type="button" class="btn-ghost copy-btn" data-copy-target="sellerAddress">Copy address</button>
+          <button type="button" class="btn-ghost copy-btn" data-copy-target="sellerAddress" aria-label="Copy seller address {pay_to}">Copy address</button>
+        </div>
+        <div class="seller-share-row" role="group" aria-label="Share this seller">
+          <button type="button" class="btn-ghost share-btn" data-share-type="link" data-copy-text="{html.escape(share_url, quote=True)}" aria-label="Copy share link for {html.escape(display_name, quote=True)}">Copy link</button>
+          <button type="button" class="btn-ghost share-btn" data-share-type="badge" data-copy-text="{html.escape(md_snippet, quote=True)}" aria-label="Copy badge markdown for {html.escape(display_name, quote=True)}">Copy badge markdown</button>
+          <span class="sr-only" id="copyStatus" aria-live="polite"></span>
         </div>
         <div class="seller-meta-row">
           {ext_links_html}
@@ -343,7 +819,7 @@ def render_seller_page_html(
       <div class="section-head">
         <div>
           <h2>Payer behaviour mix</h2>
-          <p class="section-sub">Share of distinct payer addresses and settlements observed for this payTo endpoint.</p>
+          <p class="section-sub">Share of distinct payer addresses and settlements observed for this payTo endpoint in our sample.</p>
         </div>
         <a class="section-link" href="/sellers#method">Method and limits &rarr;</a>
       </div>
@@ -353,12 +829,12 @@ def render_seller_page_html(
       </div>
 
       <div class="table-wrap">
-        <table class="data-table mobile-card-table">
+        <table class="data-table">
           <thead>
             <tr>
-              <th>Behaviour class</th>
-              <th class="num">Payer addresses</th>
-              <th class="num">Settlements</th>
+              <th scope="col">Behaviour class</th>
+              <th scope="col" class="num">Payer addresses</th>
+              <th scope="col" class="num">Settlements</th>
             </tr>
           </thead>
           <tbody>
@@ -398,7 +874,7 @@ def render_seller_page_html(
           <div class="snippet-block">
             <div class="snippet-head">
               <span class="snippet-label">Markdown (GitHub README / docs)</span>
-              <button type="button" class="btn-ghost copy-btn" data-copy-target="embedMarkdown">Copy</button>
+              <button type="button" class="btn-ghost copy-btn" data-copy-target="embedMarkdown" data-share-type="badge">Copy badge markdown</button>
             </div>
             <pre class="snippet-code"><code id="embedMarkdown">{html.escape(md_snippet)}</code></pre>
           </div>
@@ -406,7 +882,7 @@ def render_seller_page_html(
           <div class="snippet-block">
             <div class="snippet-head">
               <span class="snippet-label">HTML</span>
-              <button type="button" class="btn-ghost copy-btn" data-copy-target="embedHtml">Copy</button>
+              <button type="button" class="btn-ghost copy-btn" data-copy-target="embedHtml" data-share-type="badge">Copy</button>
             </div>
             <pre class="snippet-code"><code id="embedHtml">{html.escape(html_snippet)}</code></pre>
           </div>
@@ -435,30 +911,77 @@ def render_seller_page_html(
         </span>
         <span>Base mainnet &middot; USDC EIP-3009 &middot; Heuristic v{html.escape(heuristic_version)}</span>
       </div>
+      <div class="footer-row">
+        <span class="footer-links"><span>Contact: <a href="mailto:cipherhouse@ratingplay.cc">cipherhouse@ratingplay.cc</a></span></span>
+      </div>
     </div>
   </footer>
 
   <script>
     (() => {{
-      document.querySelectorAll(".copy-btn").forEach((btn) => {{
+      const statusEl = document.getElementById("copyStatus");
+
+      function sendShareClickBeacon(shareType) {{
+        if (!shareType) return;
+        const payload = JSON.stringify({{ type: shareType }});
+        try {{
+          if (navigator.sendBeacon) {{
+            navigator.sendBeacon("/api/share-click", payload);
+            return;
+          }}
+          fetch("/api/share-click", {{
+            method: "POST",
+            headers: {{ "Content-Type": "application/json" }},
+            body: payload,
+            keepalive: true,
+          }}).catch(() => {{}});
+        }} catch {{
+          // Non-blocking metrics event
+        }}
+      }}
+
+      async function copyText(text, fallbackEl) {{
+        if (navigator.clipboard && navigator.clipboard.writeText) {{
+          await navigator.clipboard.writeText(text);
+          return true;
+        }}
+        if (fallbackEl) {{
+          const range = document.createRange();
+          range.selectNodeContents(fallbackEl);
+          const sel = window.getSelection();
+          if (sel) {{
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }}
+        }}
+        return false;
+      }}
+
+      document.querySelectorAll(".copy-btn, .share-btn").forEach((btn) => {{
         btn.addEventListener("click", async () => {{
           const id = btn.getAttribute("data-copy-target");
           const el = id ? document.getElementById(id) : null;
-          if (!el) return;
-          const text = el.textContent || "";
-          const prev = btn.textContent;
+          const direct = btn.getAttribute("data-copy-text");
+          const text = direct !== null ? direct : (el ? el.textContent || "" : "");
+          if (!text) return;
+
+          const shareType = btn.getAttribute("data-share-type");
+          if (shareType) sendShareClickBeacon(shareType);
+
+          const prev = btn.dataset.origLabel || btn.textContent;
+          btn.dataset.origLabel = prev;
           try {{
-            await navigator.clipboard.writeText(text);
+            await copyText(text, el);
             btn.textContent = "Copied";
-            setTimeout(() => {{ btn.textContent = prev; }}, 1600);
+            btn.classList.add("is-copied");
+            if (statusEl) statusEl.textContent = "Copied to clipboard";
+            clearTimeout(btn._copyTimer);
+            btn._copyTimer = setTimeout(() => {{
+              btn.textContent = prev;
+              btn.classList.remove("is-copied");
+            }}, 1600);
           }} catch {{
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            const sel = window.getSelection();
-            if (sel) {{
-              sel.removeAllRanges();
-              sel.addRange(range);
-            }}
+            // Ignore clipboard errors in restricted contexts
           }}
         }});
       }});
@@ -480,14 +1003,15 @@ def generate_seller_assets(
     sellers_payload: dict[str, Any],
     public_dir: Path,
     canonical_origin: str = CANONICAL_ORIGIN,
-) -> dict[str, list[Path]]:
-    """Generate per-seller HTML pages and SVG badges under public_dir."""
+) -> dict[str, Any]:
+    """Generate per-seller HTML pages, SVG badges, per-seller OG PNGs, and ranking OG PNG."""
     meta = sellers_payload.get("meta") or {}
     sellers = sellers_payload.get("sellers") or []
     total_ranked = len(sellers)
 
     pages: list[Path] = []
     badges: list[Path] = []
+    og_images: list[Path] = []
 
     for seller in sellers:
         pay_to = str(seller.get("pay_to") or "").lower().strip()
@@ -495,6 +1019,7 @@ def generate_seller_assets(
             continue
 
         page_path = public_dir / "seller" / pay_to / "index.html"
+        og_path = public_dir / "seller" / pay_to / "og.png"
         badge_path = public_dir / "badge" / f"{pay_to}.svg"
 
         page_html = render_seller_page_html(
@@ -507,10 +1032,25 @@ def generate_seller_assets(
 
         _atomic_write_text(page_path, page_html)
         _atomic_write_text(badge_path, badge_svg)
+        render_seller_og_png(
+            seller=seller,
+            meta=meta,
+            total_ranked=total_ranked,
+            out_path=og_path,
+        )
         pages.append(page_path)
         badges.append(badge_path)
+        og_images.append(og_path)
 
-    return {"pages": pages, "badges": badges}
+    ranking_og_path = public_dir / "sellers" / "og.png"
+    render_ranking_og_png(sellers_payload, ranking_og_path)
+
+    return {
+        "pages": pages,
+        "badges": badges,
+        "og_images": og_images,
+        "ranking_og": ranking_og_path,
+    }
 
 
 def main() -> int:
@@ -519,7 +1059,9 @@ def main() -> int:
     payload = json.loads(sellers_json.read_text(encoding="utf-8"))
     result = generate_seller_assets(payload, root / "public")
     print(
-        f"[seller_pages] Generated {len(result['pages'])} seller pages and {len(result['badges'])} SVG badges.",
+        f"[seller_pages] Generated {len(result['pages'])} seller pages, "
+        f"{len(result['badges'])} SVG badges, {len(result['og_images'])} seller OG cards, "
+        f"and {result['ranking_og'].name}.",
         flush=True,
     )
     return 0

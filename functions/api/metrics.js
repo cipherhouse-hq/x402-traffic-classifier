@@ -29,6 +29,12 @@ export async function onRequestGet(context) {
     badgeClicksBot,
     weeklyViewsHuman,
     weeklyViewsBot,
+    shareClicksLinkHuman,
+    shareClicksLinkBot,
+    shareClicksBadgeHuman,
+    shareClicksBadgeBot,
+    shareLandingsHuman,
+    shareLandingsBot,
   ] = await Promise.all([
     readInt("visits_human"),
     readInt("visits_bot"),
@@ -47,6 +53,12 @@ export async function onRequestGet(context) {
     readInt("badge_clicks_bot"),
     readInt("weekly_views_human"),
     readInt("weekly_views_bot"),
+    readInt("share_clicks_link_human"),
+    readInt("share_clicks_link_bot"),
+    readInt("share_clicks_badge_human"),
+    readInt("share_clicks_badge_bot"),
+    readInt("share_landings_human"),
+    readInt("share_landings_bot"),
   ]);
 
   const body = {
@@ -68,6 +80,14 @@ export async function onRequestGet(context) {
     badge_clicks_bot: badgeClicksBot,
     weekly_views_human: weeklyViewsHuman,
     weekly_views_bot: weeklyViewsBot,
+    share_clicks_human: shareClicksLinkHuman + shareClicksBadgeHuman,
+    share_clicks_bot: shareClicksLinkBot + shareClicksBadgeBot,
+    share_clicks_link_human: shareClicksLinkHuman,
+    share_clicks_link_bot: shareClicksLinkBot,
+    share_clicks_badge_human: shareClicksBadgeHuman,
+    share_clicks_badge_bot: shareClicksBadgeBot,
+    share_landings_human: shareLandingsHuman,
+    share_landings_bot: shareLandingsBot,
     metrics_env: preview ? "preview-readonly" : "production",
     storage: kv ? "kv" : "unbound",
   };

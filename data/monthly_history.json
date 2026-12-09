@@ -3,7 +3,7 @@
   "heuristic_version": "2.0.0",
   "sample_spec": "30x200s",
   "timestamp_source": "block_header",
-  "updated_at": "2026-12-09T04:14:50+00:00",
+  "updated_at": "2026-12-09T09:19:42+00:00",
   "months": {
     "2026-06": {
       "month": "2026-06",
@@ -426,96 +426,150 @@
       "is_partial": false,
       "blocks_sampled": 3031,
       "coverage_pct": 0.22,
-      "unique_payers": 1413,
-      "classified_payers": 405,
-      "total_payments": 6632,
-      "classified_payments": 5376,
-      "total_usdc_volume": 465.4846,
+      "unique_payers": 1412,
+      "classified_payers": 404,
+      "total_payments": 6628,
+      "classified_payments": 5372,
+      "total_usdc_volume": 465.4616,
       "payer_counts": {
         "operator_test": 0,
         "human": 32,
-        "agent": 37,
+        "agent": 36,
         "script": 336,
         "insufficient_data": 1008
       },
       "payer_shares_all": {
         "operator_test": 0.0,
-        "human": 0.0226,
-        "agent": 0.0262,
-        "script": 0.2378,
-        "insufficient_data": 0.7134
+        "human": 0.0227,
+        "agent": 0.0255,
+        "script": 0.238,
+        "insufficient_data": 0.7139
       },
       "payer_shares_classified": {
         "operator_test": 0.0,
-        "human": 0.079,
-        "agent": 0.0914,
-        "script": 0.8296
+        "human": 0.0792,
+        "agent": 0.0891,
+        "script": 0.8317
       },
       "settlement_counts": {
         "operator_test": 0,
         "human": 98,
-        "agent": 744,
-        "script": 4534,
+        "agent": 741,
+        "script": 4533,
         "insufficient_data": 1256
       },
       "settlement_shares_all": {
         "operator_test": 0.0,
         "human": 0.0148,
-        "agent": 0.1122,
-        "script": 0.6837,
-        "insufficient_data": 0.1894
+        "agent": 0.1118,
+        "script": 0.6839,
+        "insufficient_data": 0.1895
       },
       "settlement_shares_classified": {
         "operator_test": 0.0,
         "human": 0.0182,
-        "agent": 0.1384,
-        "script": 0.8434
+        "agent": 0.1379,
+        "script": 0.8438
       },
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.032,
-            "high": 0.2244,
-            "half_width": 0.0962,
+            "low": 0.0316,
+            "high": 0.2261,
+            "half_width": 0.0973,
             "method": "payer_cluster_bootstrap",
             "reps": 2000,
             "seed": 202610
           },
           "payer_shares_all": {
-            "low": 0.0191,
-            "high": 0.0359,
-            "half_width": 0.0084,
+            "low": 0.0185,
+            "high": 0.0351,
+            "half_width": 0.0083,
             "method": "wilson"
           },
           "payer_shares_classified": {
-            "low": 0.067,
-            "high": 0.1234,
-            "half_width": 0.0282,
+            "low": 0.0651,
+            "high": 0.1209,
+            "half_width": 0.0279,
             "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.5819,
-            "high": 0.7659,
+            "low": 0.5832,
+            "high": 0.7672,
             "half_width": 0.092,
             "method": "payer_cluster_bootstrap",
             "reps": 2000,
             "seed": 202611
           },
           "payer_shares_all": {
-            "low": 0.2163,
-            "high": 0.2607,
+            "low": 0.2165,
+            "high": 0.2609,
             "half_width": 0.0222,
             "method": "wilson"
           },
           "payer_shares_classified": {
-            "low": 0.79,
-            "high": 0.8631,
-            "half_width": 0.0366,
+            "low": 0.7921,
+            "high": 0.865,
+            "half_width": 0.0364,
             "method": "wilson"
           }
         }
+      },
+      "top_pay_to_by_class": {
+        "script": [
+          {
+            "pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+            "name": "AX1 Console (Q Verdict)",
+            "payer_count": 142,
+            "modal_amount": 0.02,
+            "modal_amount_payers": 142,
+            "modal_amount_share": 1.0
+          },
+          {
+            "pay_to": "0xf732ea490c5766071785a2310523f7fa2cebb829",
+            "name": "Pocket Network Agent",
+            "payer_count": 32,
+            "modal_amount": 0.005,
+            "modal_amount_payers": 32,
+            "modal_amount_share": 1.0
+          },
+          {
+            "pay_to": "0xa9dd7cc9cbf0e05551332209289f04be36bc2315",
+            "name": null,
+            "payer_count": 29,
+            "modal_amount": 0.002,
+            "modal_amount_payers": 29,
+            "modal_amount_share": 1.0
+          }
+        ],
+        "agent": [
+          {
+            "pay_to": "0x8a12157b27c22fb239e558dc3cb43c7d1a8c0881",
+            "name": null,
+            "payer_count": 8,
+            "modal_amount": 0.505384,
+            "modal_amount_payers": 8,
+            "modal_amount_share": 1.0
+          },
+          {
+            "pay_to": "0xe9030014f5dae217d0a152f02a043567b16c1abf",
+            "name": "BlockRun",
+            "payer_count": 4,
+            "modal_amount": 0.011,
+            "modal_amount_payers": 1,
+            "modal_amount_share": 0.25
+          },
+          {
+            "pay_to": "0x325bdf6f7efab24a2210c48c1b64cab2eae1d430",
+            "name": "StableEnrich",
+            "payer_count": 3,
+            "modal_amount": 0.01,
+            "modal_amount_payers": 2,
+            "modal_amount_share": 0.6667
+          }
+        ]
       },
       "method": "30\u00d7200s stratified windows, heuristic v2.0.0",
       "heuristic_version": "2.0.0",
@@ -682,9 +736,9 @@
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.0906,
-            "high": 0.1499,
-            "half_width": 0.0296,
+            "low": 0.0871,
+            "high": 0.1523,
+            "half_width": 0.0326,
             "method": "payer_cluster_bootstrap",
             "reps": 2000,
             "seed": 202612
@@ -704,9 +758,9 @@
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.4308,
-            "high": 0.6109,
-            "half_width": 0.09,
+            "low": 0.4288,
+            "high": 0.6079,
+            "half_width": 0.0896,
             "method": "payer_cluster_bootstrap",
             "reps": 2000,
             "seed": 202613

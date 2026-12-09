@@ -1412,6 +1412,27 @@ def generate_weekly_assets(
     }
 
 
+def fetch_week_window_logs(rpc: Any, from_b: int, to_b: int) -> list[dict[str, Any]]:
+    """Fetch native Base USDC AuthorizationUsed logs for [from_b, to_b] and parse them."""
+    logs = rpc.single(
+        "eth_getLogs",
+        [
+            {
+                "address": USDC_BASE,
+                "topics": [TOPIC_AUTHORIZATION_USED],
+                "fromBlock": hex(from_b),
+                "toBlock": hex(to_b),
+            }
+        ],
+    ) or []
+    out: list[dict[str, Any]] = []
+    for log in logs:
+        parsed = parse_authorization_used_log(log)
+        if parsed:
+            out.append(parsed)
+    return out
+
+
 def fetch_week_from_rpc(
     week_key: str,
     *,
@@ -1475,23 +1496,7 @@ def fetch_week_from_rpc(
 
     def fetch_win(win: tuple[int, int]) -> list[dict[str, Any]]:
         from_b, to_b = win
-        logs = rpc.single(
-            "eth_getLogs",
-            [
-                {
-                    "address": USDC_BASE,
-                    "topics": [TOPIC_AUTHORIZATION_USED],
-                    "fromBlock": hex(from_b),
-                    "toBlock": hex(to_b),
-                }
-            ],
-        ) or []
-        out = []
-        for log in logs:
-            parsed = parse_authorization_used_log(log)
-            if parsed:
-                out.append(parsed)
-        return out
+        return fetch_week_window_logs(rpc, from_b, to_b)
 
     raw_events: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=4) as ex:

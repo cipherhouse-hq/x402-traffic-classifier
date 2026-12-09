@@ -114,6 +114,8 @@ export async function onRequest(context) {
   // Skip KV counter writes on preview hosts so preview verification never pollutes production metrics.
   if (!preview && request.method === "GET" && env && env.METRICS_KV) {
     const schedule = (p) => (typeof context.waitUntil === "function" ? context.waitUntil(p) : p);
+    const isShareLanding = String(url.searchParams.get("utm_source") || "").trim().toLowerCase() === "share";
+
     if (isBadgePath) {
       const { bucket } = classifyBadgeTraffic(request);
       const key =
@@ -130,15 +132,27 @@ export async function onRequest(context) {
       if (ref === "badge" || ref.startsWith("badge_")) {
         schedule(incrementCounter(env.METRICS_KV, isBot ? "badge_clicks_bot" : "badge_clicks_human"));
       }
+      if (isShareLanding) {
+        schedule(incrementCounter(env.METRICS_KV, isBot ? "share_landings_bot" : "share_landings_human"));
+      }
     } else if (isWeeklyPagePath) {
       const { isBot } = classifyTraffic(request);
       schedule(incrementCounter(env.METRICS_KV, isBot ? "weekly_views_bot" : "weekly_views_human"));
+      if (isShareLanding) {
+        schedule(incrementCounter(env.METRICS_KV, isBot ? "share_landings_bot" : "share_landings_human"));
+      }
     } else if (isHomePath || isSellersPath || isDataPath) {
       const { isBot } = classifyTraffic(request);
       if (isHomePath) {
         schedule(incrementCounter(env.METRICS_KV, isBot ? "visits_bot" : "visits_human"));
+        if (isShareLanding) {
+          schedule(incrementCounter(env.METRICS_KV, isBot ? "share_landings_bot" : "share_landings_human"));
+        }
       } else if (isSellersPath) {
         schedule(incrementCounter(env.METRICS_KV, isBot ? "ranking_views_bot" : "ranking_views"));
+        if (isShareLanding) {
+          schedule(incrementCounter(env.METRICS_KV, isBot ? "share_landings_bot" : "share_landings_human"));
+        }
       } else if (isDataPath) {
         schedule(incrementCounter(env.METRICS_KV, isBot ? "json_fetches_bot" : "json_fetches_human"));
       }

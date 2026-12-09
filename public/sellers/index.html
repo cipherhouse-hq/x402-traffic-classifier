@@ -9,13 +9,13 @@
   <meta property="og:url" content="https://cipherhouse-x402-classifier.pages.dev/sellers" />
   <meta property="og:title" content="Top Base x402 sellers — CipherHouse" />
   <meta property="og:description" content="Public ranking of Base mainnet x402 sellers by distinct payer addresses, behavioural mix, settlements, and USDC volume." />
-  <meta property="og:image" content="https://cipherhouse-x402-classifier.pages.dev/og.png" />
+  <meta property="og:image" content="https://cipherhouse-x402-classifier.pages.dev/sellers/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Top Base x402 sellers — CipherHouse" />
   <meta name="twitter:description" content="Public ranking of Base mainnet x402 sellers by distinct payer addresses, behavioural mix, settlements, and USDC volume." />
-  <meta name="twitter:image" content="https://cipherhouse-x402-classifier.pages.dev/og.png" />
+  <meta name="twitter:image" content="https://cipherhouse-x402-classifier.pages.dev/sellers/og.png" />
   <link rel="canonical" href="https://cipherhouse-x402-classifier.pages.dev/sellers" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -104,20 +104,20 @@
           <p class="section-sub">Counts are payer addresses, not people or companies; one operator can control many addresses.</p>
         </div>
       </div>
-      <div class="table-wrap">
-        <table class="data-table">
+      <div class="table-wrap table-wrap-sticky">
+        <table class="data-table ranking-table">
           <thead>
             <tr>
-              <th>#</th>
-              <th>Seller</th>
-              <th>30d trend</th>
-              <th class="num">Payer addresses</th>
-              <th class="num">Returning addresses</th>
-              <th class="num">Human-like</th>
-              <th id="mixColHeader">Payer address bar</th>
-              <th class="num">Settlements</th>
-              <th class="num">USDC</th>
-              <th>Active window</th>
+              <th scope="col" class="sticky-col">Seller</th>
+              <th scope="col">30d trend</th>
+              <th scope="col" class="num">Payer addresses</th>
+              <th scope="col" class="num">Returning addresses</th>
+              <th scope="col" class="num">Human-like</th>
+              <th scope="col" id="mixColHeader">Payer address bar</th>
+              <th scope="col" class="num">Settlements</th>
+              <th scope="col" class="num">USDC</th>
+              <th scope="col">Active window</th>
+              <th scope="col">Share</th>
             </tr>
           </thead>
           <tbody id="sellersTableBody">
@@ -125,6 +125,7 @@
           </tbody>
         </table>
       </div>
+      <span class="sr-only" id="sellersCopyStatus" aria-live="polite"></span>
       <div class="table-footer" id="sellersFooter"></div>
     </section>
 

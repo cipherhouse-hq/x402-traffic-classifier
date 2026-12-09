@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { onRequest as middleware } from "../functions/_middleware.js";
 import { onRequestGet as getMetrics } from "../functions/api/metrics.js";
 import { onRequestPost as postRankingClick } from "../functions/api/ranking-click.js";
+import { onRequestPost as postShareClick } from "../functions/api/share-click.js";
 
 function createMockKv() {
   const store = new Map();
@@ -303,4 +304,144 @@ test("weekly_views_human and weekly_views_bot respect bot filter and preview iso
   const metrics = await metricsResp.json();
   assert.equal(metrics.weekly_views_human, 2);
   assert.equal(metrics.weekly_views_bot, 1);
+});
+
+test("share_click (link|badge) and utm_source=share landings respect bot filter and preview isolation", async () => {
+  const kv = createMockKv();
+  const pending = [];
+  const waitUntil = (p) => pending.push(p);
+  const next = async () =>
+    new Response("<html><body>seller</body></html>", {
+      status: 200,
+      headers: { "Content-Type": "text/plain" },
+    });
+
+  const prod = "https://cipherhouse-x402-classifier.pages.dev";
+  const preview = "https://preview-share.cipherhouse-x402-classifier.pages.dev";
+  const addr = "0x7284d41b5b852f2bd4c99bdf95043d84452d299c";
+
+  // 1. Human share_click link & badge
+  const rLinkHuman = await postShareClick({
+    request: new Request(`${prod}/api/share-click`, {
+      method: "POST",
+      headers: humanHeaders({ "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty" }),
+      body: JSON.stringify({ type: "link" }),
+    }),
+    env: { METRICS_KV: kv },
+    waitUntil,
+  });
+  assert.equal(rLinkHuman.status, 204);
+
+  const rBadgeHuman = await postShareClick({
+    request: new Request(`${prod}/api/share-click`, {
+      method: "POST",
+      headers: humanHeaders({ "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty" }),
+      body: JSON.stringify({ type: "badge" }),
+    }),
+    env: { METRICS_KV: kv },
+    waitUntil,
+  });
+  assert.equal(rBadgeHuman.status, 204);
+
+  // 2. Bot share_click link & badge
+  const rLinkBot = await postShareClick({
+    request: new Request(`${prod}/api/share-click`, {
+      method: "POST",
+      headers: botHeaders(),
+      body: JSON.stringify({ type: "link" }),
+    }),
+    env: { METRICS_KV: kv },
+    waitUntil,
+  });
+  assert.equal(rLinkBot.status, 204);
+
+  const rBadgeBot = await postShareClick({
+    request: new Request(`${prod}/api/share-click?type=badge`, {
+      method: "POST",
+      headers: botHeaders(),
+      body: "",
+    }),
+    env: { METRICS_KV: kv },
+    waitUntil,
+  });
+  assert.equal(rBadgeBot.status, 204);
+
+  // 3. Invalid share type returns 400 and does not write KV
+  const rInvalid = await postShareClick({
+    request: new Request(`${prod}/api/share-click`, {
+      method: "POST",
+      headers: humanHeaders(),
+      body: JSON.stringify({ type: "other" }),
+    }),
+    env: { METRICS_KV: kv },
+    waitUntil,
+  });
+  assert.equal(rInvalid.status, 400);
+
+  // 4. utm_source=share landings (human on seller page + ranking page, bot on seller page)
+  await middleware({
+    request: new Request(`${prod}/seller/${addr}/?utm_source=share`, {
+      method: "GET",
+      headers: humanHeaders(),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+  await middleware({
+    request: new Request(`${prod}/sellers?utm_source=share`, {
+      method: "GET",
+      headers: humanHeaders(),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+  await middleware({
+    request: new Request(`${prod}/seller/${addr}/?ref=badge&utm_source=share`, {
+      method: "GET",
+      headers: botHeaders(),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  // 5. Preview host MUST NOT write any KV counter
+  await postShareClick({
+    request: new Request(`${preview}/api/share-click`, {
+      method: "POST",
+      headers: humanHeaders(),
+      body: JSON.stringify({ type: "link" }),
+    }),
+    env: { METRICS_KV: kv },
+    waitUntil,
+  });
+  await middleware({
+    request: new Request(`${preview}/seller/${addr}/?utm_source=share`, {
+      method: "GET",
+      headers: humanHeaders(),
+    }),
+    env: { METRICS_KV: kv },
+    next,
+    waitUntil,
+  });
+
+  await Promise.all(pending);
+
+  const metricsResp = await getMetrics({
+    request: new Request(`${prod}/api/metrics`),
+    env: { METRICS_KV: kv },
+  });
+  const metrics = await metricsResp.json();
+
+  assert.equal(metrics.share_clicks_link_human, 1);
+  assert.equal(metrics.share_clicks_link_bot, 1);
+  assert.equal(metrics.share_clicks_badge_human, 1);
+  assert.equal(metrics.share_clicks_badge_bot, 1);
+  assert.equal(metrics.share_clicks_human, 2);
+  assert.equal(metrics.share_clicks_bot, 2);
+  assert.equal(metrics.share_landings_human, 2);
+  assert.equal(metrics.share_landings_bot, 1);
+  assert.equal(metrics.badge_clicks_bot, 1);
 });

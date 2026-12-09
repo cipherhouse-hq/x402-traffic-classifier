@@ -41,6 +41,51 @@
     return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
   }
 
+  const CANONICAL_ORIGIN = "https://cipherhouse-x402-classifier.pages.dev";
+
+  const BADGE_SHORT_LABEL = {
+    human: "human",
+    agent: "agent",
+    script: "script",
+    operator_test: "op-test",
+    insufficient_data: "insuff. data",
+  };
+
+  function pickBadgeHighlight(seller) {
+    const shares = seller?.payer_shares || {};
+    const classifiedKeys = ["human", "agent", "script", "operator_test"];
+    let bestCls = classifiedKeys[0];
+    let bestVal = Number(shares[bestCls] || 0);
+    for (const k of classifiedKeys.slice(1)) {
+      const v = Number(shares[k] || 0);
+      if (v > bestVal) {
+        bestCls = k;
+        bestVal = v;
+      }
+    }
+    if (bestVal >= 0.2) {
+      return [bestCls, Math.round(bestVal * 100)];
+    }
+    const insuffVal = Number(shares.insufficient_data || 0);
+    if (insuffVal > 0 || bestVal <= 0) {
+      return ["insufficient_data", Math.round(insuffVal * 100)];
+    }
+    return [bestCls, Math.round(bestVal * 100)];
+  }
+
+  function buildShareUrl(payTo) {
+    return `${CANONICAL_ORIGIN}/seller/${String(payTo || "").toLowerCase()}/?utm_source=share`;
+  }
+
+  function buildBadgeMarkdown(seller) {
+    const payTo = String(seller?.pay_to || "").toLowerCase();
+    const [cls, pct] = pickBadgeHighlight(seller);
+    const shortLabel = BADGE_SHORT_LABEL[cls] || "insuff. data";
+    const badgeUrl = `${CANONICAL_ORIGIN}/badge/${payTo}.svg`;
+    const linkUrl = `${CANONICAL_ORIGIN}/seller/${payTo}/?ref=badge&utm_source=share`;
+    return `[![x402 payers: ${pct}% ${shortLabel} — CipherHouse](${badgeUrl})](${linkUrl})`;
+  }
+
   function sendOutboundClickBeacon() {
     try {
       if (navigator.sendBeacon) {
@@ -48,6 +93,25 @@
         return;
       }
       fetch("/api/ranking-click", { method: "POST", keepalive: true }).catch(() => {});
+    } catch {
+      // Non-blocking metrics event
+    }
+  }
+
+  function sendShareClickBeacon(shareType) {
+    if (!shareType) return;
+    const payload = JSON.stringify({ type: shareType });
+    try {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon("/api/share-click", payload);
+        return;
+      }
+      fetch("/api/share-click", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
     } catch {
       // Non-blocking metrics event
     }
@@ -167,11 +231,16 @@
         const payToLower = String(s.pay_to || "").toLowerCase();
         const sellerPageHref = `/seller/${encodeURIComponent(payToLower)}/`;
         const targetHref = s.url || `https://basescan.org/address/${payToLower}`;
+        const displayLabel = s.name || shortAddr(payToLower);
+        const shareUrl = buildShareUrl(payToLower);
+        const badgeMd = buildBadgeMarkdown(s);
+        const copyAddrBtn = `<button type="button" class="copy-addr-btn" data-copy-text="${esc(payToLower)}" aria-label="Copy address ${esc(payToLower)}">Copy</button>`;
+
         const nameHtml = s.name
-          ? `<a class="seller-name" href="${sellerPageHref}">${esc(s.name)}</a>
-             <span class="seller-addr mono"><a href="${sellerPageHref}">${shortAddr(payToLower)}</a> · <a class="outbound-link" href="${esc(targetHref)}" target="_blank" rel="noopener noreferrer">site &#8599;</a></span>`
-          : `<a class="seller-name mono" href="${sellerPageHref}">${shortAddr(payToLower)}</a>
-             <span class="seller-addr mono"><a class="outbound-link" href="https://basescan.org/address/${esc(payToLower)}" target="_blank" rel="noopener noreferrer">BaseScan &#8599;</a></span>`;
+          ? `<div class="seller-cell-top"><span class="seller-rank-inline">#${idx + 1}</span><a class="seller-name" href="${sellerPageHref}">${esc(s.name)}</a></div>
+             <span class="seller-addr mono"><a href="${sellerPageHref}">${shortAddr(payToLower)}</a> ${copyAddrBtn} · <a class="outbound-link" href="${esc(targetHref)}" target="_blank" rel="noopener noreferrer">site &#8599;</a></span>`
+          : `<div class="seller-cell-top"><span class="seller-rank-inline">#${idx + 1}</span><a class="seller-name mono" href="${sellerPageHref}">${shortAddr(payToLower)}</a></div>
+             <span class="seller-addr mono">${copyAddrBtn} · <a class="outbound-link" href="https://basescan.org/address/${esc(payToLower)}" target="_blank" rel="noopener noreferrer">BaseScan &#8599;</a></span>`;
 
         const firstDay = String(s.first_seen || "").slice(5, 10);
         const lastDay = String(s.last_seen || "").slice(5, 10);
@@ -187,8 +256,7 @@
           .map(([lbl, v]) => `${lbl} ${fmtPct(v, 0)}`);
 
         return `<tr>
-          <td class="num">${idx + 1}</td>
-          <td>${nameHtml}</td>
+          <th scope="row" class="sticky-col seller-col">${nameHtml}</th>
           <td>${renderSparklineSvg(spark, dom)}</td>
           <td class="num">${fmtInt(s.distinct_payers)}</td>
           <td class="num">${fmtInt(retCount)} (${fmtPct(retShare)})</td>
@@ -206,12 +274,46 @@
           <td class="num">${fmtInt(s.settlements)}</td>
           <td class="num">${fmtUsd(s.usdc_volume)}</td>
           <td class="num">${esc(firstDay)} to ${esc(lastDay)}</td>
+          <td class="share-col">
+            <div class="table-actions">
+              <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="link" data-copy-text="${esc(shareUrl)}" aria-label="Copy share link for ${esc(displayLabel)}">Copy link</button>
+              <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="badge" data-copy-text="${esc(badgeMd)}" aria-label="Copy badge markdown for ${esc(displayLabel)}">Copy badge markdown</button>
+            </div>
+          </td>
         </tr>`;
       })
       .join("");
 
     tbody.querySelectorAll(".outbound-link").forEach((link) => {
       link.addEventListener("click", () => sendOutboundClickBeacon());
+    });
+
+    const statusEl = document.getElementById("sellersCopyStatus");
+    tbody.querySelectorAll(".share-btn, .copy-addr-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const text = btn.getAttribute("data-copy-text") || "";
+        if (!text) return;
+        const shareType = btn.getAttribute("data-share-type");
+        if (shareType) sendShareClickBeacon(shareType);
+
+        const prev = btn.dataset.origLabel || btn.textContent;
+        btn.dataset.origLabel = prev;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          }
+          btn.textContent = "Copied";
+          btn.classList.add("is-copied");
+          if (statusEl) statusEl.textContent = "Copied to clipboard";
+          clearTimeout(btn._copyTimer);
+          btn._copyTimer = setTimeout(() => {
+            btn.textContent = prev;
+            btn.classList.remove("is-copied");
+          }, 1600);
+        } catch {
+          // Ignore clipboard errors in restricted contexts
+        }
+      });
     });
 
     if (footer) {

@@ -15,7 +15,7 @@ import os
 import random
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +32,7 @@ from src.classifier import (
     extract_payer_features,
 )
 from src.funding import resolve_operator_test_links
+from src.sellers import load_seller_directory
 from src.indexer import (
     BlockTimeIndex,
     DEFAULT_WINDOW_SECONDS,
@@ -244,6 +245,96 @@ def save_monthly_history(months: dict[str, dict[str, Any]], history_path: Path =
     os.replace(tmp, history_path)
 
 
+def _load_known_seller_names() -> dict[str, str]:
+    """Load known payTo -> display name mappings from local checked-in directory and sellers.json."""
+    names: dict[str, str] = {}
+    local_dir = load_seller_directory(ROOT / "data" / "sellers_directory.json")
+    for addr, info in local_dir.items():
+        if info.get("name"):
+            names[addr.lower()] = str(info["name"])
+    sellers_json = ROOT / "public" / "data" / "sellers.json"
+    if sellers_json.exists():
+        try:
+            raw = json.loads(sellers_json.read_text(encoding="utf-8"))
+            for s in raw.get("sellers") or []:
+                addr = str(s.get("pay_to") or "").lower()
+                name = str(s.get("name") or "").strip()
+                if addr and name and addr not in names:
+                    names[addr] = name
+        except (OSError, json.JSONDecodeError):
+            pass
+    return names
+
+
+def build_top_pay_to_by_class(
+    settlements: list[Settlement],
+    class_by_payer: dict[str, str],
+    seller_names: dict[str, str] | None = None,
+    top_n: int = 3,
+) -> dict[str, list[dict[str, Any]]]:
+    """Compute top-N payTo sellers by classified script payers and by agent payers.
+
+    For each (class, pay_to), records distinct classified payer count, each payer's modal
+    payment amount to that seller, the seller's modal payment amount across those payers,
+    and the share of that seller's payers in that class whose modal payment equals it.
+    """
+    names = seller_names if seller_names is not None else _load_known_seller_names()
+    out: dict[str, list[dict[str, Any]]] = {"script": [], "agent": []}
+
+    for cls in ("script", "agent"):
+        # pay_to -> payer -> Counter(amount_usdc)
+        by_seller: dict[str, dict[str, Counter[float]]] = defaultdict(lambda: defaultdict(Counter))
+        tx_counts: Counter[str] = Counter()
+        for s in settlements:
+            if class_by_payer.get(s.payer) != cls:
+                continue
+            pt = str(s.pay_to or "").lower()
+            if not pt:
+                continue
+            amt = round(float(s.amount_usdc), 6)
+            by_seller[pt][s.payer][amt] += 1
+            tx_counts[pt] += 1
+
+        ranked_sellers = sorted(
+            by_seller.keys(),
+            key=lambda pt: (-len(by_seller[pt]), -tx_counts[pt], pt),
+        )[:top_n]
+
+        rows: list[dict[str, Any]] = []
+        for pt in ranked_sellers:
+            payer_amts = by_seller[pt]
+            payer_count = len(payer_amts)
+            # Determine each payer's modal payment amount to this pay_to (tie-break: smallest amount)
+            modal_payer_counts: Counter[float] = Counter()
+            modal_tx_counts: Counter[float] = Counter()
+            for payer_counter in payer_amts.values():
+                payer_modal_amt = min(
+                    payer_counter.keys(),
+                    key=lambda a: (-payer_counter[a], a),
+                )
+                modal_payer_counts[payer_modal_amt] += 1
+                modal_tx_counts[payer_modal_amt] += payer_counter[payer_modal_amt]
+
+            best_amt = min(
+                modal_payer_counts.keys(),
+                key=lambda a: (-modal_payer_counts[a], -modal_tx_counts[a], a),
+            )
+            best_payers = modal_payer_counts[best_amt]
+            rows.append(
+                {
+                    "pay_to": pt,
+                    "name": names.get(pt),
+                    "payer_count": payer_count,
+                    "modal_amount": best_amt,
+                    "modal_amount_payers": best_payers,
+                    "modal_amount_share": round(best_payers / payer_count, 4) if payer_count > 0 else 0.0,
+                }
+            )
+        out[cls] = rows
+
+    return out
+
+
 def aggregate_month_from_settlements(
     month_key: str,
     settlements: list[Settlement],
@@ -257,6 +348,7 @@ def aggregate_month_from_settlements(
     windows_sampled: int | None = None,
     window_seconds: int | None = None,
     sample_spec: str | None = None,
+    seller_names: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Compute standardized monthly payer and settlement class shares from classified settlements."""
     classified_keys = ("operator_test", "human", "agent", "script")
@@ -339,6 +431,12 @@ def aggregate_month_from_settlements(
             total_payments,
             payer_clusters=payer_clusters,
             month_key=month_key,
+        ),
+        "top_pay_to_by_class": build_top_pay_to_by_class(
+            settlements,
+            class_by_payer,
+            seller_names=seller_names,
+            top_n=3,
         ),
         "method": method_label,
         "heuristic_version": HEURISTIC_VERSION,
@@ -738,7 +836,14 @@ def main() -> int:
     parser.add_argument("--months", type=int, default=DEFAULT_BACKFILL_MONTHS, help="Closed past months to backfill")
     parser.add_argument("--history-file", type=str, default=str(DEFAULT_HISTORY_PATH))
     parser.add_argument("--patch-dashboard", action="store_true", help="Attach monthly_trend to public/data/dashboard.json")
+    parser.add_argument(
+        "--force-month",
+        action="append",
+        default=[],
+        help="Force resampling of specific closed month(s) in YYYY-MM format (repeatable)",
+    )
     args = parser.parse_args()
+    force_months = {m.strip() for m in (args.force_month or []) if m.strip()}
 
     fac_data = json.loads((ROOT / "data" / "facilitators.json").read_text(encoding="utf-8"))
     fac_map = {k.lower(): v for k, v in fac_data["address_map"].items()}
@@ -759,7 +864,8 @@ def main() -> int:
         mkey = f"{y:04d}-{m:02d}"
         existing = months_cache.get(mkey)
         if (
-            existing
+            mkey not in force_months
+            and existing
             and not existing.get("is_partial", False)
             and existing.get("heuristic_version") == HEURISTIC_VERSION
             and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
@@ -910,6 +1016,9 @@ def main() -> int:
 
         dash["monthly_trend"] = [months_cache[k] for k in sorted(months_cache.keys())]
         dash_path.write_text(json.dumps(dash, indent=2) + "\n", encoding="utf-8")
+        public_history_path = ROOT / "public" / "data" / "monthly_history.json"
+        if history_path.exists():
+            save_monthly_history(months_cache, public_history_path)
         print(f"[monthly] Patched dashboard.json with {len(dash['monthly_trend'])} months.", flush=True)
 
     return 0
