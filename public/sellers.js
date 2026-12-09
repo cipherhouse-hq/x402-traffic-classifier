@@ -248,9 +248,9 @@
         const captionParts = [
           ["S", sc],
           ["A", a],
-          ["H", h],
           ["Insuff", u],
           ["Op", op],
+          ["H", h],
         ]
           .filter(([, v]) => Math.round(v * 100) > 0)
           .map(([lbl, v]) => `${lbl} ${fmtPct(v, 0)}`);
@@ -263,11 +263,11 @@
           <td class="num">${fmtPct(s.payer_shares?.human || 0)}</td>
           <td>
             <div class="mix-bar">
-              <span class="mix-seg-operator_test" style="width:${op * 100}%"></span>
               <span class="mix-seg-script" style="width:${sc * 100}%"></span>
               <span class="mix-seg-agent" style="width:${a * 100}%"></span>
-              <span class="mix-seg-human" style="width:${h * 100}%"></span>
               <span class="mix-seg-insufficient_data" style="width:${u * 100}%"></span>
+              <span class="mix-seg-operator_test" style="width:${op * 100}%"></span>
+              <span class="mix-seg-human" style="width:${h * 100}%"></span>
             </div>
             <div class="mix-meta">${captionParts.join(" · ") || "—"}</div>
           </td>
@@ -362,5 +362,17 @@
     renderTable();
   }
 
+  function syncNoteDisclosures() {
+    const mq = window.matchMedia("(max-width: 860px)");
+    const apply = () => {
+      document.querySelectorAll("details.note-disclosure").forEach((el) => {
+        el.open = !mq.matches;
+      });
+    };
+    apply();
+    if (mq.addEventListener) mq.addEventListener("change", apply);
+  }
+
+  syncNoteDisclosures();
   init();
 })();

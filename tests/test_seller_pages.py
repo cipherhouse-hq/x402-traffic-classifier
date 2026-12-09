@@ -6,13 +6,17 @@ from pathlib import Path
 from PIL import Image
 
 from src.seller_pages import (
+    CLASS_ORDER,
+    CLASS_SPECS,
     OG_HEIGHT,
+    OG_TITLE_FONT_SIZE,
     OG_WIDTH,
     build_badge_link_url,
     build_badge_markdown,
     build_seller_card_data,
     build_share_url,
-    compute_classified_split,
+    compute_distinct_split,
+    format_ranking_row_summary,
     format_window_label,
     generate_seller_assets,
     pick_badge_highlight,
@@ -59,23 +63,23 @@ SAMPLE_SELLER_AGENT = {
 
 SAMPLE_SELLER_UNCLASSIFIED = {
     "pay_to": "0xcc1984e79726e7a0ae2b9df2ac9e79fb4983930e",
-    "name": None,
+    "name": "Keyring Agent",
     "url": None,
     "directory_source": None,
-    "distinct_payers": 22,
+    "distinct_payers": 699,
     "returning_payers": 0,
     "returning_payers_share": 0.0,
     "classified_payers": 0,
-    "settlements": 24,
+    "settlements": 699,
     "classified_settlements": 0,
-    "usdc_volume": 2.4,
+    "usdc_volume": 34.95,
     "first_seen": "2026-11-07T00:43:14+00:00",
     "last_seen": "2026-12-01T00:50:30+00:00",
     "facilitators": ["Ultravioleta DAO"],
     "dominant_payer_class": "insufficient_data",
-    "payer_counts": {"operator_test": 0, "human": 0, "agent": 0, "script": 0, "insufficient_data": 22},
+    "payer_counts": {"operator_test": 0, "human": 0, "agent": 0, "script": 0, "insufficient_data": 699},
     "payer_shares": {"operator_test": 0.0, "human": 0.0, "agent": 0.0, "script": 0.0, "insufficient_data": 1.0},
-    "settlement_counts": {"operator_test": 0, "human": 0, "agent": 0, "script": 0, "insufficient_data": 24},
+    "settlement_counts": {"operator_test": 0, "human": 0, "agent": 0, "script": 0, "insufficient_data": 699},
     "settlement_shares": {"operator_test": 0.0, "human": 0.0, "agent": 0.0, "script": 0.0, "insufficient_data": 1.0},
     "rank": 4,
 }
@@ -90,28 +94,43 @@ class TestSellerPages(unittest.TestCase):
         self.assertEqual(format_window_label("2026-11-08", "2026-12-07"), "Nov 8 - Dec 7, 2026")
         self.assertEqual(format_window_label("2025-12-15", "2026-01-14"), "Dec 15, 2025 - Jan 14, 2026")
 
-    def test_classified_split_and_card_text_generation(self):
-        split = compute_classified_split(SAMPLE_SELLER_AGENT)
+    def test_unified_class_order_and_distinct_basis_card_text(self):
+        expected_order = ("script", "agent", "insufficient_data", "operator_test", "human")
+        self.assertEqual(CLASS_ORDER, expected_order)
+        self.assertEqual(tuple(c[0] for c in CLASS_SPECS), expected_order)
+        self.assertGreaterEqual(OG_TITLE_FONT_SIZE, 60)
+
+        # Distinct payer basis: all 5 classes including insufficient_data sum to 100.0%
+        split = compute_distinct_split(SAMPLE_SELLER_AGENT)
+        self.assertEqual(split["distinct_payers"], 277)
         self.assertEqual(split["classified_payers"], 176)
+        self.assertEqual(split["insufficient_data"], 101)
         self.assertEqual(sum(split["pct_tenths"].values()), 1000)
         self.assertAlmostEqual(sum(split["shares"].values()), 1.0, places=6)
+        self.assertEqual(split["pct_labels"]["script"], "13.0%")
+        self.assertEqual(split["pct_labels"]["agent"], "50.5%")
+        self.assertEqual(split["pct_labels"]["insufficient_data"], "36.5%")
 
         card = build_seller_card_data(SAMPLE_SELLER_AGENT, SAMPLE_META, total_ranked=12)
         self.assertEqual(card["window_label"], "Nov 7 - Dec 6, 2026")
-        self.assertIn("176 classified", card["sample_line"])
-        self.assertIn("277 distinct", card["sample_line"])
-        self.assertIn("1.14% of Base blocks", card["sample_line"])
-        self.assertIn("in our sample", card["sample_line"])
+        self.assertEqual(card["subhead"], "277 distinct payer addresses · 176 classified")
         self.assertIn("in our sample", card["og_description"])
-        self.assertIn("Agent 79.5%", card["split_summary"])
-        self.assertIn("Script 20.5%", card["split_summary"])
+        # Order in split_summary matches script -> agent -> insufficient -> operator test -> human
+        self.assertEqual(
+            card["split_summary"],
+            "Script 13.0% · Agent 50.5% · Insufficient 36.5% · Operator test 0.0% · Human 0.0%",
+        )
 
-        # Zero-classified seller reports honestly without dividing by zero
+    def test_ranking_row_summary_for_classified_and_zero_classified_sellers(self):
+        self.assertEqual(format_ranking_row_summary(SAMPLE_SELLER_AGENT), "Agent 51%")
+        self.assertEqual(
+            format_ranking_row_summary(SAMPLE_SELLER_UNCLASSIFIED),
+            "699 payers, not enough data yet",
+        )
         zero_card = build_seller_card_data(SAMPLE_SELLER_UNCLASSIFIED, SAMPLE_META, total_ranked=12)
-        self.assertEqual(zero_card["split"]["classified_payers"], 0)
-        self.assertEqual(sum(zero_card["split"]["pct_tenths"].values()), 0)
-        self.assertIn("0 classified payers in our sample", zero_card["og_description"])
-        self.assertIn("22 insufficient data", zero_card["og_description"])
+        self.assertEqual(zero_card["subhead"], "699 distinct payer addresses · 0 classified")
+        self.assertEqual(zero_card["split"]["pct_labels"]["insufficient_data"], "100.0%")
+        self.assertIn("699 payers, not enough data yet", zero_card["og_description"])
 
     def test_share_url_and_badge_markdown_building(self):
         addr = SAMPLE_SELLER_AGENT["pay_to"]
@@ -138,7 +157,7 @@ class TestSellerPages(unittest.TestCase):
         self.assertNotIn("ratingplay", svg.lower())
         self.assertNotIn("quietstack", svg.lower())
 
-    def test_seller_page_html_contents_and_share_controls(self):
+    def test_seller_page_html_contents_order_and_share_controls(self):
         page = render_seller_page_html(SAMPLE_SELLER_AGENT, SAMPLE_META, total_ranked=12)
         addr = SAMPLE_SELLER_AGENT["pay_to"]
         self.assertIn("Clash of Coins", page)
@@ -160,7 +179,17 @@ class TestSellerPages(unittest.TestCase):
         self.assertIn("mailto:cipherhouse@ratingplay.cc", page)
         self.assertNotIn("quietstack", page.lower())
 
-    def test_generate_seller_assets_writes_pages_badges_and_og_pngs(self):
+        # Table rows appear in unified order: script, agent, insufficient_data, operator_test, human
+        positions = [
+            page.index("class-script"),
+            page.index("class-agent"),
+            page.index("class-insufficient_data"),
+            page.index("class-operator_test"),
+            page.index("class-human"),
+        ]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_generate_seller_assets_writes_pages_badges_and_og_pngs_under_300kb(self):
         payload = {
             "meta": SAMPLE_META,
             "sellers": [SAMPLE_SELLER_AGENT, SAMPLE_SELLER_UNCLASSIFIED],
@@ -178,10 +207,12 @@ class TestSellerPages(unittest.TestCase):
                 ET.fromstring(b.read_text(encoding="utf-8"))
             for og in out["og_images"]:
                 self.assertTrue(og.exists())
+                self.assertLess(og.stat().st_size, 300_000)
                 with Image.open(og) as im:
                     self.assertEqual(im.size, (OG_WIDTH, OG_HEIGHT))
                     self.assertEqual(im.format, "PNG")
             self.assertTrue(out["ranking_og"].exists())
+            self.assertLess(out["ranking_og"].stat().st_size, 300_000)
             with Image.open(out["ranking_og"]) as im:
                 self.assertEqual(im.size, (OG_WIDTH, OG_HEIGHT))
                 self.assertEqual(im.format, "PNG")

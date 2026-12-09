@@ -1081,5 +1081,17 @@
     renderMethodology();
   }
 
+  function syncNoteDisclosures() {
+    const mq = window.matchMedia("(max-width: 860px)");
+    const apply = () => {
+      document.querySelectorAll("details.note-disclosure").forEach((el) => {
+        el.open = !mq.matches;
+      });
+    };
+    apply();
+    if (mq.addEventListener) mq.addEventListener("change", apply);
+  }
+
+  syncNoteDisclosures();
   init();
 })();

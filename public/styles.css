@@ -697,10 +697,69 @@ h2 {
   margin: 0;
 }
 
+.note-summary {
+  list-style: none;
+  pointer-events: none;
+  cursor: default;
+}
+
+.note-summary::-webkit-details-marker {
+  display: none;
+}
+
+.note-summary-preview {
+  display: none;
+}
+
 @media (max-width: 860px) {
   .notes-row {
     grid-template-columns: 1fr;
-    gap: 12px;
+    gap: 8px;
+  }
+
+  .note-summary {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    pointer-events: auto;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .note-summary .correction-note-label {
+    flex-shrink: 0;
+    margin-bottom: 0;
+  }
+
+  .note-summary-preview {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--t-xs);
+    color: var(--ink-muted);
+  }
+
+  .note-disclosure[open] .note-summary-preview {
+    display: none;
+  }
+
+  .note-summary::after {
+    content: "+";
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: var(--t-sm);
+    color: var(--ink-muted);
+  }
+
+  .note-disclosure[open] .note-summary::after {
+    content: "\2212";
+  }
+
+  .note-disclosure[open] .note-detail-body {
+    margin-top: 6px;
   }
 }
 

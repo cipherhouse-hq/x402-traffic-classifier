@@ -23,20 +23,46 @@ CANONICAL_ORIGIN = "https://cipherhouse-x402-classifier.pages.dev"
 OG_WIDTH = 1200
 OG_HEIGHT = 630
 
-CLASS_SPECS: tuple[tuple[str, str, str, str], ...] = (
-    ("human", "Human-like", "#B2C0CC", "#B2C0CC"),
-    ("agent", "Agent-like", "#6A8242", "#89A35B"),
-    ("script", "Script-like", "#E0963E", "#E0963E"),
-    ("operator_test", "Operator test", "#5B8E8A", "#78ABA7"),
-    ("insufficient_data", "Insufficient data", "#6E6A61", "#A39E93"),
+# OG safe area: all text strictly inside x 120..1080, y 63..567
+OG_SAFE_LEFT = 120
+OG_SAFE_RIGHT = 1080
+OG_SAFE_TOP = 63
+OG_SAFE_BOTTOM = 567
+OG_TITLE_FONT_SIZE = 60
+
+# Unified order across page bar, page table, OG card bar, OG card columns, and ranking bar:
+# script, agent, insufficient_data, operator_test, human
+CLASS_ORDER: tuple[str, ...] = (
+    "script",
+    "agent",
+    "insufficient_data",
+    "operator_test",
+    "human",
 )
 
-CLASSIFIED_SPECS: tuple[tuple[str, str, str, str], ...] = (
-    ("human", "Human-like", "#B2C0CC", "#B2C0CC"),
-    ("agent", "Agent-like", "#6A8242", "#89A35B"),
+CLASS_SPECS: tuple[tuple[str, str, str, str], ...] = (
     ("script", "Script-like", "#E0963E", "#E0963E"),
+    ("agent", "Agent-like", "#6A8242", "#89A35B"),
+    ("insufficient_data", "Insufficient data", "#6E6A61", "#A39E93"),
     ("operator_test", "Operator test", "#5B8E8A", "#78ABA7"),
+    ("human", "Human-like", "#B2C0CC", "#B2C0CC"),
 )
+
+CARD_COL_LABEL: dict[str, str] = {
+    "script": "Script",
+    "agent": "Agent",
+    "insufficient_data": "Insufficient",
+    "operator_test": "Operator test",
+    "human": "Human",
+}
+
+RANKING_SHORT_CLASS: dict[str, str] = {
+    "script": "Script",
+    "agent": "Agent",
+    "insufficient_data": "Insufficient",
+    "operator_test": "Op test",
+    "human": "Human",
+}
 
 BADGE_SHORT_LABEL = {
     "human": "human",
@@ -63,7 +89,8 @@ PALETTE = {
     "hairline": "#2B2A26",
     "hairline_strong": "#3A3833",
     "accent": "#E0963E",
-    "empty_bar": "#262522",
+    "insuff_fill": "#262522",
+    "insuff_stripe": "#6E6A61",
 }
 
 
@@ -117,48 +144,64 @@ def fmt_usd(val: Any) -> str:
     return f"${v:.4f}"
 
 
-def compute_classified_split(seller: dict[str, Any]) -> dict[str, Any]:
-    """Compute the exact split of classified payers (human / agent / script / operator_test).
+def compute_distinct_split(seller: dict[str, Any]) -> dict[str, Any]:
+    """Compute the exact split of ALL distinct payer addresses (including insufficient_data).
 
-    Uses largest-remainder rounding to 0.1% when classified_payers > 0 so the four
-    displayed percentages sum to exactly 100.0%.
+    Matches the seller page and badge basis. Uses largest-remainder rounding to 0.1%
+    when distinct_payers > 0 so all five displayed percentages sum to exactly 100.0%.
     """
     payer_counts = seller.get("payer_counts") or {}
-    keys = ("human", "agent", "script", "operator_test")
-    counts = {k: int(payer_counts.get(k, 0) or 0) for k in keys}
-    classified_total = sum(counts.values())
-    distinct_payers = int(seller.get("distinct_payers") or 0)
-    insufficient_data = int(payer_counts.get("insufficient_data", max(0, distinct_payers - classified_total)) or 0)
+    counts = {k: int(payer_counts.get(k, 0) or 0) for k in CLASS_ORDER}
+    distinct_total = sum(counts.values())
+    if distinct_total <= 0:
+        distinct_total = int(seller.get("distinct_payers") or 0)
+    classified_total = sum(counts[k] for k in CLASS_ORDER if k != "insufficient_data")
 
-    if classified_total <= 0:
+    if distinct_total <= 0:
         return {
+            "distinct_payers": 0,
             "classified_payers": 0,
-            "distinct_payers": distinct_payers,
-            "insufficient_data": insufficient_data,
+            "insufficient_data": 0,
             "counts": counts,
-            "shares": {k: 0.0 for k in keys},
-            "pct_tenths": {k: 0 for k in keys},
-            "pct_labels": {k: "0.0%" for k in keys},
+            "shares": {k: 0.0 for k in CLASS_ORDER},
+            "pct_tenths": {k: 0 for k in CLASS_ORDER},
+            "pct_labels": {k: "0.0%" for k in CLASS_ORDER},
         }
 
-    raw_shares = {k: counts[k] / classified_total for k in keys}
-    # Largest-remainder allocation in tenths of a percent (total = 1000 tenths = 100.0%)
-    exact_tenths = {k: raw_shares[k] * 1000.0 for k in keys}
-    floors = {k: int(exact_tenths[k]) for k in keys}
+    raw_shares = {k: counts[k] / distinct_total for k in CLASS_ORDER}
+    exact_tenths = {k: raw_shares[k] * 1000.0 for k in CLASS_ORDER}
+    floors = {k: int(exact_tenths[k]) for k in CLASS_ORDER}
     remainder = 1000 - sum(floors.values())
-    order = sorted(keys, key=lambda k: (exact_tenths[k] - floors[k], counts[k]), reverse=True)
+    order = sorted(CLASS_ORDER, key=lambda k: (exact_tenths[k] - floors[k], counts[k]), reverse=True)
     for k in order[:remainder]:
         floors[k] += 1
 
     return {
+        "distinct_payers": distinct_total,
         "classified_payers": classified_total,
-        "distinct_payers": distinct_payers,
-        "insufficient_data": insufficient_data,
+        "insufficient_data": counts["insufficient_data"],
         "counts": counts,
         "shares": raw_shares,
         "pct_tenths": floors,
-        "pct_labels": {k: f"{floors[k] / 10:.1f}%" for k in keys},
+        "pct_labels": {k: f"{floors[k] / 10:.1f}%" for k in CLASS_ORDER},
     }
+
+
+def format_ranking_row_summary(seller: dict[str, Any]) -> str:
+    """Format the concise right-hand text for a row on the ranking OG card.
+
+    Rows with 0 classified payers read '<N> payers, not enough data yet'.
+    Otherwise returns only the single largest class on distinct-payer basis (e.g. 'Script 100%').
+    """
+    split = compute_distinct_split(seller)
+    distinct = split["distinct_payers"]
+    classified = split["classified_payers"]
+    if classified <= 0:
+        unit = "payer" if distinct == 1 else "payers"
+        return f"{fmt_int(distinct)} {unit}, not enough data yet"
+    top_key = max(CLASS_ORDER, key=lambda k: (split["shares"][k], split["counts"][k]))
+    pct_int = int(round(split["shares"][top_key] * 100))
+    return f"{RANKING_SHORT_CLASS[top_key]} {pct_int}%"
 
 
 def build_share_url(pay_to: str, canonical_origin: str = CANONICAL_ORIGIN) -> str:
@@ -188,43 +231,36 @@ def build_seller_card_data(
     meta: dict[str, Any],
     total_ranked: int,
 ) -> dict[str, Any]:
-    """Build all verified text fields for a seller OG card and social meta description."""
+    """Build all verified text fields for a seller OG card and social meta description.
+
+    Uses distinct payer addresses (including insufficient_data) so the card, page, and
+    badge always share the same denominator.
+    """
     pay_to = str(seller["pay_to"]).lower().strip()
     display_name = str(seller.get("name") or short_addr(pay_to))
     rank = int(seller.get("rank") or 0)
-    split = compute_classified_split(seller)
+    split = compute_distinct_split(seller)
     window_label = format_window_label(str(meta.get("start_date") or ""), str(meta.get("end_date") or ""))
     coverage_pct = meta.get("coverage_pct")
     coverage_str = f"{coverage_pct}% of Base blocks" if coverage_pct is not None else "Base block sample"
 
-    classified = split["classified_payers"]
     distinct = split["distinct_payers"]
-    insuff = split["insufficient_data"]
+    classified = split["classified_payers"]
     pcts = split["pct_labels"]
 
+    subhead = f"{fmt_int(distinct)} distinct payer addresses · {fmt_int(classified)} classified"
+    split_summary = " · ".join(f"{CARD_COL_LABEL[k]} {pcts[k]}" for k in CLASS_ORDER)
+
     if classified > 0:
-        split_summary = (
-            f"Human {pcts['human']} · Agent {pcts['agent']} · "
-            f"Script {pcts['script']} · Operator test {pcts['operator_test']}"
-        )
-        sample_line = (
-            f"{fmt_int(classified)} classified payers (of {fmt_int(distinct)} distinct) "
-            f"in our sample · {coverage_str}"
-        )
         og_description = (
-            f"{display_name} ({short_addr(pay_to)}) classified payers in our sample "
+            f"{display_name} ({short_addr(pay_to)}) distinct payers in our sample "
             f"({window_label}): {split_summary}. "
-            f"Sample: {fmt_int(classified)} classified of {fmt_int(distinct)} payers ({coverage_str})."
+            f"{subhead} ({coverage_str})."
         )
     else:
-        split_summary = f"0 classified payers in our sample ({fmt_int(insuff)} insufficient data)"
-        sample_line = (
-            f"0 classified payers (of {fmt_int(distinct)} distinct) "
-            f"in our sample · {coverage_str}"
-        )
         og_description = (
-            f"{display_name} ({short_addr(pay_to)}): 0 classified payers in our sample "
-            f"({fmt_int(insuff)} insufficient data) across {window_label} ({coverage_str})."
+            f"{display_name} ({short_addr(pay_to)}): {fmt_int(distinct)} payers, not enough data yet "
+            f"in our sample ({window_label}, {coverage_str})."
         )
 
     return {
@@ -235,9 +271,9 @@ def build_seller_card_data(
         "total_ranked": total_ranked,
         "window_label": window_label,
         "coverage_str": coverage_str,
+        "subhead": subhead,
         "split": split,
         "split_summary": split_summary,
-        "sample_line": sample_line,
         "og_title": f"{display_name} — Base x402 Seller #{rank} — CipherHouse",
         "og_description": og_description,
     }
@@ -291,18 +327,19 @@ def _load_og_fonts() -> dict[str, ImageFont.FreeTypeFont | ImageFont.ImageFont]:
     )
 
     return {
-        "brand": _find_font(bold_paths, 22),
-        "meta": _find_font(sans_paths, 19),
-        "title": _find_font(bold_paths, 44),
-        "subtitle": _find_font(sans_paths, 22),
-        "mono": _find_font(mono_paths, 20),
-        "section": _find_font(sans_paths, 18),
-        "pct": _find_font(bold_paths, 38),
-        "label": _find_font(bold_paths, 19),
-        "sub": _find_font(sans_paths, 18),
-        "row": _find_font(sans_paths, 20),
-        "row_bold": _find_font(bold_paths, 20),
-        "footer": _find_font(sans_paths, 17),
+        "brand": _find_font(bold_paths, 20),
+        "meta": _find_font(sans_paths, 17),
+        "title": _find_font(bold_paths, OG_TITLE_FONT_SIZE),
+        "rank": _find_font(bold_paths, 24),
+        "subtitle": _find_font(sans_paths, 20),
+        "mono": _find_font(mono_paths, 18),
+        "section": _find_font(sans_paths, 16),
+        "pct": _find_font(bold_paths, 34),
+        "label": _find_font(bold_paths, 16),
+        "sub": _find_font(sans_paths, 16),
+        "row": _find_font(sans_paths, 18),
+        "row_bold": _find_font(bold_paths, 18),
+        "footer": _find_font(sans_paths, 16),
     }
 
 
@@ -321,14 +358,75 @@ def _truncate_text(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: i
 
 
 def _draw_wordmark(draw: ImageDraw.ImageDraw, x: int, y: int, fonts: dict[str, Any]) -> None:
-    # 4-square CipherHouse mark
-    sq = 9
+    sq = 8
     gap = 3
-    draw.rectangle([x, y + 3, x + sq, y + 3 + sq], fill="#E0963E")
-    draw.rectangle([x + sq + gap, y + 3, x + 2 * sq + gap, y + 3 + sq], fill="#6A8242")
-    draw.rectangle([x, y + 3 + sq + gap, x + sq, y + 3 + 2 * sq + gap], fill="#B2C0CC")
-    draw.rectangle([x + sq + gap, y + 3 + sq + gap, x + 2 * sq + gap, y + 3 + 2 * sq + gap], fill="#6E6A61")
-    draw.text((x + 32, y), "CipherHouse", font=fonts["brand"], fill=PALETTE["ink"])
+    draw.rectangle([x, y + 2, x + sq, y + 2 + sq], fill="#E0963E")
+    draw.rectangle([x + sq + gap, y + 2, x + 2 * sq + gap, y + 2 + sq], fill="#6A8242")
+    draw.rectangle([x, y + 2 + sq + gap, x + sq, y + 2 + 2 * sq + gap], fill="#B2C0CC")
+    draw.rectangle([x + sq + gap, y + 2 + sq + gap, x + 2 * sq + gap, y + 2 + 2 * sq + gap], fill="#6E6A61")
+    draw.text((x + 28, y), "CipherHouse", font=fonts["brand"], fill=PALETTE["ink"])
+
+
+def _draw_hatched_rect(
+    draw: ImageDraw.ImageDraw,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    fill: str = PALETTE["insuff_fill"],
+    stripe: str = PALETTE["insuff_stripe"],
+    step: int = 8,
+) -> None:
+    """Draw a diagonal-hatched rectangle for insufficient_data segments/swatches."""
+    if x1 <= x0 or y1 <= y0:
+        return
+    draw.rectangle([x0, y0, x1, y1], fill=fill)
+    h = y1 - y0
+    # Draw 45-degree diagonal lines clipped strictly to [x0, x1] x [y0, y1]
+    for offset in range(-h, (x1 - x0) + h, step):
+        lx0 = x0 + offset
+        ly0 = y1
+        lx1 = x0 + offset + h
+        ly1 = y0
+        # Clip segment to box [x0, x1]
+        if lx0 < x0:
+            dy = x0 - lx0
+            lx0 = x0
+            ly0 = y1 - dy
+        if lx1 > x1:
+            dy = lx1 - x1
+            lx1 = x1
+            ly1 = y0 + dy
+        if lx0 <= x1 and lx1 >= x0 and ly0 >= y0 and ly1 <= y1:
+            draw.line([(lx0, ly0), (lx1, ly1)], fill=stripe, width=2)
+
+
+def _draw_stacked_bar(
+    draw: ImageDraw.ImageDraw,
+    x0: int,
+    y0: int,
+    width: int,
+    height: int,
+    shares: dict[str, float],
+) -> None:
+    """Draw a crisp flat stacked bar in unified CLASS_ORDER with hatched insufficient_data."""
+    x1 = x0 + width
+    y1 = y0 + height
+    draw.rectangle([x0, y0, x1, y1], fill=PALETTE["insuff_fill"], outline=PALETTE["hairline_strong"], width=1)
+    color_by_key = {k: fill for k, _, fill, _ in CLASS_SPECS}
+    cur_x = float(x0 + 1)
+    inner_w = float(width - 2)
+    non_zero = [k for k in CLASS_ORDER if shares.get(k, 0.0) > 0]
+    for idx, k in enumerate(non_zero):
+        seg_w = shares[k] * inner_w
+        next_x = float(x1 - 1) if idx == len(non_zero) - 1 else min(float(x1 - 1), cur_x + seg_w)
+        ix0, ix1 = round(cur_x), round(next_x)
+        if ix1 > ix0:
+            if k == "insufficient_data":
+                _draw_hatched_rect(draw, ix0, y0 + 1, ix1, y1 - 1, step=7)
+            else:
+                draw.rectangle([ix0, y0 + 1, ix1, y1 - 1], fill=color_by_key[k])
+        cur_x = next_x
 
 
 def _atomic_write_png(path: Path, img: Image.Image) -> None:
@@ -344,125 +442,98 @@ def render_seller_og_png(
     total_ranked: int,
     out_path: Path,
 ) -> dict[str, Any]:
-    """Render a 1200x630 static PNG share card for one x402 seller."""
+    """Render a 1200x630 static PNG share card for one x402 seller inside safe area x 120..1080, y 63..567."""
     card = build_seller_card_data(seller, meta, total_ranked)
     fonts = _load_og_fonts()
 
     img = Image.new("RGB", (OG_WIDTH, OG_HEIGHT), PALETTE["bg"])
     draw = ImageDraw.Draw(img)
 
-    pad_x = 56
-    # Outer hairline frame inset slightly for clean card edge
+    left = OG_SAFE_LEFT
+    right = OG_SAFE_RIGHT
+    safe_w = right - left  # 960px
+
     draw.rectangle([1, 1, OG_WIDTH - 2, OG_HEIGHT - 2], outline=PALETTE["hairline"], width=1)
 
-    # Top bar
-    _draw_wordmark(draw, pad_x, 38, fonts)
+    # Header inside safe area (y >= 63)
+    _draw_wordmark(draw, left, 68, fonts)
     top_right = "Base mainnet · x402 payer classifier"
     tr_w = draw.textlength(top_right, font=fonts["meta"])
-    draw.text((OG_WIDTH - pad_x - tr_w, 41), top_right, font=fonts["meta"], fill=PALETTE["ink_muted"])
-    draw.line([(pad_x, 86), (OG_WIDTH - pad_x, 86)], fill=PALETTE["hairline"], width=1)
+    draw.text((right - tr_w, 70), top_right, font=fonts["meta"], fill=PALETTE["ink_muted"])
+    draw.line([(left, 104), (right, 104)], fill=PALETTE["hairline"], width=1)
 
-    # Seller title + rank + short address
-    rank_label = f"Rank #{card['rank']} of {fmt_int(card['total_ranked'])}"
-    rank_w = draw.textlength(rank_label, font=fonts["subtitle"])
-    max_title_w = int(OG_WIDTH - 2 * pad_x - rank_w - 28)
+    # Title (60px bold) on one line beside rank
+    rank_full = f"Rank #{card['rank']} of {fmt_int(card['total_ranked'])}"
+    rank_compact = f"#{card['rank']} of {fmt_int(card['total_ranked'])}"
+    full_title_w = draw.textlength(card["display_name"], font=fonts["title"])
+    rank_full_w = draw.textlength(rank_full, font=fonts["rank"])
+    rank_compact_w = draw.textlength(rank_compact, font=fonts["rank"])
+
+    if full_title_w + 20 + rank_full_w <= safe_w:
+        rank_label, rank_w = rank_full, rank_full_w
+    else:
+        rank_label, rank_w = rank_compact, rank_compact_w
+
+    max_title_w = int(safe_w - rank_w - 20)
     title_text = _truncate_text(draw, card["display_name"], fonts["title"], max_title_w)
-    draw.text((pad_x, 110), title_text, font=fonts["title"], fill=PALETTE["ink"])
-    draw.text((OG_WIDTH - pad_x - rank_w, 124), rank_label, font=fonts["subtitle"], fill=PALETTE["accent"])
+    draw.text((left, 118), title_text, font=fonts["title"], fill=PALETTE["ink"])
+    draw.text((right - rank_w, 148), rank_label, font=fonts["rank"], fill=PALETTE["accent"])
 
-    sub_left = f"{card['short_address']}  ·  {card['window_label']}"
-    draw.text((pad_x, 168), sub_left, font=fonts["mono"], fill=PALETTE["ink_muted"])
+    # Subhead: distinct payer addresses + classified count
+    draw.text((left, 198), card["subhead"], font=fonts["subtitle"], fill=PALETTE["ink_muted"])
 
-    # Main classified payer panel (surface tone + 1px hairline, no gradients/glow)
-    panel_top = 216
-    panel_bottom = 524
+    # Main 5-class breakdown panel (distinct payer basis)
+    panel_top = 240
+    panel_bottom = 508
     draw.rectangle(
-        [pad_x, panel_top, OG_WIDTH - pad_x, panel_bottom],
+        [left, panel_top, right, panel_bottom],
         fill=PALETTE["surface"],
         outline=PALETTE["hairline_strong"],
         width=1,
     )
 
-    inner_x = pad_x + 32
-    inner_right = OG_WIDTH - pad_x - 32
-    inner_w = inner_right - inner_x
-
+    inner_x = left + 24
+    inner_right = right - 24
+    inner_w = inner_right - inner_x  # 912px
     split = card["split"]
-    classified = split["classified_payers"]
 
-    draw.text(
-        (inner_x, panel_top + 26),
-        "Classified payers in our sample",
-        font=fonts["section"],
-        fill=PALETTE["ink_muted"],
-    )
-    sample_badge = f"{fmt_int(classified)} classified / {fmt_int(split['distinct_payers'])} distinct"
-    sb_w = draw.textlength(sample_badge, font=fonts["section"])
-    draw.text((inner_right - sb_w, panel_top + 26), sample_badge, font=fonts["section"], fill=PALETTE["ink_muted"])
+    # Stacked bar in unified CLASS_ORDER
+    bar_y = panel_top + 26
+    bar_h = 34
+    _draw_stacked_bar(draw, inner_x, bar_y, inner_w, bar_h, split["shares"])
 
-    # Horizontal stacked bar
-    bar_y = panel_top + 66
-    bar_h = 28
-    draw.rectangle(
-        [inner_x, bar_y, inner_right, bar_y + bar_h],
-        fill=PALETTE["empty_bar"],
-        outline=PALETTE["hairline_strong"],
-        width=1,
-    )
-    if classified > 0:
-        cur_x = float(inner_x)
-        # Visual order: script, agent, human, operator_test (matches site bar)
-        bar_order = (
-            ("script", "#E0963E"),
-            ("agent", "#6A8242"),
-            ("human", "#B2C0CC"),
-            ("operator_test", "#5B8E8A"),
-        )
-        for idx, (k, fill_hex) in enumerate(bar_order):
-            share = split["shares"][k]
-            if share <= 0:
-                continue
-            seg_w = share * inner_w
-            next_x = inner_right if idx == len(bar_order) - 1 else min(inner_right, cur_x + seg_w)
-            if next_x > cur_x:
-                draw.rectangle([round(cur_x), bar_y + 1, round(next_x), bar_y + bar_h - 1], fill=fill_hex)
-            cur_x = next_x
-
-    # 4-column breakdown for Human / Agent / Script / Operator test
-    col_top = bar_y + bar_h + 34
-    col_w = inner_w / 4.0
-    for idx, (key, label, fill_hex, ink_hex) in enumerate(CLASSIFIED_SPECS):
+    # 5 columns in unified CLASS_ORDER: script, agent, insufficient_data, operator_test, human
+    col_top = bar_y + bar_h + 30
+    col_w = inner_w / 5.0
+    spec_map = {k: (fill, ink) for k, _, fill, ink in CLASS_SPECS}
+    for idx, key in enumerate(CLASS_ORDER):
+        fill_hex, ink_hex = spec_map[key]
+        label = CARD_COL_LABEL[key]
         cx = int(inner_x + idx * col_w)
         if idx > 0:
-            draw.line([(cx - 14, col_top), (cx - 14, panel_bottom - 30)], fill=PALETTE["hairline"], width=1)
-        # Color square + label
-        draw.rectangle([cx, col_top + 4, cx + 12, col_top + 16], fill=fill_hex)
-        draw.text((cx + 20, col_top), label, font=fonts["label"], fill=ink_hex)
-        # Big tabular percentage
-        draw.text((cx, col_top + 38), split["pct_labels"][key], font=fonts["pct"], fill=PALETTE["ink"])
-        # Raw count
+            draw.line([(cx - 10, col_top), (cx - 10, panel_bottom - 24)], fill=PALETTE["hairline"], width=1)
+        # Swatch (hatched for insufficient_data)
+        if key == "insufficient_data":
+            _draw_hatched_rect(draw, cx, col_top + 3, cx + 12, col_top + 15, step=5)
+            draw.rectangle([cx, col_top + 3, cx + 12, col_top + 15], outline=PALETTE["insuff_stripe"], width=1)
+        else:
+            draw.rectangle([cx, col_top + 3, cx + 12, col_top + 15], fill=fill_hex)
+        draw.text((cx + 18, col_top), label, font=fonts["label"], fill=ink_hex)
+        draw.text((cx, col_top + 34), split["pct_labels"][key], font=fonts["pct"], fill=PALETTE["ink"])
         cnt = split["counts"][key]
-        unit = "payer" if cnt == 1 else "payers"
-        draw.text((cx, col_top + 92), f"{fmt_int(cnt)} {unit}", font=fonts["sub"], fill=PALETTE["ink_muted"])
+        draw.text((cx, col_top + 84), fmt_int(cnt), font=fonts["sub"], fill=PALETTE["ink_muted"])
 
-    if classified == 0:
-        note = f"0 classified payers in our sample ({fmt_int(split['insufficient_data'])} insufficient data)"
-        draw.text((inner_x, panel_bottom - 38), note, font=fonts["sub"], fill=PALETTE["accent"])
-
-    # Footer
-    draw.line([(pad_x, 552), (OG_WIDTH - pad_x, 552)], fill=PALETTE["hairline"], width=1)
-    footer_left = f"{card['window_label']}  ·  {card['coverage_str']}  ·  Heuristic estimates in our sample"
-    draw.text((pad_x, 570), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
-    footer_right = "cipherhouse-x402-classifier.pages.dev"
-    fr_w = draw.textlength(footer_right, font=fonts["footer"])
-    draw.text((OG_WIDTH - pad_x - fr_w, 570), footer_right, font=fonts["footer"], fill=PALETTE["ink_muted"])
+    # Footer inside safe area (y <= 567, no footer URL)
+    draw.line([(left, 526), (right, 526)], fill=PALETTE["hairline"], width=1)
+    footer_left = f"{card['short_address']} · {card['window_label']} · {card['coverage_str']} · in our sample"
+    draw.text((left, 540), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
 
     _atomic_write_png(out_path, img)
     return card
 
 
 def render_ranking_og_png(sellers_payload: dict[str, Any], out_path: Path) -> None:
-    """Render a 1200x630 site-level OG share card for /sellers ranking page."""
+    """Render a 1200x630 site-level OG share card for /sellers inside safe area x 120..1080, y 63..567."""
     meta = sellers_payload.get("meta") or {}
     sellers = sellers_payload.get("sellers") or []
     fonts = _load_og_fonts()
@@ -475,69 +546,85 @@ def render_ranking_og_png(sellers_payload: dict[str, Any], out_path: Path) -> No
 
     img = Image.new("RGB", (OG_WIDTH, OG_HEIGHT), PALETTE["bg"])
     draw = ImageDraw.Draw(img)
-    pad_x = 56
+
+    left = OG_SAFE_LEFT
+    right = OG_SAFE_RIGHT
+
     draw.rectangle([1, 1, OG_WIDTH - 2, OG_HEIGHT - 2], outline=PALETTE["hairline"], width=1)
 
-    _draw_wordmark(draw, pad_x, 38, fonts)
+    # Header inside safe area
+    _draw_wordmark(draw, left, 68, fonts)
     top_right = f"{window_label} · {coverage_pct}% of Base blocks"
     tr_w = draw.textlength(top_right, font=fonts["meta"])
-    draw.text((OG_WIDTH - pad_x - tr_w, 41), top_right, font=fonts["meta"], fill=PALETTE["ink_muted"])
-    draw.line([(pad_x, 86), (OG_WIDTH - pad_x, 86)], fill=PALETTE["hairline"], width=1)
+    draw.text((right - tr_w, 70), top_right, font=fonts["meta"], fill=PALETTE["ink_muted"])
+    draw.line([(left, 104), (right, 104)], fill=PALETTE["hairline"], width=1)
 
-    draw.text((pad_x, 108), "Top Base x402 sellers", font=fonts["title"], fill=PALETTE["ink"])
+    # Title at 60px bold
+    draw.text((left, 114), "Top Base x402 sellers", font=fonts["title"], fill=PALETTE["ink"])
     deck = (
-        f"{fmt_int(displayed)} ranked sellers (≥ {min_payers} payers) out of "
+        f"{fmt_int(displayed)} ranked sellers (≥ {min_payers} payers) · "
         f"{fmt_int(observed)} observed in our sample"
     )
-    draw.text((pad_x, 166), deck, font=fonts["subtitle"], fill=PALETTE["ink_muted"])
+    draw.text((left, 188), deck, font=fonts["subtitle"], fill=PALETTE["ink_muted"])
 
-    # Compact top-5 ledger
-    panel_top = 216
-    panel_bottom = 524
+    # Top-5 ranking table panel
+    panel_top = 226
+    panel_bottom = 520
     draw.rectangle(
-        [pad_x, panel_top, OG_WIDTH - pad_x, panel_bottom],
+        [left, panel_top, right, panel_bottom],
         fill=PALETTE["surface"],
         outline=PALETTE["hairline_strong"],
         width=1,
     )
 
-    inner_x = pad_x + 28
-    inner_right = OG_WIDTH - pad_x - 28
-    hdr_y = panel_top + 20
-    draw.text((inner_x, hdr_y), "#", font=fonts["section"], fill=PALETTE["ink_muted"])
-    draw.text((inner_x + 48, hdr_y), "Seller", font=fonts["section"], fill=PALETTE["ink_muted"])
-    draw.text((inner_x + 370, hdr_y), "Classified", font=fonts["section"], fill=PALETTE["ink_muted"])
-    draw.text((inner_x + 510, hdr_y), "Classified split in our sample", font=fonts["section"], fill=PALETTE["ink_muted"])
-    draw.line([(inner_x, hdr_y + 30), (inner_right, hdr_y + 30)], fill=PALETTE["hairline_strong"], width=1)
+    inner_x = left + 22
+    inner_right = right - 22
+    hdr_y = panel_top + 16
+    col_seller_x = inner_x + 42
+    col_payers_right = inner_x + 448
+    col_bar_x = inner_x + 474
+    bar_w = 260
+    col_label_x = col_bar_x + bar_w + 16
 
-    row_y = hdr_y + 44
+    draw.text((inner_x, hdr_y), "#", font=fonts["section"], fill=PALETTE["ink_muted"])
+    draw.text((col_seller_x, hdr_y), "Seller", font=fonts["section"], fill=PALETTE["ink_muted"])
+    p_hdr = "Distinct payers"
+    draw.text((col_payers_right - draw.textlength(p_hdr, font=fonts["section"]), hdr_y), p_hdr, font=fonts["section"], fill=PALETTE["ink_muted"])
+    draw.text((col_bar_x, hdr_y), "Payer mix in our sample", font=fonts["section"], fill=PALETTE["ink_muted"])
+    draw.line([(inner_x, hdr_y + 26), (inner_right, hdr_y + 26)], fill=PALETTE["hairline_strong"], width=1)
+
+    row_y = hdr_y + 38
     row_h = 48
-    for s in sellers[:5]:
-        rank = int(s.get("rank") or 0)
-        name = _truncate_text(draw, str(s.get("name") or short_addr(s.get("pay_to", ""))), fonts["row_bold"], 300)
-        split = compute_classified_split(s)
-        pcts = split["pct_labels"]
-        if split["classified_payers"] > 0:
-            split_txt = (
-                f"H {pcts['human']} · A {pcts['agent']} · S {pcts['script']} · Op {pcts['operator_test']}"
-            )
-        else:
-            split_txt = f"0 classified ({fmt_int(split['insufficient_data'])} insuff.)"
+    for idx, s in enumerate(sellers[:5]):
+        rank = int(s.get("rank") or (idx + 1))
+        name = _truncate_text(draw, str(s.get("name") or short_addr(s.get("pay_to", ""))), fonts["row_bold"], 270)
+        split = compute_distinct_split(s)
+        distinct_str = fmt_int(split["distinct_payers"])
+        row_summary = format_ranking_row_summary(s)
 
         draw.text((inner_x, row_y), f"#{rank}", font=fonts["row"], fill=PALETTE["accent"])
-        draw.text((inner_x + 48, row_y), name, font=fonts["row_bold"], fill=PALETTE["ink"])
-        draw.text((inner_x + 370, row_y), fmt_int(split["classified_payers"]), font=fonts["row"], fill=PALETTE["ink"])
-        draw.text((inner_x + 510, row_y), split_txt, font=fonts["row"], fill=PALETTE["ink_muted"])
-        row_y += row_h
-        if row_y < panel_bottom - 14:
-            draw.line([(inner_x, row_y - 10), (inner_right, row_y - 10)], fill=PALETTE["hairline"], width=1)
+        draw.text((col_seller_x, row_y), name, font=fonts["row_bold"], fill=PALETTE["ink"])
+        draw.text(
+            (col_payers_right - draw.textlength(distinct_str, font=fonts["row"]), row_y),
+            distinct_str,
+            font=fonts["row"],
+            fill=PALETTE["ink"],
+        )
 
-    draw.line([(pad_x, 552), (OG_WIDTH - pad_x, 552)], fill=PALETTE["hairline"], width=1)
-    footer_left = "Base mainnet USDC EIP-3009 · Heuristic estimates in our sample"
-    draw.text((pad_x, 570), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
-    footer_right = "cipherhouse-x402-classifier.pages.dev/sellers"
-    fr_w = draw.textlength(footer_right, font=fonts["footer"])
-    draw.text((OG_WIDTH - pad_x - fr_w, 570), footer_right, font=fonts["footer"], fill=PALETTE["ink_muted"])
+        if split["classified_payers"] <= 0:
+            draw.text((col_bar_x, row_y), row_summary, font=fonts["row"], fill=PALETTE["ink_muted"])
+        else:
+            _draw_stacked_bar(draw, col_bar_x, row_y + 3, bar_w, 16, split["shares"])
+            lbl = _truncate_text(draw, row_summary, fonts["row"], inner_right - col_label_x)
+            draw.text((col_label_x, row_y), lbl, font=fonts["row"], fill=PALETTE["ink"])
+
+        row_y += row_h
+        if idx < min(len(sellers), 5) - 1:
+            draw.line([(inner_x, row_y - 11), (inner_right, row_y - 11)], fill=PALETTE["hairline"], width=1)
+
+    # Footer inside safe area (y <= 567)
+    footer_left = "Base mainnet USDC EIP-3009 · Heuristic estimates on distinct payer addresses in our sample"
+    draw.text((left, 538), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
 
     _atomic_write_png(out_path, img)
 
@@ -572,7 +659,6 @@ def render_seller_badge_svg(seller: dict[str, Any]) -> str:
     right_text = f"{pct}% {short_label} · CipherHouse"
     aria_label = f"x402 payers: {pct}% {short_label} — CipherHouse"
 
-    # Generous character width estimate for Verdana 11px bold so text never touches border
     left_w = 24 + int(round(len(left_text) * 6.8)) + 12
     right_w = 18 + int(round(len(right_text) * 7.1)) + 16
     total_w = left_w + right_w
@@ -666,15 +752,14 @@ def render_seller_page_html(
     page_title = card["og_title"]
     page_desc = card["og_description"]
 
-    # Stacked bar segments in visual order: script, agent, human, insufficient_data, operator_test
-    bar_order = ("script", "agent", "human", "insufficient_data", "operator_test")
+    # Unified visual & table order: script, agent, insufficient_data, operator_test, human
+    label_by_key = {c[0]: c[1] for c in CLASS_SPECS}
     bar_segments = "\n            ".join(
         f'<span class="mix-seg-{k}" style="width:{float(payer_shares.get(k, 0.0)) * 100:.2f}%" '
-        f'title="{html.escape(dict((c[0], c[1]) for c in CLASS_SPECS)[k])}: {fmt_pct(payer_shares.get(k, 0.0))}"></span>'
-        for k in bar_order
+        f'title="{html.escape(label_by_key[k])}: {fmt_pct(payer_shares.get(k, 0.0))}"></span>'
+        for k in CLASS_ORDER
     )
 
-    # Breakdown table rows (TB2: row headers use <th scope="row">)
     rows_html_parts: list[str] = []
     for key, label, _fill, _ink in CLASS_SPECS:
         p_cnt = int(payer_counts.get(key, 0))
