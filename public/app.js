@@ -905,8 +905,8 @@
             seller && seller.top_payer_share != null ? seller.top_payer_share : r.top_payer_share ?? 0
           );
           const topPayerHtml = topPayerAddr
-            ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
-               <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer">${shortAddr(topPayerAddr)}</a> <button type="button" class="copy-addr-btn" data-copy-text="${esc(topPayerAddr)}" aria-label="Copy top payer address ${esc(topPayerAddr)}">Copy</button></div>`
+            ? `<div class="top-payer-top"><span class="top-payer-pct">${fmtPct(topPayerShare)}</span><button type="button" class="copy-addr-btn copy-addr-btn-compact" data-copy-text="${esc(topPayerAddr)}" aria-label="Copy top payer address ${esc(topPayerAddr)}">Copy</button></div>
+               <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer">${shortAddr(topPayerAddr)}</a></div>`
             : "—";
           return `<tr>
             <th scope="row" class="sticky-col">${label}</th>

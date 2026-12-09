@@ -625,8 +625,23 @@ h2 {
 }
 
 .ranking-table th.sticky-col {
-  min-width: 176px;
-  padding-right: 12px;
+  min-width: 164px;
+  padding-right: 10px;
+}
+
+.ranking-table th,
+.ranking-table td {
+  padding-right: 8px;
+}
+
+.ranking-table th.num,
+.ranking-table td.num {
+  padding-right: 10px;
+}
+
+.ranking-table th:last-child,
+.ranking-table td:last-child {
+  padding-right: 0;
 }
 
 .split-grid .data-table th,
@@ -655,15 +670,26 @@ h2 {
   }
 }
 
+.top-payer-top {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
 .top-payer-pct {
   font-variant-numeric: tabular-nums;
 }
 
+.copy-addr-btn-compact {
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
 .top-payer-addr {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  display: block;
+  text-align: right;
   margin-top: 2px;
   font-size: 11px;
   color: var(--ink-muted);

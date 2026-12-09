@@ -247,8 +247,8 @@
         const topPayerAddr = String(s.top_payer || "").toLowerCase();
         const topPayerShare = Number(s.top_payer_share ?? 0);
         const topPayerHtml = topPayerAddr
-          ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
-             <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer">${shortAddr(topPayerAddr)}</a> <button type="button" class="copy-addr-btn" data-copy-text="${esc(topPayerAddr)}" aria-label="Copy top payer address ${esc(topPayerAddr)}">Copy</button></div>`
+          ? `<div class="top-payer-top"><span class="top-payer-pct">${fmtPct(topPayerShare)}</span><button type="button" class="copy-addr-btn copy-addr-btn-compact" data-copy-text="${esc(topPayerAddr)}" aria-label="Copy top payer address ${esc(topPayerAddr)}">Copy</button></div>
+             <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer">${shortAddr(topPayerAddr)}</a></div>`
           : "—";
 
         const captionParts = [
@@ -284,7 +284,7 @@
           <td class="share-col">
             <div class="table-actions">
               <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="link" data-copy-text="${esc(shareUrl)}" aria-label="Copy share link for ${esc(displayLabel)}">Copy link</button>
-              <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="badge" data-copy-text="${esc(badgeMd)}" aria-label="Copy badge markdown for ${esc(displayLabel)}">Copy badge markdown</button>
+              <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="badge" data-copy-text="${esc(badgeMd)}" aria-label="Copy badge markdown for ${esc(displayLabel)}">Copy badge</button>
             </div>
           </td>
         </tr>`;
