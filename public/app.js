@@ -544,7 +544,6 @@
           const modalAmt = Number(topScript?.modal_amount || 0);
           const modalShare = Number(topScript?.modal_amount_share || 0);
           if (octRealDip && topScript && scriptTotal > 0 && topCount > 0 && topCount / scriptTotal >= 0.25) {
-            const sellerLabel = topScript.name || shortAddr(topScript.pay_to);
             const amtLabel = fmtUsd(modalAmt);
             const modalPhrase =
               modalShare >= 0.95
@@ -552,7 +551,7 @@
                 : `modal ${amtLabel} (${Math.round(modalShare * 100)}% of that seller's script payers)`;
             octNoteEl.textContent =
               `Oct difference: ${fmtInt(topCount)} of ${fmtInt(scriptTotal)} script-like payers (${topSharePct}%) ` +
-              `sent ${modalPhrase} payments to one seller (${sellerLabel}).`;
+              `sent ${modalPhrase} payments to one seller.`;
             octNoteEl.hidden = false;
           } else {
             octNoteEl.hidden = true;
