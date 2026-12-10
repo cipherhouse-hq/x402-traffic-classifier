@@ -29,7 +29,9 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      FUNDING_MAX_SECONDS: "1500"
 
     steps:
       - name: Checkout repository
