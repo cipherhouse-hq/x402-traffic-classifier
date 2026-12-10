@@ -1969,3 +1969,70 @@ h2 {
     border-top: 1px solid var(--hairline);
   }
 }
+
+@media (max-width: 600px) {
+  .lookup-page .table-wrap-sticky {
+    overflow-x: visible;
+  }
+
+  .lookup-table,
+  .lookup-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .lookup-table thead {
+    display: none;
+  }
+
+  .lookup-table tbody tr {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: center;
+    gap: 5px 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .lookup-table tbody th.sticky-col {
+    position: static;
+    min-width: 0;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: transparent;
+  }
+
+  .lookup-table tbody td {
+    border: 0;
+    padding: 0;
+  }
+
+  .lookup-table tbody td.col-payments {
+    text-align: right;
+    font-size: var(--t-xs);
+    color: var(--ink-muted);
+  }
+
+  .lookup-table tbody td.col-payments::after {
+    content: " tx";
+  }
+
+  .lookup-table tbody td.col-usdc {
+    text-align: right;
+    padding-right: 0;
+    font-weight: 500;
+  }
+
+  .lookup-table tbody td.col-nonce,
+  .lookup-table tbody td.col-wallet {
+    display: none;
+  }
+
+  .lookup-table tbody td.lookup-reason {
+    grid-column: 1 / -1;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+}

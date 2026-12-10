@@ -439,7 +439,8 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   // Probe the most recent 50k chunk first to avoid huge multi-chunk payloads on mega-sellers
   if (chunks.length > 0) {
     const [f0, t0b] = chunks[0];
-    emit(`Scanning 0 of ${lookbackDaysLabel} days…`, 15, { scannedDays: 0, totalDays: lookbackDaysLabel });
+    const probePct = Math.max(3, Math.round((1 / lookbackDaysLabel) * 100));
+    emit(`Scanned 1 of ${lookbackDaysLabel} days · estimating…`, probePct, { scannedDays: 1, totalDays: lookbackDaysLabel });
     const probeLogs = await rpc.single("eth_getLogs", [
       {
         address: USDC_BASE,
@@ -457,7 +458,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
         runningPayers.add(tr.payer);
       }
     }
-    emit(`Scanned 1 of ${lookbackDaysLabel} days · ${allTransfers.length.toLocaleString()} transfers`, 18, {
+    emit(`Scanned 1 of ${lookbackDaysLabel} days · ${allTransfers.length.toLocaleString()} transfers`, probePct, {
       scannedDays: 1,
       totalDays: lookbackDaysLabel,
       partial: { transfersCount: allTransfers.length, usdcSoFar: runningUsdc, uniquePayersSoFar: runningPayers.size },
@@ -517,7 +518,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
       doneGroups += wave.length;
       const scannedBlocks = Math.min(totalLookback, latestBlock - scannedFromBlock + 1);
       const scannedDays = Math.min(lookbackDaysLabel, Math.max(1, Math.round(scannedBlocks / BLOCKS_PER_DAY)));
-      const pct = 15 + Math.round((doneGroups / batchGroups.length) * 35);
+      const pct = Math.max(3, Math.min(95, Math.round((scannedDays / lookbackDaysLabel) * 100)));
       const elapsedSec = (Date.now() - t0) / 1000;
       const frac = doneGroups / batchGroups.length;
       const estLeftSec = frac > 0.05 ? Math.max(1, Math.round((elapsedSec / frac) * (1 - frac) + 12)) : null;
@@ -559,7 +560,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
 
   // Batch fetch transactions to verify facilitator + EIP-3009
   const uniqueTxHashes = [...new Set(cappedTransfers.map((t) => t.tx_hash))];
-  emit(`Verifying ${uniqueTxHashes.length.toLocaleString()} transactions…`, 55);
+  emit(`Verifying ${uniqueTxHashes.length.toLocaleString()} transactions…`, 96);
   const txBatches = [];
   for (let i = 0; i < uniqueTxHashes.length; i += TX_BATCH_SIZE) {
     txBatches.push(uniqueTxHashes.slice(i, i + TX_BATCH_SIZE));
@@ -585,7 +586,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
 
   const receiptByHash = new Map();
   if (proxyHashes.length > 0) {
-    emit(`Checking ${proxyHashes.length.toLocaleString()} proxy settlement receipts…`, 68);
+    emit(`Checking ${proxyHashes.length.toLocaleString()} proxy settlement receipts…`, 97);
     const rcptBatches = [];
     for (let i = 0; i < proxyHashes.length; i += TX_BATCH_SIZE) {
       rcptBatches.push(proxyHashes.slice(i, i + TX_BATCH_SIZE));
@@ -622,7 +623,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
 
   // Fetch payer wallet bytecode + non-x402 nonce
   const uniquePayers = [...new Set(settlements.map((s) => s.payer))];
-  emit(`Inspecting ${uniquePayers.length.toLocaleString()} unique payers…`, 78);
+  emit(`Inspecting ${uniquePayers.length.toLocaleString()} unique payers…`, 98);
   const payerProfiles = new Map();
   const profileBatches = [];
   for (let i = 0; i < uniquePayers.length; i += PROFILE_BATCH_SIZE) {
@@ -658,7 +659,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     traceGroups.push(traceChunks.slice(i, i + 5));
   }
 
-  emit("Running bounded operator-test funding trace…", 88);
+  emit("Running bounded operator-test funding trace…", 99);
   const payToFunded = new Set();
   // Reuse already-scanned incoming USDC transfers to payTo (zero extra RPC calls)
   const payToFunders = new Set(allTransfers.map((t) => t.payer).filter((a) => a && a !== ZERO_ADDRESS));

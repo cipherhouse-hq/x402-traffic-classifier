@@ -309,11 +309,11 @@ function renderResults(res) {
             <button type="button" class="copy-addr-btn" data-copy-addr="${esc(p.address)}" aria-label="Copy payer address ${esc(p.address)}">Copy</button>
           </div>
         </th>
-        <td><span class="lookup-class-tag" style="color: ${meta.inkVar}">${esc(meta.label)}</span></td>
-        <td class="num">${fmtInt(p.payments)}</td>
-        <td class="num">${fmtUsd(p.usdc_volume)}</td>
-        <td class="num">${fmtInt(p.non_x402_tx_count)}</td>
-        <td>${esc(p.wallet_type)}</td>
+        <td class="col-label"><span class="lookup-class-tag" style="color: ${meta.inkVar}">${esc(meta.label)}</span></td>
+        <td class="num col-payments">${fmtInt(p.payments)}</td>
+        <td class="num col-usdc">${fmtUsd(p.usdc_volume)}</td>
+        <td class="num col-nonce">${fmtInt(p.non_x402_tx_count)}</td>
+        <td class="col-wallet">${esc(p.wallet_type)}</td>
         <td class="lookup-reason">${whyHtml}</td>
       </tr>`;
     })
