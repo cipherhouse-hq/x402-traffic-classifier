@@ -739,6 +739,7 @@ def run_index(
 
     # Scope funding scan to the most recent 14 days (block-time independent via BlockTimeIndex)
     funding_scan_start = block_index.find_block_at_timestamp(latest_ts - 14 * SECONDS_PER_DAY, round_up=True)
+    funding_max_seconds = float(os.environ.get("FUNDING_MAX_SECONDS", "600"))
     op_result = resolve_operator_test_links(
         rpc=rpc,
         settlements=settlements,
@@ -747,7 +748,12 @@ def run_index(
         scan_to_block=latest_block,
         min_seller_payers=DEFAULT_MIN_PAYERS,
         cache_path=funder_cache_file,
+        max_seconds=funding_max_seconds,
     )
+    if op_result.get("timed_out") and not os.environ.get("ALLOW_PARTIAL_FUNDING"):
+        raise RuntimeError(
+            "Operator-test funding trace timed out; refusing to publish partial operator_test labels."
+        )
     op_matches = op_result["matches"]
 
     classified_list = []
