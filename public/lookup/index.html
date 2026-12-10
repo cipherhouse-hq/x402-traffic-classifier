@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seller payer lookup — CipherHouse</title>
+  <meta name="description" content="Read-only Base mainnet x402 seller lookup: paste any payTo address to classify its payers as script, agent, human, operator test, or insufficient data." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="lookup-page">
+  <header class="site-header">
+    <div class="container topbar">
+      <div class="topbar-left">
+        <a class="wordmark" href="/">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <rect x="1" y="1" width="5" height="5" fill="#E0963E" />
+            <rect x="8" y="1" width="5" height="5" fill="#6A8242" />
+            <rect x="1" y="8" width="5" height="5" fill="#B2C0CC" />
+            <rect x="8" y="8" width="5" height="5" fill="#6E6A61" />
+          </svg>
+          <span>CipherHouse</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="/">Payer overview</a>
+          <a class="nav-link" href="/sellers">Top sellers</a>
+          <a class="nav-link" href="/weekly/">Weekly</a>
+          <a class="nav-link active" href="/lookup/" aria-current="page">Seller lookup</a>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <div class="meta-badge">Base mainnet &middot; Read-only</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="context-bar">
+      <div class="context-title">
+        <h1>Seller payer lookup</h1>
+        <p class="context-summary">Paste a Base <span class="mono">payTo</span> address to scan its recent x402 USDC settlements and see who pays it.</p>
+      </div>
+    </div>
+
+    <section class="lookup-panel" aria-label="Address lookup">
+      <form class="lookup-form" id="lookupForm" novalidate>
+        <label class="sr-only" for="addressInput">Base payTo address</label>
+        <input
+          id="addressInput"
+          class="lookup-input mono"
+          type="text"
+          name="address"
+          placeholder="0x7284d41b5b852f2bd4c99bdf95043d84452d299c"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+        />
+        <button type="submit" class="btn-primary lookup-submit" id="lookupSubmit">Scan address</button>
+        <button type="button" class="copy-addr-btn lookup-share-btn" id="copyShareBtn" aria-label="Copy shareable lookup link" hidden>Copy link</button>
+      </form>
+      <p class="lookup-wait-hint" id="waitHint">Busy sellers take about a minute. The scan runs in your browser and reads public Base data only.</p>
+      <div class="lookup-examples" id="examplesRow">
+        <span class="lookup-examples-label">Try an example:</span>
+        <button type="button" class="lookup-example-chip" data-example-addr="0x2588c78ddb0015f033fba8485beeae8e9a05db63">
+          <span class="mono">0x2588…db63</span> <span class="lookup-example-time">~1.5 min</span>
+        </button>
+        <button type="button" class="lookup-example-chip" data-example-addr="0x7284d41b5b852f2bd4c99bdf95043d84452d299c">
+          <span class="mono">0x7284…299c</span> <span class="lookup-example-time">~7 s</span>
+        </button>
+      </div>
+      <p class="lookup-validation" id="validationMsg" role="alert" hidden></p>
+    </section>
+
+    <section class="lookup-skeleton" id="emptySkeleton" aria-hidden="true">
+      <div class="dashboard-frame">
+        <div class="stats-strip cols-4">
+          <div class="stat-cell">
+            <div class="skel-bar skel-sm"></div>
+            <div class="skel-bar skel-lg"></div>
+            <div class="skel-bar skel-md"></div>
+          </div>
+          <div class="stat-cell">
+            <div class="skel-bar skel-sm"></div>
+            <div class="skel-bar skel-lg"></div>
+            <div class="skel-bar skel-md"></div>
+          </div>
+          <div class="stat-cell">
+            <div class="skel-bar skel-sm"></div>
+            <div class="skel-bar skel-lg"></div>
+            <div class="skel-bar skel-md"></div>
+          </div>
+          <div class="stat-cell">
+            <div class="skel-bar skel-sm"></div>
+            <div class="skel-bar skel-lg"></div>
+            <div class="skel-bar skel-md"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lookup-loading" id="loadingState" aria-live="polite" hidden>
+      <div class="lookup-progress-head">
+        <span id="loadingMessage">Checking latest Base block…</span>
+        <span class="mono num" id="loadingMeta">5%</span>
+      </div>
+      <div class="lookup-progress-track" aria-hidden="true">
+        <div class="lookup-progress-fill" id="loadingBar" style="width: 5%"></div>
+      </div>
+      <section class="dashboard-frame lookup-partial-frame" id="partialFrame" aria-label="Live scan progress">
+        <div class="lookup-result-bar" id="rankingSeedBar" hidden>
+          <div class="lookup-window" id="rankingSeedLabel"></div>
+        </div>
+        <div class="stats-strip cols-4">
+          <div class="stat-cell">
+            <div class="stat-label" id="partialLblSettlements">USDC transfers</div>
+            <div class="stat-line"><span class="stat-value" id="partialSettlements">0</span></div>
+            <div class="stat-sub" id="partialSubSettlements">partial</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label" id="partialLblUsdc">USDC total</div>
+            <div class="stat-line"><span class="stat-value" id="partialUsdc">$0.00</span></div>
+            <div class="stat-sub" id="partialSubUsdc">partial</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label" id="partialLblPayers">Unique senders</div>
+            <div class="stat-line"><span class="stat-value" id="partialPayers">0</span></div>
+            <div class="stat-sub" id="partialSubPayers">partial</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label" id="partialLblTop">Top-payer share</div>
+            <div class="stat-line"><span class="stat-value" id="partialTopShare">—</span></div>
+            <div class="stat-sub" id="partialSubTop">pending scan</div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="lookup-state lookup-empty" id="emptyState" hidden>
+      <p class="lookup-state-title">No x402 settlements found for this address</p>
+      <p class="lookup-state-sub" id="emptyMeta"></p>
+    </section>
+
+    <section class="lookup-state lookup-error" id="errorState" role="alert" hidden>
+      <p class="lookup-state-title" id="errorMessage">Source rate-limited: try again later</p>
+    </section>
+
+    <div id="resultsSection" hidden>
+      <section class="dashboard-frame" aria-label="Seller summary">
+        <div class="lookup-result-bar">
+          <div class="lookup-window" id="windowSummary"></div>
+          <div class="lookup-cap-note" id="capNote" hidden></div>
+        </div>
+        <div class="stats-strip cols-4">
+          <div class="stat-cell">
+            <div class="stat-label">Settlements</div>
+            <div class="stat-line"><span class="stat-value" id="kpiSettlements">0</span></div>
+            <div class="stat-sub" id="kpiSettlementsSub">Verified EIP-3009 USDC</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">USDC total</div>
+            <div class="stat-line"><span class="stat-value" id="kpiUsdc">$0.00</span></div>
+            <div class="stat-sub">Base native USDC</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Unique payers</div>
+            <div class="stat-line"><span class="stat-value" id="kpiPayers">0</span></div>
+            <div class="stat-sub" id="kpiPayersSub">0 classified</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Top-payer share</div>
+            <div class="stat-line"><span class="stat-value" id="kpiTopShare">0%</span></div>
+            <div class="stat-sub" id="kpiTopPayer"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="data-section" aria-label="Payer label breakdown">
+        <div class="section-head">
+          <div>
+            <h2>Payer mix</h2>
+            <p class="section-sub" id="mixSubtitle">Share of all 0 payers in the window</p>
+          </div>
+        </div>
+        <div class="lookup-mix-bar" id="mixBar" role="img" aria-label="Payer class distribution"></div>
+        <div class="lookup-mix-rows" id="mixGrid"></div>
+      </section>
+
+      <section class="data-section" aria-label="Payers table">
+        <div class="section-head">
+          <div>
+            <h2>Payers</h2>
+            <p class="section-sub" id="tableSubtitle">Ordered by settlement count</p>
+          </div>
+        </div>
+        <div class="table-wrap table-wrap-sticky" id="payersTableWrap">
+          <table class="data-table lookup-table">
+            <thead>
+              <tr>
+                <th scope="col" class="sticky-col">Payer</th>
+                <th scope="col">Label</th>
+                <th scope="col" class="num">Payments</th>
+                <th scope="col" class="num">USDC</th>
+                <th scope="col" class="num">Nonce</th>
+                <th scope="col">Wallet</th>
+                <th scope="col">Why this label</th>
+              </tr>
+            </thead>
+            <tbody id="payersTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <p class="lookup-method-line">
+      Behaviour estimates, not identities; one operator can control many addresses; Base native USDC via EIP-3009 only (payer = USDC sender, not facilitator); Permit2 and other tokens not covered; full-scan hour-spread uses H = 24 UTC hours; operator-test funding trace bounded to the latest 1.5M blocks (~3.5 days, excluding &gt;50k-nonce CEX/router funders).
+    </p>
+  </main>
+
+  <script type="module" src="/lookup/lookup.js"></script>
+</body>
+</html>

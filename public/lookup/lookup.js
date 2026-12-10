@@ -1,0 +1,420 @@
+import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js";
+
+const CLASS_META = {
+  operator_test: { label: "Operator test", colorVar: "var(--optest)", inkVar: "var(--optest-ink)" },
+  script: { label: "Script", colorVar: "var(--script)", inkVar: "var(--script)" },
+  agent: { label: "Agent", colorVar: "var(--agent)", inkVar: "var(--agent-ink)" },
+  human: { label: "Human", colorVar: "var(--human)", inkVar: "var(--human)" },
+  insufficient_data: { label: "Insufficient data", colorVar: "var(--insuff-fill)", inkVar: "var(--insuff-ink)" },
+};
+
+const CLASS_ORDER = ["operator_test", "script", "agent", "human", "insufficient_data"];
+
+const form = document.getElementById("lookupForm");
+const input = document.getElementById("addressInput");
+const submitBtn = document.getElementById("lookupSubmit");
+const validationMsg = document.getElementById("validationMsg");
+const emptySkeleton = document.getElementById("emptySkeleton");
+
+const loadingState = document.getElementById("loadingState");
+const loadingMessage = document.getElementById("loadingMessage");
+const loadingMeta = document.getElementById("loadingMeta");
+const loadingBar = document.getElementById("loadingBar");
+
+const rankingSeedBar = document.getElementById("rankingSeedBar");
+const rankingSeedLabel = document.getElementById("rankingSeedLabel");
+const partialLblSettlements = document.getElementById("partialLblSettlements");
+const partialSettlements = document.getElementById("partialSettlements");
+const partialSubSettlements = document.getElementById("partialSubSettlements");
+const partialUsdc = document.getElementById("partialUsdc");
+const partialSubUsdc = document.getElementById("partialSubUsdc");
+const partialLblPayers = document.getElementById("partialLblPayers");
+const partialPayers = document.getElementById("partialPayers");
+const partialSubPayers = document.getElementById("partialSubPayers");
+const partialTopShare = document.getElementById("partialTopShare");
+const partialSubTop = document.getElementById("partialSubTop");
+
+const emptyState = document.getElementById("emptyState");
+const emptyMeta = document.getElementById("emptyMeta");
+const errorState = document.getElementById("errorState");
+const errorMessage = document.getElementById("errorMessage");
+const resultsSection = document.getElementById("resultsSection");
+
+const windowSummary = document.getElementById("windowSummary");
+const capNote = document.getElementById("capNote");
+const copyShareBtn = document.getElementById("copyShareBtn");
+
+const kpiSettlements = document.getElementById("kpiSettlements");
+const kpiUsdc = document.getElementById("kpiUsdc");
+const kpiPayers = document.getElementById("kpiPayers");
+const kpiPayersSub = document.getElementById("kpiPayersSub");
+const kpiTopShare = document.getElementById("kpiTopShare");
+const kpiTopPayer = document.getElementById("kpiTopPayer");
+
+const mixBar = document.getElementById("mixBar");
+const mixGrid = document.getElementById("mixGrid");
+const mixSubtitle = document.getElementById("mixSubtitle");
+const tableSubtitle = document.getElementById("tableSubtitle");
+const payersTableBody = document.getElementById("payersTableBody");
+const payersTableWrap = document.getElementById("payersTableWrap");
+
+let sellersIndexPromise = null;
+
+function getSellersIndex() {
+  if (!sellersIndexPromise) {
+    sellersIndexPromise = fetch("/data/sellers.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.sellers)) return null;
+        const map = new Map();
+        for (const s of data.sellers) {
+          if (s && s.pay_to) map.set(String(s.pay_to).toLowerCase(), s);
+        }
+        const generatedAt = data.meta?.generated_at || null;
+        return { map, generatedAt };
+      })
+      .catch(() => null);
+  }
+  return sellersIndexPromise;
+}
+
+function formatShortDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function shortAddr(a) {
+  if (!a || a.length < 12) return a || "—";
+  return `${a.slice(0, 6)}…${a.slice(-4)}`;
+}
+
+function fmtInt(n) {
+  return Number(n || 0).toLocaleString("en-US");
+}
+
+function fmtUsd(n) {
+  const v = Number(n || 0);
+  if (v >= 1000) return `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (v >= 1) return `$${v.toFixed(2)}`;
+  if (v >= 0.01) return `$${v.toFixed(3)}`;
+  return `$${v.toFixed(4)}`;
+}
+
+function fmtPct(v) {
+  return `${(Number(v || 0) * 100).toFixed(1)}%`;
+}
+
+function showValidation(msg) {
+  validationMsg.textContent = msg;
+  validationMsg.hidden = false;
+}
+
+function clearValidation() {
+  validationMsg.textContent = "";
+  validationMsg.hidden = true;
+}
+
+function hideAllStates() {
+  if (emptySkeleton) emptySkeleton.hidden = true;
+  loadingState.hidden = true;
+  emptyState.hidden = true;
+  errorState.hidden = true;
+  resultsSection.hidden = true;
+}
+
+function recordLookupMetric() {
+  try {
+    fetch("/api/lookup-event", { method: "POST", keepalive: true }).catch(() => {});
+  } catch {
+    // Non-blocking
+  }
+}
+
+async function copyWithConfirm(text, btn, defaultLabel) {
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = "Copied";
+    btn.classList.add("is-copied");
+    setTimeout(() => {
+      btn.textContent = defaultLabel;
+      btn.classList.remove("is-copied");
+    }, 1500);
+  } catch {
+    btn.textContent = "Copy failed";
+    setTimeout(() => {
+      btn.textContent = defaultLabel;
+    }, 1500);
+  }
+}
+
+function updateScrollShadow() {
+  if (!payersTableWrap) return;
+  const maxScroll = payersTableWrap.scrollWidth - payersTableWrap.clientWidth;
+  payersTableWrap.classList.toggle("is-scrolled-end", maxScroll <= 2 || payersTableWrap.scrollLeft >= maxScroll - 2);
+}
+
+function formatHumanWindow(firstTs, lastTs) {
+  if (!firstTs || !lastTs) return { windowText: "—", spanText: "" };
+  const d1 = new Date(firstTs * 1000);
+  const d2 = new Date(lastTs * 1000);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fmtDay = (d, withYear = true) =>
+    withYear ? `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+  const fmtHm = (d) => `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+
+  const diffSec = Math.max(0, lastTs - firstTs);
+  if (diffSec < 86400) {
+    const mins = Math.max(1, Math.round(diffSec / 60));
+    const spanText = mins >= 60 ? `${(mins / 60).toFixed(1)} hr` : `${mins} min`;
+    const sameDay = d1.toISOString().slice(0, 10) === d2.toISOString().slice(0, 10);
+    const windowText = sameDay
+      ? `${fmtDay(d1)}, ${fmtHm(d1)}–${fmtHm(d2)} UTC (${spanText})`
+      : `${fmtDay(d1)} ${fmtHm(d1)} – ${fmtDay(d2)} ${fmtHm(d2)} UTC (${spanText})`;
+    return { windowText, spanText };
+  }
+  const days = Math.max(1, Math.round(diffSec / 86400));
+  const sameYear = d1.getUTCFullYear() === d2.getUTCFullYear();
+  const rangeStr = `${fmtDay(d1, !sameYear)} – ${fmtDay(d2, true)}`;
+  const spanText = `${days} ${days === 1 ? "day" : "days"}`;
+  return { windowText: `${rangeStr}, ${spanText}`, spanText };
+}
+
+function renderWhyLabelHtml(payer, inkVar) {
+  const sup = Array.isArray(payer.supporting_signals) ? payer.supporting_signals : [];
+  const ag = Array.isArray(payer.against_signals) ? payer.against_signals : [];
+  if (sup.length === 0 && ag.length === 0) {
+    return '<span class="lookup-why-muted">mixed signals</span>';
+  }
+  const parts = [];
+  if (sup.length > 0) {
+    parts.push(`<span style="color: ${inkVar}">${esc(sup.slice(0, 2).join(" · "))}</span>`);
+  }
+  if (ag.length > 0) {
+    const prefix = sup.length > 0 ? " · against: " : "against: ";
+    parts.push(`<span class="lookup-why-muted">${esc(prefix + ag.slice(0, 1).join(" · "))}</span>`);
+  }
+  return parts.join("");
+}
+
+function seedLoadingFromRanking(normAddr, sellersIdx) {
+  const seller = sellersIdx?.map?.get(normAddr);
+  if (seller) {
+    const dateLabel = formatShortDate(sellersIdx.generatedAt) || "latest";
+    rankingSeedBar.hidden = false;
+    rankingSeedLabel.textContent = `${shortAddr(normAddr)} · from the ${dateLabel} ranking (1.17% sample) — live full scan running`;
+    partialLblSettlements.textContent = "Sampled settlements";
+    partialSettlements.textContent = fmtInt(seller.settlements);
+    partialSubSettlements.textContent = `from the ${dateLabel} ranking`;
+    partialUsdc.textContent = fmtUsd(seller.usdc_volume);
+    partialSubUsdc.textContent = `from the ${dateLabel} ranking`;
+    partialLblPayers.textContent = "Sampled payers";
+    partialPayers.textContent = fmtInt(seller.distinct_payers);
+    partialSubPayers.textContent = `from the ${dateLabel} ranking`;
+    partialTopShare.textContent = fmtPct(seller.top_payer_share);
+    partialSubTop.textContent = seller.top_payer ? `${shortAddr(seller.top_payer)} (ranking)` : `from the ${dateLabel} ranking`;
+  } else {
+    rankingSeedBar.hidden = true;
+    partialLblSettlements.textContent = "USDC transfers";
+    partialSettlements.textContent = "0";
+    partialSubSettlements.textContent = "partial";
+    partialUsdc.textContent = "$0.00";
+    partialSubUsdc.textContent = "partial";
+    partialLblPayers.textContent = "Unique senders";
+    partialPayers.textContent = "0";
+    partialSubPayers.textContent = "partial";
+    partialTopShare.textContent = "—";
+    partialSubTop.textContent = "pending scan";
+  }
+}
+
+function renderResults(res) {
+  hideAllStates();
+  resultsSection.hidden = false;
+  if (copyShareBtn) copyShareBtn.hidden = false;
+
+  const { windowText } = formatHumanWindow(res.first_timestamp, res.last_timestamp);
+  windowSummary.innerHTML = `<span class="lookup-window-label">Covered window</span> <span>${esc(windowText)}</span>`;
+  if (res.truncated) {
+    capNote.textContent = `Showing the latest ${fmtInt(res.settlements_count)} settlements (covers ${windowText})`;
+    capNote.hidden = false;
+  } else {
+    capNote.hidden = true;
+  }
+
+  kpiSettlements.textContent = fmtInt(res.settlements_count);
+  kpiUsdc.textContent = fmtUsd(res.usdc_total);
+  kpiPayers.textContent = fmtInt(res.unique_payers);
+  kpiPayersSub.textContent = `${fmtInt(res.classified_payers)} classified`;
+  kpiTopShare.textContent = fmtPct(res.top_payer_share);
+
+  if (res.top_payer) {
+    const shortTop = shortAddr(res.top_payer);
+    kpiTopPayer.innerHTML = `<a href="https://basescan.org/address/${esc(res.top_payer)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortTop)}</a> (${fmtInt(res.top_payer_settlements)} txs)`;
+  } else {
+    kpiTopPayer.textContent = "—";
+  }
+
+  // Mix bar & compact rows: single denominator = all payers in the window
+  mixSubtitle.textContent = `Share of all ${fmtInt(res.unique_payers)} payers in the window`;
+
+  mixBar.innerHTML = CLASS_ORDER.map((cls) => {
+    const count = res.payer_counts[cls] || 0;
+    if (count === 0) return "";
+    const pct = res.unique_payers > 0 ? (count / res.unique_payers) * 100 : 0;
+    const meta = CLASS_META[cls];
+    const clsAttr = cls === "insufficient_data" ? "lookup-mix-seg is-insuff" : "lookup-mix-seg";
+    const bgStyle = cls === "insufficient_data" ? "" : ` background: ${meta.colorVar};`;
+    return `<div class="${clsAttr}" style="width: ${pct.toFixed(2)}%;${bgStyle}" title="${esc(meta.label)}: ${count} (${pct.toFixed(1)}%)"></div>`;
+  }).join("");
+
+  mixGrid.innerHTML = CLASS_ORDER.map((cls) => {
+    const meta = CLASS_META[cls];
+    const count = res.payer_counts[cls] || 0;
+    const shareText = fmtPct(res.payer_shares_all[cls]);
+    const isZero = count === 0;
+    const rowCls = isZero ? "lookup-mix-row is-zero" : "lookup-mix-row";
+    const swatchCls = cls === "insufficient_data" ? "lookup-swatch is-insuff" : "lookup-swatch";
+    const labelColor = isZero ? "var(--ink-muted)" : meta.inkVar;
+    const swatchStyle = cls === "insufficient_data" ? "" : ` style="background: ${meta.colorVar}"`;
+    return `<div class="${rowCls}">
+      <span class="${swatchCls}"${swatchStyle}></span>
+      <span class="lookup-mix-name" style="color: ${labelColor}">${esc(meta.label)}</span>
+      <span class="lookup-mix-count num">${fmtInt(count)}</span>
+      <span class="lookup-mix-share num">${esc(shareText)}</span>
+    </div>`;
+  }).join("");
+
+  tableSubtitle.textContent = `Showing ${fmtInt(res.payers.length)} unique payers ordered by settlement count`;
+
+  payersTableBody.innerHTML = res.payers
+    .map((p) => {
+      const meta = CLASS_META[p.class] || CLASS_META.insufficient_data;
+      const whyHtml = renderWhyLabelHtml(p, meta.inkVar);
+      const rowCls = p.class === "insufficient_data" ? ' class="row-muted"' : "";
+      return `<tr${rowCls}>
+        <th scope="row" class="sticky-col">
+          <div class="lookup-addr-cell">
+            <a href="https://basescan.org/address/${esc(p.address)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortAddr(p.address))}</a>
+            <button type="button" class="copy-addr-btn" data-copy-addr="${esc(p.address)}" aria-label="Copy payer address ${esc(p.address)}">Copy</button>
+          </div>
+        </th>
+        <td class="col-label"><span class="lookup-class-tag" style="color: ${meta.inkVar}">${esc(meta.label)}</span></td>
+        <td class="num col-payments">${fmtInt(p.payments)}</td>
+        <td class="num col-usdc">${fmtUsd(p.usdc_volume)}</td>
+        <td class="num col-nonce">${fmtInt(p.non_x402_tx_count)}</td>
+        <td class="col-wallet">${esc(p.wallet_type)}</td>
+        <td class="lookup-reason">${whyHtml}</td>
+      </tr>`;
+    })
+    .join("");
+
+  for (const btn of payersTableBody.querySelectorAll("[data-copy-addr]")) {
+    btn.addEventListener("click", () => {
+      const addr = btn.getAttribute("data-copy-addr");
+      copyWithConfirm(addr, btn, "Copy");
+    });
+  }
+
+  requestAnimationFrame(updateScrollShadow);
+}
+
+async function runLookup(rawAddr) {
+  const trimmed = String(rawAddr || "").trim();
+  if (!isValidBaseAddress(trimmed)) {
+    showValidation("Enter a valid Base address (0x followed by 40 hex characters).");
+    return;
+  }
+  clearValidation();
+
+  const norm = normalizeAddress(trimmed);
+  const url = new URL(window.location.href);
+  url.searchParams.set("address", norm);
+  window.history.replaceState(null, "", url.toString());
+
+  hideAllStates();
+  loadingState.hidden = false;
+  loadingMessage.textContent = "Checking latest Base block…";
+  loadingMeta.textContent = "5%";
+  loadingBar.style.width = "5%";
+  submitBtn.disabled = true;
+
+  const sellersIdx = await getSellersIndex();
+  seedLoadingFromRanking(norm, sellersIdx);
+
+  recordLookupMetric();
+
+  try {
+    const res = await lookupPayToAddress(norm, {
+      onProgress: ({ message, pct, partial }) => {
+        if (message) loadingMessage.textContent = message;
+        if (typeof pct === "number") {
+          loadingMeta.textContent = `${pct}%`;
+          loadingBar.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+        }
+        if (partial) {
+          partialLblSettlements.textContent = "USDC transfers";
+          partialSettlements.textContent = fmtInt(partial.transfersCount);
+          partialSubSettlements.textContent = "partial";
+          partialUsdc.textContent = fmtUsd(partial.usdcSoFar);
+          partialSubUsdc.textContent = "partial";
+          partialLblPayers.textContent = "Unique senders";
+          partialPayers.textContent = fmtInt(partial.uniquePayersSoFar);
+          partialSubPayers.textContent = "partial";
+        }
+      },
+    });
+    if (res.settlements_count === 0) {
+      hideAllStates();
+      emptyState.hidden = false;
+      emptyMeta.textContent = `Scanned blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
+    } else {
+      renderResults(res);
+    }
+  } catch (err) {
+    hideAllStates();
+    errorState.hidden = false;
+    errorMessage.textContent = err?.message || "Source rate-limited: try again later";
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  runLookup(input.value);
+});
+
+for (const chip of document.querySelectorAll("[data-example-addr]")) {
+  chip.addEventListener("click", () => {
+    const addr = chip.getAttribute("data-example-addr");
+    input.value = addr;
+    runLookup(addr);
+  });
+}
+
+copyShareBtn.addEventListener("click", () => {
+  copyWithConfirm(window.location.href, copyShareBtn, "Copy link");
+});
+
+if (payersTableWrap) {
+  payersTableWrap.addEventListener("scroll", updateScrollShadow, { passive: true });
+  window.addEventListener("resize", updateScrollShadow);
+}
+
+// Auto-run if ?address= is provided in the URL
+const initialAddr = new URLSearchParams(window.location.search).get("address");
+if (initialAddr) {
+  input.value = initialAddr;
+  runLookup(initialAddr);
+}

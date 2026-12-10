@@ -58,3 +58,33 @@ Show how much of each seller's 30-day settlement volume in our Base mainnet samp
 - **Surfaces**: `/sellers/` leaderboard table (`Top payer share` column) and `/` Top sellers overview table (`Top payer share` column), reusing existing `public/styles.css` dark carbon tokens (`--bg`, `--ink`, `--ink-muted`, `--hairline`).
 - **Hard checks**: TB1–TB5 (tabular-nums right-aligned, `<th scope="col">` / `<th scope="row">`, 390px sticky first column inside `overflow-x: auto`, hairline rules + desktop hover, short address `0x1234…abcd` with accessible copy button) and design gate G1–G16 at 1440px and 390px.
 - **No invented cut-off**: Flag threshold (if any) is derived from the observed distribution in `docs/reports/top-payer-share.md`, never hardcoded without evidence.
+
+---
+
+# Addendum: Single-PayTo Seller Lookup (`preview-lookup`, 2026-12-10)
+
+## Request
+Build a read-only single-payTo lookup page (`/lookup/`) where any Base x402 seller can paste a `payTo` address and inspect who pays it across its recent onchain history (scanning that one address directly rather than the 1.17% block sample), with full classifier parity (`script` / `agent` / `human` / `operator_test` / `insufficient_data`), top-payer share, and bot-filtered lookup metrics. Private preview on branch `preview-lookup`.
+
+## Data Source Investigation ($0 Cost & ToS-Clean)
+Tested candidate free data sources on 2026-12-10:
+1. **Blockscout (`base.blockscout.com/api/v2/addresses/{addr}/token-transfers`)**: Returns HTTP `403` with `cf-mitigated: challenge` (Cloudflare managed challenge) to automated/cross-origin `fetch()` clients without interactive browser `cf_clearance` cookies, so neither a Cloudflare Pages Function nor a cross-origin browser `fetch()` from `pages.dev` can rely on it.
+2. **Routescan (`api.routescan.io/v2/network/mainnet/evm/8453/etherscan/api`)**: Returns `status: "0", message: "chain not supported"` on the free keyless endpoint.
+3. **Public Base RPCs (`mainnet.base.org`, `base.drpc.org`, `1rpc.io/base`)**: `eth_getLogs` is restricted to 50–100 blocks or hits immediate `request limit reached`.
+4. **`https://base-rpc.publicnode.com` (Selected)**:
+   - Keyless, $0 cost, `Access-Control-Allow-Origin: *` (works directly in the browser).
+   - Supports `eth_getLogs` up to **50,000 blocks per call** and returns `blockTimestamp` directly on each log (no `eth_getBlockByNumber` needed).
+   - Supports JSON-RPC batching (e.g. 5 × 50,000-block `eth_getLogs` = 250,000 blocks/request; 50–100 `eth_getTransactionByHash` / `eth_getCode` / `eth_getTransactionCount` calls per request).
+
+## Architecture, Bounds & Cost Reasoning
+- **Client-side execution in the browser**: Avoids Cloudflare Pages Free Plan limits (CPU time, 50 subrequests/request) and keeps server cost at **$0**.
+- **Caching**: 6-hour per-address `sessionStorage` cache in the browser so repeat views or reloads do not re-hit RPC.
+- **Scan & settlement caps**:
+  - Scans backwards from `latest` block up to **30 days** (`12,960,000` blocks at 0.2s/block) using an adaptive chunk strategy (1 × 50k block probe first, then 5 × 50k batched chunks).
+  - Hard cap of **5,000 latest settlements** (and 5,000 latest USDC transfers on mega-sellers) with a clear `"Showing the latest N settlements"` note when hit.
+- **Settlement verification**: Matches `src/log_parser.py` (facilitator `tx.from`/`tx.to` in `data/facilitators.json` + direct EIP-3009 calldata or proxy `AuthorizationUsed` event in the tx receipt).
+- **Bounded operator-test funding trace**: Traces direct `payTo -> payer`, shared funder `F -> payTo` & `F -> payer`, and `payTo -> F -> payer` within the scanned window, excluding `>50,000`-nonce CEX/router funders and `>500`-recipient distributor `payTo`s.
+
+## Surface & Checks
+- **Surfaces**: `/lookup/` (`public/lookup/index.html`, `public/lookup/lookup.js`, `public/lookup/classifier.js`), minimal nav link in `public/index.html` and `public/sellers/index.html`, and `lookup_human` / `lookup_bot` in `/api/metrics` + `/api/lookup-event`.
+- **Hard checks**: TB1–TB5, design gate G1–G16 at 1440px and 390px, Python-to-JS classifier parity test, and real-address verification (`0x7284d41b5b852f2bd4c99bdf95043d84452d299c` + 2 small non-top-25 sellers).
