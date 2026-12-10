@@ -200,9 +200,9 @@ export function aggregateLookupResult({
     else byPayer.set(s.payer, [s]);
   }
 
-  // Span hours up to 24 for hour-spread scaling: if settlements span >= 24h, use 24; else distinct covered hours (min 1)
-  const spanHours = firstTs < Infinity ? Math.max(1, Math.min(24, Math.ceil((lastTs - firstTs) / 3600) || 1)) : 24;
-  const coveredUtcHours = Math.max(coveredHoursSet.size, Math.min(24, spanHours));
+  // Full-scan window covers the 24h UTC clock (H = 24), so 24/7 spread (>= 15/24h) does not
+  // falsely fire on short sub-24h slices when the 5,000-settlement cap is hit.
+  const coveredUtcHours = 24;
 
   const payerCounts = Object.fromEntries(ALL_CLASSES.map((c) => [c, 0]));
   const settlementCounts = Object.fromEntries(ALL_CLASSES.map((c) => [c, 0]));
@@ -412,12 +412,15 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   const emit = (msg, pct = null) => {
     if (typeof onProgress === "function") onProgress({ message: msg, pct, requests: rpc.requestCount });
   };
+  const fmtM = (b) => (b >= 1_000_000 ? `${(b / 1_000_000).toFixed(1)}M` : `${Math.round(b / 1000)}k`);
 
   emit("Checking latest Base block…", 5);
   const latestHex = await rpc.single("eth_blockNumber", []);
   const latestBlock = parseInt(latestHex, 16);
   const startBlock = Math.max(0, latestBlock - lookbackBlocks + 1);
   const payToTopic = padAddressTopic(payTo);
+  const totalLookback = Math.max(1, latestBlock - startBlock + 1);
+  const lookbackDaysLabel = Math.max(1, Math.round(totalLookback / BLOCKS_PER_DAY));
 
   // Build 50k-block chunks backwards from latestBlock
   const chunks = [];
@@ -460,12 +463,12 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     }
 
     let doneGroups = 0;
-    for (let gStart = 0; gStart < batchGroups.length; gStart += 1) {
+    for (let gStart = 0; gStart < batchGroups.length; gStart += 2) {
       if (allTransfers.length >= maxSettlements) {
         hitTransferCap = true;
         break;
       }
-      const wave = batchGroups.slice(gStart, gStart + 1);
+      const wave = batchGroups.slice(gStart, gStart + 2);
       const waveResults = await Promise.all(
         wave.map((grp) =>
           rpc.batch(
@@ -496,8 +499,12 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
         }
       }
       doneGroups += wave.length;
+      const scannedBlocks = Math.min(totalLookback, latestBlock - scannedFromBlock + 1);
       const pct = 15 + Math.round((doneGroups / batchGroups.length) * 35);
-      emit(`Scanned ${allTransfers.length.toLocaleString()} USDC transfers…`, pct);
+      emit(
+        `Scanned ${fmtM(scannedBlocks)} / ${fmtM(totalLookback)} blocks (${lookbackDaysLabel}d) · ${allTransfers.length.toLocaleString()} USDC transfers found`,
+        pct
+      );
       if (allTransfers.length >= maxSettlements) {
         hitTransferCap = true;
         break;

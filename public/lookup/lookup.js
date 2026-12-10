@@ -121,14 +121,54 @@ function updateScrollShadow() {
   payersTableWrap.classList.toggle("is-scrolled-end", maxScroll <= 2 || payersTableWrap.scrollLeft >= maxScroll - 2);
 }
 
+const WALLET_ONLY_SIGNALS = new Set(["EIP-7702 delegated EOA", "Smart-contract wallet bytecode"]);
+
+function formatHumanWindow(firstTs, lastTs) {
+  if (!firstTs || !lastTs) return { windowText: "—", spanText: "" };
+  const d1 = new Date(firstTs * 1000);
+  const d2 = new Date(lastTs * 1000);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fmtDay = (d, withYear = true) =>
+    withYear ? `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+  const fmtHm = (d) => `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+
+  const diffSec = Math.max(0, lastTs - firstTs);
+  if (diffSec < 86400) {
+    const mins = Math.max(1, Math.round(diffSec / 60));
+    const spanText = mins >= 60 ? `${(mins / 60).toFixed(1)} hr` : `${mins} min`;
+    const sameDay = d1.toISOString().slice(0, 10) === d2.toISOString().slice(0, 10);
+    const windowText = sameDay
+      ? `${fmtDay(d1)}, ${fmtHm(d1)}–${fmtHm(d2)} UTC (${spanText})`
+      : `${fmtDay(d1)} ${fmtHm(d1)} – ${fmtDay(d2)} ${fmtHm(d2)} UTC (${spanText})`;
+    return { windowText, spanText };
+  }
+  const days = Math.max(1, Math.round(diffSec / 86400));
+  const sameYear = d1.getUTCFullYear() === d2.getUTCFullYear();
+  const rangeStr = `${fmtDay(d1, !sameYear)} – ${fmtDay(d2, true)}`;
+  const spanText = `${days} ${days === 1 ? "day" : "days"}`;
+  return { windowText: `${rangeStr}, ${spanText}`, spanText };
+}
+
+function pickPrimarySignals(reasons) {
+  const list = Array.isArray(reasons) ? reasons : [];
+  const behavioral = list.filter((r) => !WALLET_ONLY_SIGNALS.has(r));
+  const chosen = behavioral.length > 0 ? behavioral.slice(0, 2) : [];
+  return chosen.length > 0 ? chosen.join(" · ") : "—";
+}
+
 function renderResults(res) {
   hideAllStates();
   resultsSection.hidden = false;
+  if (copyShareBtn) copyShareBtn.hidden = false;
 
-  const first = res.first_date || "—";
-  const last = res.last_date || "—";
-  windowSummary.innerHTML = `<span class="lookup-window-label">Covered window</span> <span class="mono">${esc(first)}</span> to <span class="mono">${esc(last)}</span>`;
-  capNote.hidden = !res.truncated;
+  const { windowText } = formatHumanWindow(res.first_timestamp, res.last_timestamp);
+  windowSummary.innerHTML = `<span class="lookup-window-label">Covered window</span> <span>${esc(windowText)}</span>`;
+  if (res.truncated) {
+    capNote.textContent = `Showing the latest ${fmtInt(res.settlements_count)} settlements (covers ${windowText})`;
+    capNote.hidden = false;
+  } else {
+    capNote.hidden = true;
+  }
 
   kpiSettlements.textContent = fmtInt(res.settlements_count);
   kpiUsdc.textContent = fmtUsd(res.usdc_total);
@@ -138,11 +178,7 @@ function renderResults(res) {
 
   if (res.top_payer) {
     const shortTop = shortAddr(res.top_payer);
-    kpiTopPayer.innerHTML = `<a href="https://basescan.org/address/${esc(res.top_payer)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortTop)}</a> (${fmtInt(res.top_payer_settlements)} txs) <button type="button" class="copy-addr-btn" id="copyTopPayerBtn" aria-label="Copy top payer address ${esc(res.top_payer)}">Copy</button>`;
-    const topBtn = document.getElementById("copyTopPayerBtn");
-    if (topBtn) {
-      topBtn.addEventListener("click", () => copyWithConfirm(res.top_payer, topBtn, "Copy"));
-    }
+    kpiTopPayer.innerHTML = `<a href="https://basescan.org/address/${esc(res.top_payer)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortTop)}</a> (${fmtInt(res.top_payer_settlements)} txs)`;
   } else {
     kpiTopPayer.textContent = "—";
   }
@@ -188,7 +224,7 @@ function renderResults(res) {
   payersTableBody.innerHTML = res.payers
     .map((p) => {
       const meta = CLASS_META[p.class] || CLASS_META.insufficient_data;
-      const reason = (p.reasons && p.reasons[0]) || "—";
+      const reason = pickPrimarySignals(p.reasons);
       const rowCls = p.class === "insufficient_data" ? ' class="row-muted"' : "";
       return `<tr${rowCls}>
         <th scope="row" class="sticky-col">

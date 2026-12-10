@@ -342,3 +342,31 @@ test("lookup_human and lookup_bot metrics respect bot filter, preview isolation,
   assert.equal(body.lookup_human, 1);
   assert.equal(body.lookup_bot, 1);
 });
+
+test("aggregateLookupResult uses H=24 UTC hours so short capped windows do not falsely fire 24/7 spread", () => {
+  // 8 settlements within 20 minutes inside 1 UTC hour
+  const hourStart = BASE_TS - (BASE_TS % 3600);
+  const settlements = Array.from({ length: 8 }, (_, i) => ({
+    tx_hash: `0xtx${i}`,
+    block_number: 100 + i * 50,
+    timestamp: hourStart + i * 120,
+    payer: "0x1234567890abcdef1234567890abcdef12345678",
+    pay_to: PAY_TO_A,
+    amount_usdc: 0.02,
+    facilitator: "Coinbase CDP",
+  }));
+  const agg = aggregateLookupResult({
+    payTo: PAY_TO_A,
+    settlements,
+    payerProfiles: new Map([["0x1234567890abcdef1234567890abcdef12345678", { code: "0x", nonce: 1 }]]),
+    operatorTestMatches: new Map(),
+    truncated: true,
+  });
+  const payer = agg.payers[0];
+  assert.equal(payer.distinct_utc_hours, 1);
+  assert.equal(
+    payer.reasons.some((r) => r.includes("24/7 operation")),
+    false,
+    "Should not fire 24/7 operation on 1 UTC hour in a capped window"
+  );
+});

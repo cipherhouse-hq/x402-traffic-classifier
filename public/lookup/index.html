@@ -59,6 +59,7 @@
           autocapitalize="off"
         />
         <button type="submit" class="btn-primary lookup-submit" id="lookupSubmit">Scan address</button>
+        <button type="button" class="copy-addr-btn lookup-share-btn" id="copyShareBtn" aria-label="Copy shareable lookup link" hidden>Copy link</button>
       </form>
       <p class="lookup-validation" id="validationMsg" role="alert" hidden></p>
     </section>
@@ -86,10 +87,7 @@
       <section class="dashboard-frame" aria-label="Seller summary">
         <div class="lookup-result-bar">
           <div class="lookup-window" id="windowSummary"></div>
-          <div class="lookup-result-actions">
-            <span class="lookup-cap-note" id="capNote" hidden>Showing the latest 5,000 settlements</span>
-            <button type="button" class="copy-addr-btn" id="copyShareBtn" aria-label="Copy shareable lookup link">Copy link</button>
-          </div>
+          <div class="lookup-cap-note" id="capNote" hidden></div>
         </div>
         <div class="stats-strip cols-4">
           <div class="stat-cell">
@@ -153,7 +151,7 @@
     </div>
 
     <p class="lookup-method-line">
-      Behaviour estimates, not identities; one operator can control many addresses; Base native USDC via EIP-3009 only (payer = USDC sender, not facilitator); Permit2 and other tokens not covered; operator-test funding trace bounded to the latest 1.5M blocks (~3.5 days, excluding &gt;50k-nonce CEX/router funders).
+      Behaviour estimates, not identities; one operator can control many addresses; Base native USDC via EIP-3009 only (payer = USDC sender, not facilitator); Permit2 and other tokens not covered; full-scan hour-spread uses H = 24 UTC hours; operator-test funding trace bounded to the latest 1.5M blocks (~3.5 days, excluding &gt;50k-nonce CEX/router funders).
     </p>
   </main>
 

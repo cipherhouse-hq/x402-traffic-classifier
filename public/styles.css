@@ -1672,6 +1672,11 @@ h2 {
   cursor: wait;
 }
 
+.lookup-share-btn {
+  padding: 10px 14px;
+  font-size: var(--t-sm);
+}
+
 .lookup-validation {
   margin: 8px 0 0;
   color: var(--accent);
