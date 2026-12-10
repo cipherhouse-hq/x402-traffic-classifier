@@ -111,7 +111,7 @@
     <div class="context-bar">
       <div class="context-title">
         <h1>Base x402 payer traffic</h1>
-        <p class="context-summary" id="contextSummary">76.5% of classified payer addresses (1,865 / 2,438) behave like scripts · 1.14% sample of 147,559 blocks</p>
+        <p class="context-summary" id="contextSummary">56.5% of classified payer addresses (1,477 / 2,613) behave like scripts &middot; 1.17% sample of 147,559 blocks</p>
       </div>
       <div class="segmented" id="trendToggle" role="group" aria-label="Chart metric">
         <button type="button" class="active" data-metric="payments">Settlements</button>
@@ -126,7 +126,7 @@
         </summary>
         <div class="note-detail-body">
           <p class="correction-note-body">Base moved to 200 ms blocks on 5 Nov 2026 (block 53,556,127), and our window math still assumed 2 s blocks, so figures published before 6 Dec covered about 3 days, not 30. Everything here is recomputed from block timestamps.</p>
-          <p class="correction-note-nums">Payer addresses, before → now: <span class="num-pair">script 71.0 → 76.5</span> · <span class="num-pair">agent 26.4 → 17.1</span> · <span class="num-pair">operator test 0.2 → 3.5</span> · <span class="num-pair">human 2.4 → 2.9 %</span></p>
+          <p class="correction-note-nums">Payer addresses, pre-fix → 6 Dec: <span class="num-pair">script 71.0 → 76.5</span> · <span class="num-pair">agent 26.4 → 17.1</span> · <span class="num-pair">operator test 0.2 → 3.5</span> · <span class="num-pair">human 2.4 → 2.9 %</span></p>
         </div>
       </details>
       <details class="correction-note note-disclosure" id="operatorTestDataNote" aria-label="Operator test data note" open>
@@ -136,7 +136,7 @@
         </summary>
         <div class="note-detail-body">
           <p class="correction-note-body">On 8 Dec, the top seller's receiving address sent 10,000 USDC (<a href="https://basescan.org/tx/0x67609a913c650309812df01fea31988bc0d12bfd66005d11ad94b6ca8298aadd" target="_blank" rel="noopener noreferrer">BaseScan tx &#8599;</a>) to a wallet (0x3dd6…1af7). That wallet then sent USDC to 818 addresses, and every one of them in our sample pays that seller; it was already funding its payers in November. Payers funded this way by a seller now count as operator test.</p>
-          <p class="correction-note-nums">Classified payer addresses, 7 Dec → 9 Dec: <span class="num-pair">operator test 0.7 → 27.2%</span> · <span class="num-pair">script 78.9 → 56.5%</span> · <span class="num-pair">agent 17.5 → 15.6%</span> · <span class="num-pair">human 2.9 → 0.7%</span></p>
+          <p class="correction-note-nums">Classified payer addresses, as of 9 Dec (vs 7 Dec): <span class="num-pair">operator test 0.7 → 27.2%</span> · <span class="num-pair">script 78.9 → 56.5%</span> · <span class="num-pair">agent 17.5 → 15.6%</span> · <span class="num-pair">human 2.9 → 0.7%</span></p>
         </div>
       </details>
     </div>
@@ -146,42 +146,42 @@
         <div class="stat-cell">
           <div class="stat-label">Script payer addresses</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiScriptShare">71.0%</span>
+            <span class="stat-value" id="kpiScriptShare">56.5%</span>
             <span class="stat-spark" id="sparkScript"></span>
           </div>
-          <div class="stat-sub" id="kpiScriptSub">385 of 542 classified</div>
+          <div class="stat-sub" id="kpiScriptSub">1,477 of 2,613 classified</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Unique payer addresses</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiPayers">1,222</span>
+            <span class="stat-value" id="kpiPayers">4,294</span>
             <span class="stat-spark" id="sparkPayers"></span>
           </div>
-          <div class="stat-sub" id="kpiPayersSub">542 classified · 680 &le; 2 txs</div>
+          <div class="stat-sub" id="kpiPayersSub">2,613 classified &middot; 1,681 &le; 2 txs</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Settlements (30d)</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiPayments">8,676</span>
+            <span class="stat-value" id="kpiPayments">83,921</span>
             <span class="stat-spark" id="sparkPayments"></span>
           </div>
-          <div class="stat-sub" id="kpiPaymentsSub">7,711 classified · 965 &le; 2 txs</div>
+          <div class="stat-sub" id="kpiPaymentsSub">82,003 classified &middot; 1,918 &le; 2 txs</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Sampled USDC</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiVolume">$192.97</span>
+            <span class="stat-value" id="kpiVolume">$6,587.72</span>
             <span class="stat-spark" id="sparkVolume"></span>
           </div>
-          <div class="stat-sub" id="kpiVolumeSub">Avg $0.0222 per tx</div>
+          <div class="stat-sub" id="kpiVolumeSub">Avg $0.0785 per tx</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Agent share of payments</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiAgentShare">8.7%</span>
+            <span class="stat-value" id="kpiAgentShare">8.3%</span>
             <span class="stat-spark" id="sparkAgent"></span>
           </div>
-          <div class="stat-sub" id="kpiAgentSub">payer addresses: 417 agent · 86 operator test · 70 human</div>
+          <div class="stat-sub" id="kpiAgentSub">payer addresses: 404 agent &middot; 714 operator test &middot; 18 human</div>
         </div>
       </div>
 
@@ -192,7 +192,7 @@
       </div>
     </section>
 
-    <p class="chart-footnote" id="chartFootnote">1.14% sample of 147,559 blocks (2,438 classified of 4,203 payer addresses); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
+    <p class="chart-footnote" id="chartFootnote">1.17% sample of 147,559 blocks (2,613 classified of 4,294 payer addresses); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
 
     <section class="data-section" id="monthlyTrendSection" aria-label="Monthly share trend">
       <div class="section-head">
