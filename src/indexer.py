@@ -73,6 +73,24 @@ class RpcClient:
         self.idx = 0
         self._lock = threading.Lock()
         self.timeout = timeout
+        self.retry_count = 0
+        self.error_count = 0
+        self.sleep_seconds = 0.0
+
+    def get_stats(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "retries": self.retry_count,
+                "errors": self.error_count,
+                "sleep_seconds": round(self.sleep_seconds, 3),
+            }
+
+    def _record_sleep(self, sec: float) -> None:
+        if sec <= 0:
+            return
+        time.sleep(sec)
+        with self._lock:
+            self.sleep_seconds += sec
 
     def _next_start_idx(self) -> int:
         with self._lock:
@@ -116,19 +134,23 @@ class RpcClient:
                 return data
             except (urllib.error.URLError, TimeoutError, OSError, RuntimeError, json.JSONDecodeError) as e:
                 last_err = e
+                with self._lock:
+                    self.error_count += 1
+                    if attempt + 1 < retries:
+                        self.retry_count += 1
                 self._rotate_on_error(url_idx)
                 # Fast-fail rotate on 400/unsupported-range/batch errors without long backoff
                 err_str = str(e)
                 if "HTTP Error 400" in err_str or "HTTP Error 403" in err_str or "-32602" in err_str or "limited to" in err_str:
-                    time.sleep(0.05)
+                    self._record_sleep(0.05)
                 elif "HTTP Error 429" in err_str:
                     round_num = attempt // max(1, len(self.urls))
-                    backoff = min(8.0, 1.0 * (1.6 ** round_num)) + random.uniform(0.0, 0.3)
-                    time.sleep(backoff)
+                    backoff = min(3.0, 0.5 * (1.5 ** round_num)) + random.uniform(0.0, 0.2)
+                    self._record_sleep(backoff)
                 else:
                     round_num = attempt // max(1, len(self.urls))
-                    backoff = min(6.0, 0.4 * (1.6 ** round_num)) + random.uniform(0.0, 0.2)
-                    time.sleep(backoff)
+                    backoff = min(2.0, 0.25 * (1.5 ** round_num)) + random.uniform(0.0, 0.15)
+                    self._record_sleep(backoff)
         raise RuntimeError(f"All RPC attempts failed: {last_err}")
 
     def single(self, method: str, params: list[Any]) -> Any:

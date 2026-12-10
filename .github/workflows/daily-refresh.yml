@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      FUNDING_MAX_SECONDS: "900"
+      FUNDING_MAX_SECONDS: "1800"
 
     steps:
       - name: Checkout repository

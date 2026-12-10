@@ -263,6 +263,7 @@ def resolve_operator_test_links(
     """
     started = time.monotonic()
     deadline = started + max_seconds
+    workers = min(4, max(1, int(workers)))
     timed_out = False
     by_seller_payers: dict[str, set[str]] = defaultdict(set)
     by_payer_sellers: dict[str, set[str]] = defaultdict(set)
@@ -398,16 +399,30 @@ def resolve_operator_test_links(
                         found[to].add(frm)
             return (cs, ce), prs, found, True
 
+        in_started = time.monotonic()
+        pre_stats = rpc.get_stats() if hasattr(rpc, "get_stats") else {"retries": 0, "errors": 0, "sleep_seconds": 0.0}
+        in_failed_chunks = 0
         with ThreadPoolExecutor(max_workers=workers) as ex:
             for (cs, ce), prs, found, completed in ex.map(_fetch_payer_in, jobs):
                 if not completed:
                     timed_out = True
+                    in_failed_chunks += 1
                     continue
                 for pr in prs:
                     rec = payer_inc_cache.setdefault(pr, {"ranges": [], "funders": []})
                     merged_f = set(rec.get("funders", [])) | found.get(pr, set())
                     rec["funders"] = sorted(merged_f)
                     rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
+        post_stats = rpc.get_stats() if hasattr(rpc, "get_stats") else {"retries": 0, "errors": 0, "sleep_seconds": 0.0}
+        in_elapsed = time.monotonic() - in_started
+        in_retries = int(post_stats.get("retries", 0)) - int(pre_stats.get("retries", 0))
+        in_errors = int(post_stats.get("errors", 0)) - int(pre_stats.get("errors", 0))
+        in_sleep = float(post_stats.get("sleep_seconds", 0.0)) - float(pre_stats.get("sleep_seconds", 0.0))
+        print(
+            f"[funding] Incoming scan finished in {in_elapsed:.1f}s "
+            f"(retries={in_retries}, rpc_errors={in_errors}, failed_chunks={in_failed_chunks}, sleep={in_sleep:.1f}s).",
+            flush=True,
+        )
 
     # Build in-memory maps
     pay_to_funded_map: dict[str, set[str]] = {
