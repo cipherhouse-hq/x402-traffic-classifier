@@ -254,6 +254,8 @@ export function classifyPayer(features, coveredUtcHours = 24, operatorTestReason
       confidence: 0.9,
       scores: { operator_test: 1.0, human: 0.0, agent: 0.0, script: 0.0 },
       reasons: [opReason],
+      supporting_signals: [opReason],
+      against_signals: [],
       wallet_type: features.wallet_type,
       non_x402_tx_count: features.non_x402_tx_count,
       payments: features.payments,
@@ -283,6 +285,10 @@ export function classifyPayer(features, coveredUtcHours = 24, operatorTestReason
       reasons: [
         `Insufficient sample (${features.payments} ${plural} <= 2; minimum ${MIN_PAYMENTS_FOR_CLASSIFICATION} required)`,
       ],
+      supporting_signals: [
+        `Insufficient sample (${features.payments} ${plural} <= 2; minimum ${MIN_PAYMENTS_FOR_CLASSIFICATION} required)`,
+      ],
+      against_signals: [],
       wallet_type: features.wallet_type,
       non_x402_tx_count: features.non_x402_tx_count,
       payments: features.payments,
@@ -304,94 +310,80 @@ export function classifyPayer(features, coveredUtcHours = 24, operatorTestReason
 
   const scores = { human: 1.0, agent: 1.0, script: 1.0 };
   const reasons = [];
+  const signalEntries = [];
+  const addSignal = (text, deltas, opts = {}) => {
+    for (const [k, v] of Object.entries(deltas)) {
+      scores[k] += v;
+    }
+    if (text) {
+      reasons.push(text);
+      signalEntries.push({ text, deltas, ...opts });
+    }
+  };
 
   // 1. Wallet type (bytecode)
   if (features.wallet_type === "smart_wallet") {
-    scores.human += 1.4;
-    scores.agent += 0.9;
-    reasons.push("Smart-contract wallet bytecode");
+    addSignal("Smart-contract wallet bytecode", { human: 1.4, agent: 0.9 }, { isWallet: true });
   } else if (features.wallet_type === "eip7702") {
-    scores.human += 0.8;
-    scores.agent += 1.1;
-    reasons.push("EIP-7702 delegated EOA");
+    addSignal("EIP-7702 delegated EOA", { human: 0.8, agent: 1.1 }, { isWallet: true });
   } else {
-    scores.script += 0.6;
-    scores.agent += 0.6;
+    addSignal(null, { script: 0.6, agent: 0.6 });
   }
 
   // 2. Non-x402 onchain activity (Base nonce)
   if (features.non_x402_tx_count >= 25) {
-    scores.human += 2.6;
-    reasons.push(`High non-x402 Base activity (nonce ${features.non_x402_tx_count})`);
+    addSignal(`High non-x402 Base activity (nonce ${features.non_x402_tx_count})`, { human: 2.6 }, { isHighNonce: true });
   } else if (features.non_x402_tx_count >= 5) {
-    scores.human += 1.3;
-    scores.agent += 0.5;
-    reasons.push(`Moderate non-x402 Base activity (nonce ${features.non_x402_tx_count})`);
+    addSignal(`Moderate non-x402 Base activity (nonce ${features.non_x402_tx_count})`, { human: 1.3, agent: 0.5 });
   } else if (features.non_x402_tx_count === 0 && features.payments >= 3) {
-    scores.script += 1.5;
-    scores.agent += 1.4;
-    reasons.push("Zero non-x402 Base nonce (dedicated x402 wallet)");
+    addSignal("Zero non-x402 Base nonce (dedicated x402 wallet)", { script: 1.5, agent: 1.4 });
   } else if (features.non_x402_tx_count <= 2 && features.payments >= 2) {
-    scores.agent += 1.0;
-    scores.script += 0.8;
-    reasons.push(`Minimal non-x402 activity (nonce ${features.non_x402_tx_count})`);
+    addSignal(`Minimal non-x402 activity (nonce ${features.non_x402_tx_count})`, { agent: 1.0, script: 0.8 });
   }
 
   // 3. Payment volume / repetition & cadence regularity
   if (features.payments >= 8 && features.gap_cv !== null && features.gap_cv <= 0.45) {
-    scores.script += 3.0;
-    reasons.push(`Mechanical cadence (gap CV=${features.gap_cv.toFixed(2)} over ${features.payments} txs)`);
+    addSignal(`Mechanical cadence (gap CV=${features.gap_cv.toFixed(2)} over ${features.payments} txs)`, { script: 3.0 });
   } else if (features.payments >= 4 && features.median_gap_sec !== null && features.median_gap_sec <= 90) {
-    scores.script += 2.4;
-    reasons.push(`Rapid automated burst (median gap ${Math.round(features.median_gap_sec)}s)`);
+    addSignal(`Rapid automated burst (median gap ${Math.round(features.median_gap_sec)}s)`, { script: 2.4 });
   } else if (features.payments >= 4 && features.median_gap_sec !== null && features.median_gap_sec <= 600) {
-    scores.agent += 1.6;
-    scores.script += 0.9;
-    reasons.push(`Task-paced cadence (median gap ${Math.round(features.median_gap_sec)}s)`);
+    addSignal(`Task-paced cadence (median gap ${Math.round(features.median_gap_sec)}s)`, { agent: 1.6, script: 0.9 });
   }
 
   // 4. Amount uniformity & micropayment profile
   if (features.payments >= 4 && features.amount_uniformity >= 0.85) {
     if (features.median_amount_usdc <= 0.05) {
-      scores.script += 2.2;
-      reasons.push(
-        `Uniform micropayments (uniformity=${features.amount_uniformity.toFixed(2)}, median=$${features.median_amount_usdc.toFixed(4)})`
+      addSignal(
+        `Uniform micropayments (uniformity=${features.amount_uniformity.toFixed(2)}, median=$${features.median_amount_usdc.toFixed(4)})`,
+        { script: 2.2 }
       );
     } else {
-      scores.script += 1.2;
-      scores.agent += 0.9;
-      reasons.push(`Repeated fixed amount (uniformity=${features.amount_uniformity.toFixed(2)})`);
+      addSignal(`Repeated fixed amount (uniformity=${features.amount_uniformity.toFixed(2)})`, { script: 1.2, agent: 0.9 });
     }
   } else if (features.payments >= 3 && features.amount_uniformity < 0.75) {
-    scores.agent += 1.5;
-    scores.human += 0.5;
-    reasons.push(`Varied payment amounts (uniformity=${features.amount_uniformity.toFixed(2)})`);
+    addSignal(`Varied payment amounts (uniformity=${features.amount_uniformity.toFixed(2)})`, { agent: 1.5, human: 0.5 });
   }
 
   if (features.median_amount_usdc >= 1.0) {
-    scores.human += 1.3;
-    reasons.push(`Higher ticket size (median $${features.median_amount_usdc.toFixed(2)})`);
+    addSignal(`Higher ticket size (median $${features.median_amount_usdc.toFixed(2)})`, { human: 1.3 });
   } else if (features.median_amount_usdc <= 0.01 && features.payments >= 3) {
-    scores.script += 1.0;
-    scores.agent += 0.7;
+    addSignal(null, { script: 1.0, agent: 0.7 });
   }
 
   // 5. Counterparty (payTo) diversity
   const mostlySharedPayto = features.shared_payto_spend_share > SHARED_PAYTO_SPEND_THRESHOLD;
   if (features.unique_pay_to >= 3) {
-    scores.agent += 2.4;
-    reasons.push(`Multi-endpoint API consumer (${features.unique_pay_to} unique payTo)`);
+    addSignal(`Multi-endpoint API consumer (${features.unique_pay_to} unique payTo)`, { agent: 2.4 });
   } else if (features.unique_pay_to === 2 && features.payments >= 3) {
-    scores.agent += 1.2;
-    reasons.push("Pays across 2 distinct endpoints");
+    addSignal("Pays across 2 distinct endpoints", { agent: 1.2 });
   } else if (features.unique_pay_to === 1 && features.payments >= 6) {
     if (mostlySharedPayto) {
-      reasons.push(
-        `Shared multi-agent payTo (${Math.round(features.shared_payto_spend_share * 100)}% spend; low payTo count neutralized)`
+      addSignal(
+        `Shared multi-agent payTo (${Math.round(features.shared_payto_spend_share * 100)}% spend; low payTo count neutralized)`,
+        {}
       );
     } else {
-      scores.script += 2.1;
-      reasons.push(`Single-endpoint loop (${features.payments} txs to 1 payTo)`);
+      addSignal(`Single-endpoint loop (${features.payments} txs to 1 payTo)`, { script: 2.1 });
     }
   }
 
@@ -403,25 +395,21 @@ export function classifyPayer(features, coveredUtcHours = 24, operatorTestReason
   const hourRatio = Math.min(1.0, features.distinct_utc_hours / coveredHours);
 
   if (features.distinct_utc_hours >= highHourThresh && features.payments >= HOUR_SPREAD_MIN_PAYMENTS) {
-    scores.script += 1.6;
-    scores.agent += 1.2;
-    reasons.push(
-      `24/7 operation (${features.distinct_utc_hours}/${coveredHours} sampled UTC hours, ${Math.round(hourRatio * 100)}%)`
+    addSignal(
+      `24/7 operation (${features.distinct_utc_hours}/${coveredHours} sampled UTC hours, ${Math.round(hourRatio * 100)}%)`,
+      { script: 1.6, agent: 1.2 }
     );
   } else if (features.distinct_utc_hours >= modHourThresh && features.payments >= 10) {
-    scores.agent += 0.9;
-    scores.script += 0.7;
+    addSignal(null, { agent: 0.9, script: 0.7 });
   } else if (features.distinct_utc_hours <= lowHourThresh && features.payments <= 5) {
-    scores.human += 0.6;
+    addSignal(null, { human: 0.6 });
   }
 
   // 7. Dependent-call proxy + timing/amount/payTo variance
   if (features.dependent_call_bursts >= 2) {
-    scores.agent += 2.0;
-    reasons.push(`Dependent-call proxy (${features.dependent_call_bursts} search-then-detail bursts)`);
+    addSignal(`Dependent-call proxy (${features.dependent_call_bursts} search-then-detail bursts)`, { agent: 2.0 });
   } else if (features.dependent_call_bursts === 1) {
-    scores.agent += 1.4;
-    reasons.push("Dependent-call proxy (1 search-then-detail burst)");
+    addSignal("Dependent-call proxy (1 search-then-detail burst)", { agent: 1.4 });
   }
 
   const hasRegularTiming =
@@ -429,14 +417,15 @@ export function classifyPayer(features, coveredUtcHours = 24, operatorTestReason
     (features.hour_concentration >= 0.70 && features.distinct_utc_days >= 2 && features.payments >= 3);
 
   if (hasRegularTiming && features.amount_cv <= 0.05 && features.unique_pay_to === 1 && !mostlySharedPayto) {
-    scores.script += 1.6;
     if (features.hour_concentration >= 0.70 && features.distinct_utc_days >= 2) {
-      reasons.push(
-        `Cron-like hour concentration (${Math.round(features.hour_concentration * 100)}% in 1 UTC hour across ${features.distinct_utc_days}d, amount CV=${features.amount_cv.toFixed(2)})`
+      addSignal(
+        `Cron-like hour concentration (${Math.round(features.hour_concentration * 100)}% in 1 UTC hour across ${features.distinct_utc_days}d, amount CV=${features.amount_cv.toFixed(2)})`,
+        { script: 1.6 }
       );
     } else {
-      reasons.push(
-        `Regular fixed-amount single-payTo cadence (gap CV=${features.gap_cv.toFixed(2)}, amount CV=${features.amount_cv.toFixed(2)})`
+      addSignal(
+        `Regular fixed-amount single-payTo cadence (gap CV=${features.gap_cv.toFixed(2)}, amount CV=${features.amount_cv.toFixed(2)})`,
+        { script: 1.6 }
       );
     }
   } else if (
@@ -444,9 +433,9 @@ export function classifyPayer(features, coveredUtcHours = 24, operatorTestReason
     (features.dependent_call_bursts >= 1 ||
       (features.unique_pay_to >= 2 && features.non_x402_tx_count < 25 && features.median_amount_usdc < 1.0))
   ) {
-    scores.agent += 1.5;
-    reasons.push(
-      `Varied amounts & endpoint/dependent calls (amount CV=${features.amount_cv.toFixed(2)}, ${features.unique_pay_to} payTo)`
+    addSignal(
+      `Varied amounts & endpoint/dependent calls (amount CV=${features.amount_cv.toFixed(2)}, ${features.unique_pay_to} payTo)`,
+      { agent: 1.5 }
     );
   }
 
@@ -461,12 +450,34 @@ export function classifyPayer(features, coveredUtcHours = 24, operatorTestReason
   const rawConf = (0.35 + 0.55 * margin + 0.15 * share) * sampleFactor;
   const confidence = roundN(Math.max(0.35, Math.min(0.95, rawConf)), 2);
 
+  const supporting = [];
+  const against = [];
+  for (const entry of signalEntries) {
+    if (entry.isWallet || entry.isHighNonce) continue;
+    const wDelta = entry.deltas[winner] || 0;
+    const maxOther = Math.max(
+      ...Object.entries(entry.deltas)
+        .filter(([k]) => k !== winner)
+        .map(([, v]) => v),
+      0
+    );
+    if (wDelta > 0 && wDelta >= maxOther) {
+      supporting.push({ text: entry.text, weight: wDelta });
+    } else if (maxOther > wDelta) {
+      against.push({ text: entry.text, weight: maxOther - wDelta });
+    }
+  }
+  supporting.sort((a, b) => b.weight - a.weight);
+  against.sort((a, b) => b.weight - a.weight);
+
   return {
     address: features.address,
     class: winner,
     confidence,
     scores: Object.fromEntries(Object.entries(scores).map(([k, v]) => [k, roundN(v, 2)])),
     reasons: reasons.slice(0, 6),
+    supporting_signals: supporting.map((s) => s.text),
+    against_signals: against.map((s) => s.text),
     wallet_type: features.wallet_type,
     non_x402_tx_count: features.non_x402_tx_count,
     payments: features.payments,

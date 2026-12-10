@@ -370,3 +370,42 @@ test("aggregateLookupResult uses H=24 UTC hours so short capped windows do not f
     "Should not fire 24/7 operation on 1 UTC hour in a capped window"
   );
 });
+
+test("classifyPayer emits deciding supporting_signals and against_signals from actual decision path", () => {
+  // High nonce + higher ticket size -> human, but repeated fixed amount -> points against (script)
+  const feat = extractPayerFeatures({
+    address: "0x1111222233334444555566667777888899990000",
+    settlements: Array.from({ length: 4 }, (_, i) => ({
+      block_number: 100 + i * 1000,
+      timestamp: BASE_TS + i * 5000,
+      pay_to: PAY_TO_A,
+      amount_usdc: 2.5,
+      facilitator: "Coinbase CDP",
+    })),
+    walletCode: "0xef0100123456789012345678901234567890123456",
+    nonX402TxCount: 1500,
+    sharedPaytoAddresses: SHARED_PAYTO_ADDRESSES,
+  });
+  const res = classifyPayer(feat, 24, null);
+  assert.equal(res.class, "human");
+  assert.equal(res.supporting_signals.some((s) => s.includes("Higher ticket size")), true);
+  assert.equal(res.supporting_signals.some((s) => s.includes("High non-x402 Base activity")), false);
+  assert.equal(res.supporting_signals.some((s) => s.includes("EIP-7702")), false);
+  assert.equal(res.against_signals.some((s) => s.includes("Repeated fixed amount")), true);
+
+  // Wallet with only low-weight / no-reason tiebreaker -> empty supporting/against ("mixed signals")
+  const mixedFeat = extractPayerFeatures({
+    address: "0x2222333344445555666677778888999900001111",
+    settlements: [
+      { block_number: 100, timestamp: BASE_TS, pay_to: PAY_TO_A, amount_usdc: 0.2, facilitator: "Coinbase CDP" },
+      { block_number: 5000, timestamp: BASE_TS + 4000, pay_to: PAY_TO_A, amount_usdc: 0.2, facilitator: "Coinbase CDP" },
+      { block_number: 9000, timestamp: BASE_TS + 8000, pay_to: PAY_TO_A, amount_usdc: 0.2, facilitator: "Coinbase CDP" },
+    ],
+    walletCode: "0x",
+    nonX402TxCount: 3,
+    sharedPaytoAddresses: SHARED_PAYTO_ADDRESSES,
+  });
+  const mixedRes = classifyPayer(mixedFeat, 24, null);
+  assert.equal(mixedRes.supporting_signals.length, 0);
+  assert.equal(mixedRes.against_signals.length, 0);
+});

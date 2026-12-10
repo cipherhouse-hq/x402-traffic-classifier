@@ -14,11 +14,25 @@ const form = document.getElementById("lookupForm");
 const input = document.getElementById("addressInput");
 const submitBtn = document.getElementById("lookupSubmit");
 const validationMsg = document.getElementById("validationMsg");
+const emptySkeleton = document.getElementById("emptySkeleton");
 
 const loadingState = document.getElementById("loadingState");
 const loadingMessage = document.getElementById("loadingMessage");
 const loadingMeta = document.getElementById("loadingMeta");
 const loadingBar = document.getElementById("loadingBar");
+
+const rankingSeedBar = document.getElementById("rankingSeedBar");
+const rankingSeedLabel = document.getElementById("rankingSeedLabel");
+const partialLblSettlements = document.getElementById("partialLblSettlements");
+const partialSettlements = document.getElementById("partialSettlements");
+const partialSubSettlements = document.getElementById("partialSubSettlements");
+const partialUsdc = document.getElementById("partialUsdc");
+const partialSubUsdc = document.getElementById("partialSubUsdc");
+const partialLblPayers = document.getElementById("partialLblPayers");
+const partialPayers = document.getElementById("partialPayers");
+const partialSubPayers = document.getElementById("partialSubPayers");
+const partialTopShare = document.getElementById("partialTopShare");
+const partialSubTop = document.getElementById("partialSubTop");
 
 const emptyState = document.getElementById("emptyState");
 const emptyMeta = document.getElementById("emptyMeta");
@@ -43,6 +57,34 @@ const mixSubtitle = document.getElementById("mixSubtitle");
 const tableSubtitle = document.getElementById("tableSubtitle");
 const payersTableBody = document.getElementById("payersTableBody");
 const payersTableWrap = document.getElementById("payersTableWrap");
+
+let sellersIndexPromise = null;
+
+function getSellersIndex() {
+  if (!sellersIndexPromise) {
+    sellersIndexPromise = fetch("/data/sellers.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.sellers)) return null;
+        const map = new Map();
+        for (const s of data.sellers) {
+          if (s && s.pay_to) map.set(String(s.pay_to).toLowerCase(), s);
+        }
+        const generatedAt = data.meta?.generated_at || null;
+        return { map, generatedAt };
+      })
+      .catch(() => null);
+  }
+  return sellersIndexPromise;
+}
+
+function formatShortDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
 
 function esc(s) {
   return String(s ?? "")
@@ -84,6 +126,7 @@ function clearValidation() {
 }
 
 function hideAllStates() {
+  if (emptySkeleton) emptySkeleton.hidden = true;
   loadingState.hidden = true;
   emptyState.hidden = true;
   errorState.hidden = true;
@@ -121,8 +164,6 @@ function updateScrollShadow() {
   payersTableWrap.classList.toggle("is-scrolled-end", maxScroll <= 2 || payersTableWrap.scrollLeft >= maxScroll - 2);
 }
 
-const WALLET_ONLY_SIGNALS = new Set(["EIP-7702 delegated EOA", "Smart-contract wallet bytecode"]);
-
 function formatHumanWindow(firstTs, lastTs) {
   if (!firstTs || !lastTs) return { windowText: "—", spanText: "" };
   const d1 = new Date(firstTs * 1000);
@@ -149,11 +190,52 @@ function formatHumanWindow(firstTs, lastTs) {
   return { windowText: `${rangeStr}, ${spanText}`, spanText };
 }
 
-function pickPrimarySignals(reasons) {
-  const list = Array.isArray(reasons) ? reasons : [];
-  const behavioral = list.filter((r) => !WALLET_ONLY_SIGNALS.has(r));
-  const chosen = behavioral.length > 0 ? behavioral.slice(0, 2) : [];
-  return chosen.length > 0 ? chosen.join(" · ") : "—";
+function renderWhyLabelHtml(payer, inkVar) {
+  const sup = Array.isArray(payer.supporting_signals) ? payer.supporting_signals : [];
+  const ag = Array.isArray(payer.against_signals) ? payer.against_signals : [];
+  if (sup.length === 0 && ag.length === 0) {
+    return '<span class="lookup-why-muted">mixed signals</span>';
+  }
+  const parts = [];
+  if (sup.length > 0) {
+    parts.push(`<span style="color: ${inkVar}">${esc(sup.slice(0, 2).join(" · "))}</span>`);
+  }
+  if (ag.length > 0) {
+    const prefix = sup.length > 0 ? " · against: " : "against: ";
+    parts.push(`<span class="lookup-why-muted">${esc(prefix + ag.slice(0, 1).join(" · "))}</span>`);
+  }
+  return parts.join("");
+}
+
+function seedLoadingFromRanking(normAddr, sellersIdx) {
+  const seller = sellersIdx?.map?.get(normAddr);
+  if (seller) {
+    const dateLabel = formatShortDate(sellersIdx.generatedAt) || "latest";
+    rankingSeedBar.hidden = false;
+    rankingSeedLabel.textContent = `${seller.name ? `${seller.name} · ` : ""}from the ${dateLabel} ranking (1.17% sample) — live full scan running`;
+    partialLblSettlements.textContent = "Sampled settlements";
+    partialSettlements.textContent = fmtInt(seller.settlements);
+    partialSubSettlements.textContent = `from the ${dateLabel} ranking`;
+    partialUsdc.textContent = fmtUsd(seller.usdc_volume);
+    partialSubUsdc.textContent = `from the ${dateLabel} ranking`;
+    partialLblPayers.textContent = "Sampled payers";
+    partialPayers.textContent = fmtInt(seller.distinct_payers);
+    partialSubPayers.textContent = `from the ${dateLabel} ranking`;
+    partialTopShare.textContent = fmtPct(seller.top_payer_share);
+    partialSubTop.textContent = seller.top_payer ? `${shortAddr(seller.top_payer)} (ranking)` : `from the ${dateLabel} ranking`;
+  } else {
+    rankingSeedBar.hidden = true;
+    partialLblSettlements.textContent = "USDC transfers";
+    partialSettlements.textContent = "0";
+    partialSubSettlements.textContent = "partial";
+    partialUsdc.textContent = "$0.00";
+    partialSubUsdc.textContent = "partial";
+    partialLblPayers.textContent = "Unique senders";
+    partialPayers.textContent = "0";
+    partialSubPayers.textContent = "partial";
+    partialTopShare.textContent = "—";
+    partialSubTop.textContent = "pending scan";
+  }
 }
 
 function renderResults(res) {
@@ -183,11 +265,8 @@ function renderResults(res) {
     kpiTopPayer.textContent = "—";
   }
 
-  // Mix bar & legend grid
-  const useClassified = res.classified_payers > 0;
-  mixSubtitle.textContent = useClassified
-    ? "Shares across classified payers (excluding insufficient data)"
-    : "All observed payers have <= 2 settlements (insufficient data)";
+  // Mix bar & compact rows: single denominator = all payers in the window
+  mixSubtitle.textContent = `Share of all ${fmtInt(res.unique_payers)} payers in the window`;
 
   mixBar.innerHTML = CLASS_ORDER.map((cls) => {
     const count = res.payer_counts[cls] || 0;
@@ -201,21 +280,16 @@ function renderResults(res) {
   mixGrid.innerHTML = CLASS_ORDER.map((cls) => {
     const meta = CLASS_META[cls];
     const count = res.payer_counts[cls] || 0;
-    const shareText =
-      cls === "insufficient_data"
-        ? `${fmtPct(res.payer_shares_all[cls])} of all`
-        : useClassified
-          ? `${fmtPct(res.payer_shares_classified[cls])} classified`
-          : "0.0%";
-    return `<div class="lookup-mix-item">
-      <div class="lookup-mix-head">
-        <span class="lookup-swatch" style="background: ${meta.colorVar}"></span>
-        <span class="lookup-mix-name" style="color: ${meta.inkVar}">${esc(meta.label)}</span>
-      </div>
-      <div class="lookup-mix-vals num">
-        <strong>${fmtInt(count)}</strong>
-        <span class="lookup-mix-share">${esc(shareText)}</span>
-      </div>
+    const shareText = fmtPct(res.payer_shares_all[cls]);
+    const isZero = count === 0;
+    const rowCls = isZero ? "lookup-mix-row is-zero" : "lookup-mix-row";
+    const swatchCls = cls === "insufficient_data" ? "lookup-swatch is-insuff" : "lookup-swatch";
+    const labelColor = isZero ? "var(--ink-muted)" : meta.inkVar;
+    return `<div class="${rowCls}">
+      <span class="${swatchCls}" style="background: ${meta.colorVar}"></span>
+      <span class="lookup-mix-name" style="color: ${labelColor}">${esc(meta.label)}</span>
+      <span class="lookup-mix-count num">${fmtInt(count)}</span>
+      <span class="lookup-mix-share num">${esc(shareText)}</span>
     </div>`;
   }).join("");
 
@@ -224,7 +298,7 @@ function renderResults(res) {
   payersTableBody.innerHTML = res.payers
     .map((p) => {
       const meta = CLASS_META[p.class] || CLASS_META.insufficient_data;
-      const reason = pickPrimarySignals(p.reasons);
+      const whyHtml = renderWhyLabelHtml(p, meta.inkVar);
       const rowCls = p.class === "insufficient_data" ? ' class="row-muted"' : "";
       return `<tr${rowCls}>
         <th scope="row" class="sticky-col">
@@ -238,7 +312,7 @@ function renderResults(res) {
         <td class="num">${fmtUsd(p.usdc_volume)}</td>
         <td class="num">${fmtInt(p.non_x402_tx_count)}</td>
         <td>${esc(p.wallet_type)}</td>
-        <td class="lookup-reason">${esc(reason)}</td>
+        <td class="lookup-reason">${whyHtml}</td>
       </tr>`;
     })
     .join("");
@@ -273,15 +347,28 @@ async function runLookup(rawAddr) {
   loadingBar.style.width = "5%";
   submitBtn.disabled = true;
 
+  const sellersIdx = await getSellersIndex();
+  seedLoadingFromRanking(norm, sellersIdx);
+
   recordLookupMetric();
 
   try {
     const res = await lookupPayToAddress(norm, {
-      onProgress: ({ message, pct }) => {
+      onProgress: ({ message, pct, partial }) => {
         if (message) loadingMessage.textContent = message;
         if (typeof pct === "number") {
           loadingMeta.textContent = `${pct}%`;
           loadingBar.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+        }
+        if (partial) {
+          partialLblSettlements.textContent = "USDC transfers";
+          partialSettlements.textContent = fmtInt(partial.transfersCount);
+          partialSubSettlements.textContent = "partial";
+          partialUsdc.textContent = fmtUsd(partial.usdcSoFar);
+          partialSubUsdc.textContent = "partial";
+          partialLblPayers.textContent = "Unique senders";
+          partialPayers.textContent = fmtInt(partial.uniquePayersSoFar);
+          partialSubPayers.textContent = "partial";
         }
       },
     });
@@ -305,6 +392,14 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   runLookup(input.value);
 });
+
+for (const chip of document.querySelectorAll("[data-example-addr]")) {
+  chip.addEventListener("click", () => {
+    const addr = chip.getAttribute("data-example-addr");
+    input.value = addr;
+    runLookup(addr);
+  });
+}
 
 copyShareBtn.addEventListener("click", () => {
   copyWithConfirm(window.location.href, copyShareBtn, "Copy link");

@@ -409,10 +409,11 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
 
   const t0 = Date.now();
   const rpc = new RpcClient(rpcUrl, fetchFn);
-  const emit = (msg, pct = null) => {
-    if (typeof onProgress === "function") onProgress({ message: msg, pct, requests: rpc.requestCount });
+  const emit = (msg, pct = null, extra = {}) => {
+    if (typeof onProgress === "function") {
+      onProgress({ message: msg, pct, requests: rpc.requestCount, elapsedMs: Date.now() - t0, ...extra });
+    }
   };
-  const fmtM = (b) => (b >= 1_000_000 ? `${(b / 1_000_000).toFixed(1)}M` : `${Math.round(b / 1000)}k`);
 
   emit("Checking latest Base block…", 5);
   const latestHex = await rpc.single("eth_blockNumber", []);
@@ -430,13 +431,15 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   }
 
   const allTransfers = [];
+  let runningUsdc = 0;
+  const runningPayers = new Set();
   let scannedFromBlock = latestBlock;
   let hitTransferCap = false;
 
   // Probe the most recent 50k chunk first to avoid huge multi-chunk payloads on mega-sellers
   if (chunks.length > 0) {
     const [f0, t0b] = chunks[0];
-    emit(`Scanning recent blocks (${f0.toLocaleString()}–${t0b.toLocaleString()})…`, 15);
+    emit(`Scanning 0 of ${lookbackDaysLabel} days…`, 15, { scannedDays: 0, totalDays: lookbackDaysLabel });
     const probeLogs = await rpc.single("eth_getLogs", [
       {
         address: USDC_BASE,
@@ -448,8 +451,17 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     scannedFromBlock = f0;
     for (const log of probeLogs || []) {
       const tr = parseTransferLog(log);
-      if (tr) allTransfers.push(tr);
+      if (tr) {
+        allTransfers.push(tr);
+        runningUsdc += tr.amount_usdc;
+        runningPayers.add(tr.payer);
+      }
     }
+    emit(`Scanned 1 of ${lookbackDaysLabel} days · ${allTransfers.length.toLocaleString()} transfers`, 18, {
+      scannedDays: 1,
+      totalDays: lookbackDaysLabel,
+      partial: { transfersCount: allTransfers.length, usdcSoFar: runningUsdc, uniquePayersSoFar: runningPayers.size },
+    });
     if (allTransfers.length >= maxSettlements) {
       hitTransferCap = true;
     }
@@ -494,17 +506,27 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
           const logs = resArr[k] || [];
           for (const log of logs) {
             const tr = parseTransferLog(log);
-            if (tr) allTransfers.push(tr);
+            if (tr) {
+              allTransfers.push(tr);
+              runningUsdc += tr.amount_usdc;
+              runningPayers.add(tr.payer);
+            }
           }
         }
       }
       doneGroups += wave.length;
       const scannedBlocks = Math.min(totalLookback, latestBlock - scannedFromBlock + 1);
+      const scannedDays = Math.min(lookbackDaysLabel, Math.max(1, Math.round(scannedBlocks / BLOCKS_PER_DAY)));
       const pct = 15 + Math.round((doneGroups / batchGroups.length) * 35);
-      emit(
-        `Scanned ${fmtM(scannedBlocks)} / ${fmtM(totalLookback)} blocks (${lookbackDaysLabel}d) · ${allTransfers.length.toLocaleString()} USDC transfers found`,
-        pct
-      );
+      const elapsedSec = (Date.now() - t0) / 1000;
+      const frac = doneGroups / batchGroups.length;
+      const estLeftSec = frac > 0.05 ? Math.max(1, Math.round((elapsedSec / frac) * (1 - frac) + 12)) : null;
+      const etaTxt = estLeftSec ? ` · ~${estLeftSec} s left` : "";
+      emit(`Scanned ${scannedDays} of ${lookbackDaysLabel} days${etaTxt}`, pct, {
+        scannedDays,
+        totalDays: lookbackDaysLabel,
+        partial: { transfersCount: allTransfers.length, usdcSoFar: runningUsdc, uniquePayersSoFar: runningPayers.size },
+      });
       if (allTransfers.length >= maxSettlements) {
         hitTransferCap = true;
         break;

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body>
+<body class="lookup-page">
   <header class="site-header">
     <div class="container topbar">
       <div class="topbar-left">
@@ -61,17 +61,81 @@
         <button type="submit" class="btn-primary lookup-submit" id="lookupSubmit">Scan address</button>
         <button type="button" class="copy-addr-btn lookup-share-btn" id="copyShareBtn" aria-label="Copy shareable lookup link" hidden>Copy link</button>
       </form>
+      <p class="lookup-wait-hint" id="waitHint">Busy sellers take about a minute. The scan runs in your browser and reads public Base data only.</p>
+      <div class="lookup-examples" id="examplesRow">
+        <span class="lookup-examples-label">Try an example:</span>
+        <button type="button" class="lookup-example-chip" data-example-addr="0x2588c78ddb0015f033fba8485beeae8e9a05db63">
+          <span class="mono">0x2588…db63</span> <span class="lookup-example-time">~1.5 min</span>
+        </button>
+        <button type="button" class="lookup-example-chip" data-example-addr="0x7284d41b5b852f2bd4c99bdf95043d84452d299c">
+          <span>AX1</span> <span class="mono">0x7284…299c</span> <span class="lookup-example-time">~7 s</span>
+        </button>
+      </div>
       <p class="lookup-validation" id="validationMsg" role="alert" hidden></p>
     </section>
 
-    <section class="lookup-state" id="loadingState" aria-live="polite" hidden>
+    <section class="lookup-skeleton" id="emptySkeleton" aria-hidden="true">
+      <div class="dashboard-frame">
+        <div class="stats-strip cols-4">
+          <div class="stat-cell">
+            <div class="skel-bar skel-sm"></div>
+            <div class="skel-bar skel-lg"></div>
+            <div class="skel-bar skel-md"></div>
+          </div>
+          <div class="stat-cell">
+            <div class="skel-bar skel-sm"></div>
+            <div class="skel-bar skel-lg"></div>
+            <div class="skel-bar skel-md"></div>
+          </div>
+          <div class="stat-cell">
+            <div class="skel-bar skel-sm"></div>
+            <div class="skel-bar skel-lg"></div>
+            <div class="skel-bar skel-md"></div>
+          </div>
+          <div class="stat-cell">
+            <div class="skel-bar skel-sm"></div>
+            <div class="skel-bar skel-lg"></div>
+            <div class="skel-bar skel-md"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lookup-loading" id="loadingState" aria-live="polite" hidden>
       <div class="lookup-progress-head">
         <span id="loadingMessage">Checking latest Base block…</span>
-        <span class="mono num" id="loadingMeta">0%</span>
+        <span class="mono num" id="loadingMeta">5%</span>
       </div>
       <div class="lookup-progress-track" aria-hidden="true">
         <div class="lookup-progress-fill" id="loadingBar" style="width: 5%"></div>
       </div>
+      <section class="dashboard-frame lookup-partial-frame" id="partialFrame" aria-label="Live scan progress">
+        <div class="lookup-result-bar" id="rankingSeedBar" hidden>
+          <div class="lookup-window" id="rankingSeedLabel"></div>
+        </div>
+        <div class="stats-strip cols-4">
+          <div class="stat-cell">
+            <div class="stat-label" id="partialLblSettlements">USDC transfers</div>
+            <div class="stat-line"><span class="stat-value" id="partialSettlements">0</span></div>
+            <div class="stat-sub" id="partialSubSettlements">partial</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label" id="partialLblUsdc">USDC total</div>
+            <div class="stat-line"><span class="stat-value" id="partialUsdc">$0.00</span></div>
+            <div class="stat-sub" id="partialSubUsdc">partial</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label" id="partialLblPayers">Unique senders</div>
+            <div class="stat-line"><span class="stat-value" id="partialPayers">0</span></div>
+            <div class="stat-sub" id="partialSubPayers">partial</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label" id="partialLblTop">Top-payer share</div>
+            <div class="stat-line"><span class="stat-value" id="partialTopShare">—</span></div>
+            <div class="stat-sub" id="partialSubTop">pending scan</div>
+          </div>
+        </div>
+      </section>
     </section>
 
     <section class="lookup-state lookup-empty" id="emptyState" hidden>
@@ -117,11 +181,11 @@
         <div class="section-head">
           <div>
             <h2>Payer mix</h2>
-            <p class="section-sub" id="mixSubtitle">Shares across classified payers (excluding insufficient data)</p>
+            <p class="section-sub" id="mixSubtitle">Share of all 0 payers in the window</p>
           </div>
         </div>
         <div class="lookup-mix-bar" id="mixBar" role="img" aria-label="Payer class distribution"></div>
-        <div class="lookup-mix-grid" id="mixGrid"></div>
+        <div class="lookup-mix-rows" id="mixGrid"></div>
       </section>
 
       <section class="data-section" aria-label="Payers table">
@@ -141,7 +205,7 @@
                 <th scope="col" class="num">USDC</th>
                 <th scope="col" class="num">Nonce</th>
                 <th scope="col">Wallet</th>
-                <th scope="col">Primary signal</th>
+                <th scope="col">Why this label</th>
               </tr>
             </thead>
             <tbody id="payersTableBody"></tbody>
