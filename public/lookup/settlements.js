@@ -1,0 +1,735 @@
+import {
+  ALL_CLASSES,
+  HIGH_NONCE_FUNDER_CUTOFF,
+  MAX_PAYTO_OUTGOING_RECIPIENTS,
+  USDC_BASE,
+  ZERO_ADDRESS,
+  classifyPayer,
+  computeTopPayerStats,
+  evaluateOperatorTest,
+  extractPayerFeatures,
+} from "./classifier.js";
+import { FACILITATOR_MAP, SHARED_PAYTO_ADDRESSES } from "./registry.js";
+
+export const DEFAULT_RPC_URL = "https://base-rpc.publicnode.com";
+export const TOPIC_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+export const TOPIC_AUTHORIZATION_USED = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
+
+export const EIP3009_SELECTORS = {
+  "0xe3ee160e": "transferWithAuthorization",
+  "0xcf092995": "transferWithAuthorization_bytes",
+  "0xef55bec6": "receiveWithAuthorization",
+  "0x88b7ab63": "receiveWithAuthorization_bytes",
+};
+
+export const CHUNK_BLOCKS = 50000;
+export const LOG_BATCH_CHUNKS = 15;
+export const TX_BATCH_SIZE = 150;
+export const PROFILE_BATCH_SIZE = 75;
+export const MAX_TRACE_BLOCKS = 1500000; // ~3.5 days at 0.2s/block for bounded operator-test funding trace
+export const LOOKBACK_DAYS = 30;
+export const BLOCKS_PER_DAY = 432000; // Base 0.2s blocks
+export const DEFAULT_LOOKBACK_BLOCKS = LOOKBACK_DAYS * BLOCKS_PER_DAY;
+export const MAX_SETTLEMENTS = 5000;
+export const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+export class LookupError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export function isValidBaseAddress(raw) {
+  return typeof raw === "string" && /^0x[a-fA-F0-9]{40}$/.test(raw.trim());
+}
+
+export function normalizeAddress(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  let s = raw.trim().toLowerCase();
+  if (s.startsWith("0x")) s = s.slice(2);
+  if (s.length === 64) s = s.slice(-40);
+  if (s.length !== 40 || !/^[a-f0-9]{40}$/.test(s)) return "";
+  return "0x" + s;
+}
+
+export function padAddressTopic(addr) {
+  const clean = normalizeAddress(addr).slice(2);
+  return "0x" + "0".repeat(24) + clean;
+}
+
+export function decodeEip3009Calldata(txInput) {
+  if (!txInput || typeof txInput !== "string" || !txInput.startsWith("0x")) return null;
+  const selector = txInput.slice(0, 10).toLowerCase();
+  const method = EIP3009_SELECTORS[selector];
+  if (!method) return null;
+  const hexBody = txInput.slice(10);
+  if (hexBody.length < 192) return null;
+  const payer = normalizeAddress("0x" + hexBody.slice(0, 64));
+  const payTo = normalizeAddress("0x" + hexBody.slice(64, 128));
+  const rawValue = BigInt("0x" + hexBody.slice(128, 192));
+  if (!payer || !payTo) return null;
+  return {
+    method,
+    payer,
+    pay_to: payTo,
+    amount_usdc: Number(rawValue) / 1_000_000,
+  };
+}
+
+export function matchFacilitator(txFrom, txTo, facilitatorMap = FACILITATOR_MAP) {
+  const frm = normalizeAddress(txFrom);
+  if (frm && facilitatorMap[frm]) return { name: facilitatorMap[frm], address: frm };
+  const to = normalizeAddress(txTo);
+  if (to && facilitatorMap[to]) return { name: facilitatorMap[to], address: to };
+  return null;
+}
+
+export function hasAuthorizationUsedForPayer(receipt, expectedPayer, usdcAddress = USDC_BASE) {
+  if (!receipt || !Array.isArray(receipt.logs)) return false;
+  const targetUsdc = normalizeAddress(usdcAddress);
+  const targetPayer = normalizeAddress(expectedPayer);
+  for (const log of receipt.logs) {
+    if (normalizeAddress(log.address) !== targetUsdc) continue;
+    const topics = log.topics || [];
+    if (topics.length < 3) continue;
+    if (String(topics[0] || "").toLowerCase() !== TOPIC_AUTHORIZATION_USED) continue;
+    if (normalizeAddress(topics[1]) === targetPayer) return true;
+  }
+  return false;
+}
+
+export function parseTransferLog(log, usdcAddress = USDC_BASE) {
+  if (!log || normalizeAddress(log.address) !== normalizeAddress(usdcAddress)) return null;
+  const topics = log.topics || [];
+  if (topics.length < 3 || String(topics[0] || "").toLowerCase() !== TOPIC_TRANSFER) return null;
+  const from = normalizeAddress(topics[1]);
+  const to = normalizeAddress(topics[2]);
+  if (!from || !to) return null;
+  const rawVal = BigInt(log.data && log.data !== "0x" ? log.data : "0x0");
+  const amountUsdc = Number(rawVal) / 1_000_000;
+  const blockNumber = typeof log.blockNumber === "string" ? parseInt(log.blockNumber, 16) : Number(log.blockNumber || 0);
+  const blockTimestamp =
+    log.blockTimestamp !== undefined && log.blockTimestamp !== null
+      ? typeof log.blockTimestamp === "string"
+        ? parseInt(log.blockTimestamp, 16)
+        : Number(log.blockTimestamp)
+      : null;
+  return {
+    tx_hash: String(log.transactionHash || "").toLowerCase(),
+    block_number: blockNumber,
+    timestamp: blockTimestamp,
+    payer: from,
+    pay_to: to,
+    amount_usdc: Math.round(amountUsdc * 1_000_000) / 1_000_000,
+    log_index: typeof log.logIndex === "string" ? parseInt(log.logIndex, 16) : Number(log.logIndex || 0),
+  };
+}
+
+export function filterAndBuildSettlements({
+  transfers,
+  txByHash,
+  receiptByHash,
+  facilitatorMap = FACILITATOR_MAP,
+  usdcAddress = USDC_BASE,
+}) {
+  const out = [];
+  const seen = new Set();
+  for (const tr of transfers) {
+    if (!tr || tr.amount_usdc <= 0 || !tr.timestamp) continue;
+    const tx = txByHash.get(tr.tx_hash);
+    if (!tx) continue;
+    const fac = matchFacilitator(tx.from, tx.to, facilitatorMap);
+    if (!fac) continue;
+
+    let method = null;
+    if (normalizeAddress(tx.to) === normalizeAddress(usdcAddress)) {
+      const decoded = decodeEip3009Calldata(tx.input);
+      if (!decoded || decoded.payer !== tr.payer || decoded.amount_usdc <= 0) continue;
+      method = decoded.method;
+    } else {
+      const receipt = receiptByHash.get(tr.tx_hash);
+      if (!hasAuthorizationUsedForPayer(receipt, tr.payer, usdcAddress)) continue;
+      method = "proxy_eip3009";
+    }
+
+    const dedupKey = `${tr.tx_hash}:${tr.payer}:${tr.pay_to}:${tr.amount_usdc}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+
+    out.push({
+      tx_hash: tr.tx_hash,
+      block_number: tr.block_number,
+      timestamp: tr.timestamp,
+      payer: tr.payer,
+      pay_to: tr.pay_to,
+      amount_usdc: tr.amount_usdc,
+      facilitator: fac.name,
+      facilitator_address: fac.address,
+      method,
+    });
+  }
+  return out;
+}
+
+export function aggregateLookupResult({
+  payTo,
+  settlements,
+  payerProfiles,
+  operatorTestMatches,
+  truncated = false,
+  scannedFromBlock = 0,
+  scannedToBlock = 0,
+  requestCount = 0,
+  elapsedMs = 0,
+}) {
+  const normPayTo = normalizeAddress(payTo);
+  const byPayer = new Map();
+  let totalUsdc = 0;
+  let firstTs = Infinity;
+  let lastTs = 0;
+  const coveredHoursSet = new Set();
+
+  for (const s of settlements) {
+    totalUsdc += Number(s.amount_usdc || 0);
+    if (s.timestamp < firstTs) firstTs = s.timestamp;
+    if (s.timestamp > lastTs) lastTs = s.timestamp;
+    coveredHoursSet.add(new Date(s.timestamp * 1000).getUTCHours());
+    const arr = byPayer.get(s.payer);
+    if (arr) arr.push(s);
+    else byPayer.set(s.payer, [s]);
+  }
+
+  // Span hours up to 24 for hour-spread scaling: if settlements span >= 24h, use 24; else distinct covered hours (min 1)
+  const spanHours = firstTs < Infinity ? Math.max(1, Math.min(24, Math.ceil((lastTs - firstTs) / 3600) || 1)) : 24;
+  const coveredUtcHours = Math.max(coveredHoursSet.size, Math.min(24, spanHours));
+
+  const payerCounts = Object.fromEntries(ALL_CLASSES.map((c) => [c, 0]));
+  const settlementCounts = Object.fromEntries(ALL_CLASSES.map((c) => [c, 0]));
+  const payerSettlementCounts = {};
+  const classifiedPayers = [];
+
+  for (const [payer, list] of byPayer.entries()) {
+    const profile = payerProfiles.get(payer) || { code: "0x", nonce: 0 };
+    const opMatch = operatorTestMatches.get(payer) || null;
+    const features = extractPayerFeatures({
+      address: payer,
+      settlements: list,
+      walletCode: profile.code,
+      nonX402TxCount: profile.nonce,
+      operatorTestReason: opMatch ? opMatch.reason : null,
+      sharedPaytoAddresses: SHARED_PAYTO_ADDRESSES,
+    });
+    const classified = classifyPayer(features, coveredUtcHours, opMatch ? opMatch.reason : null);
+    payerCounts[classified.class] += 1;
+    settlementCounts[classified.class] += list.length;
+    payerSettlementCounts[payer] = list.length;
+    classifiedPayers.push(classified);
+  }
+
+  classifiedPayers.sort((a, b) => {
+    if (b.payments !== a.payments) return b.payments - a.payments;
+    return b.usdc_volume - a.usdc_volume;
+  });
+
+  const distinctPayers = classifiedPayers.length;
+  const totalSettlements = settlements.length;
+  const topStats = computeTopPayerStats(payerSettlementCounts, totalSettlements);
+  const classifiedTotal = distinctPayers - payerCounts.insufficient_data;
+  const payerSharesAll = {};
+  const payerSharesClassified = {};
+  for (const c of ALL_CLASSES) {
+    payerSharesAll[c] = distinctPayers > 0 ? Math.round((payerCounts[c] / distinctPayers) * 10000) / 10000 : 0;
+    if (c !== "insufficient_data") {
+      payerSharesClassified[c] =
+        classifiedTotal > 0 ? Math.round((payerCounts[c] / classifiedTotal) * 10000) / 10000 : 0;
+    }
+  }
+
+  return {
+    pay_to: normPayTo,
+    settlements_count: totalSettlements,
+    usdc_total: Math.round(totalUsdc * 1_000_000) / 1_000_000,
+    unique_payers: distinctPayers,
+    classified_payers: classifiedTotal,
+    first_timestamp: firstTs < Infinity ? firstTs : null,
+    last_timestamp: lastTs > 0 ? lastTs : null,
+    first_date: firstTs < Infinity ? new Date(firstTs * 1000).toISOString().replace(/\.\d{3}Z$/, " UTC") : null,
+    last_date: lastTs > 0 ? new Date(lastTs * 1000).toISOString().replace(/\.\d{3}Z$/, " UTC") : null,
+    payer_counts: payerCounts,
+    settlement_counts: settlementCounts,
+    payer_shares_all: payerSharesAll,
+    payer_shares_classified: payerSharesClassified,
+    ...topStats,
+    payers: classifiedPayers,
+    truncated,
+    scanned_from_block: scannedFromBlock,
+    scanned_to_block: scannedToBlock,
+    request_count: requestCount,
+    elapsed_ms: elapsedMs,
+  };
+}
+
+class RpcClient {
+  constructor(url = DEFAULT_RPC_URL, fetchFn = null) {
+    this.url = url;
+    this.fetchFn = fetchFn || ((...args) => globalThis.fetch(...args));
+    this.requestCount = 0;
+  }
+
+  async post(payload, retries = 3) {
+    let lastErr = null;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      this.requestCount += 1;
+      try {
+        const resp = await this.fetchFn(this.url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (resp.status === 429 || resp.status >= 500) {
+          lastErr = new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+          if (attempt < retries) {
+            await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
+            continue;
+          }
+          throw lastErr;
+        }
+        if (!resp.ok) {
+          throw new LookupError("RPC_ERROR", `Upstream RPC returned HTTP ${resp.status}`);
+        }
+        const data = await resp.json();
+        return data;
+      } catch (err) {
+        if (err instanceof LookupError) {
+          lastErr = err;
+          if (attempt < retries && err.code === "RATE_LIMITED") continue;
+          throw err;
+        }
+        lastErr = new LookupError("NETWORK_ERROR", err.message || "Network error");
+        if (attempt < retries) {
+          await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+          continue;
+        }
+        throw lastErr;
+      }
+    }
+    throw lastErr || new LookupError("RPC_ERROR", "Upstream RPC failed");
+  }
+
+  async single(method, params) {
+    const res = await this.post({ jsonrpc: "2.0", id: 1, method, params });
+    if (res && res.error) {
+      const msg = String(res.error.message || "");
+      if (/rate|limit|429/i.test(msg)) throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+      throw new LookupError("RPC_ERROR", msg || "RPC error");
+    }
+    return res?.result;
+  }
+
+  async batch(calls) {
+    if (!calls.length) return [];
+    const payload = calls.map(([method, params], idx) => ({
+      jsonrpc: "2.0",
+      id: idx + 1,
+      method,
+      params,
+    }));
+    const res = await this.post(payload);
+    if (!Array.isArray(res)) {
+      if (res?.error) {
+        const msg = String(res.error.message || "");
+        if (/rate|limit|429/i.test(msg)) throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+        throw new LookupError("RPC_ERROR", msg);
+      }
+      throw new LookupError("RPC_ERROR", "Expected JSON-RPC batch array");
+    }
+    const byId = new Map(res.map((item) => [item.id, item]));
+    return calls.map((_, idx) => {
+      const item = byId.get(idx + 1);
+      if (!item || item.error) return null;
+      return item.result;
+    });
+  }
+}
+
+async function runPool(items, concurrency, fn) {
+  const results = new Array(items.length);
+  let nextIdx = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (nextIdx < items.length) {
+      const i = nextIdx++;
+      results[i] = await fn(items[i], i);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+function readCache(payTo) {
+  try {
+    if (typeof sessionStorage === "undefined") return null;
+    const raw = sessionStorage.getItem(`x402_lookup_${payTo}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || Date.now() - parsed.cachedAt > CACHE_TTL_MS) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(payTo, data) {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    sessionStorage.setItem(`x402_lookup_${payTo}`, JSON.stringify({ cachedAt: Date.now(), data }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export async function lookupPayToAddress(rawAddress, options = {}) {
+  const {
+    rpcUrl = DEFAULT_RPC_URL,
+    lookbackBlocks = DEFAULT_LOOKBACK_BLOCKS,
+    maxSettlements = MAX_SETTLEMENTS,
+    onProgress = null,
+    skipCache = false,
+    fetchFn = null,
+  } = options;
+
+  if (!isValidBaseAddress(rawAddress)) {
+    throw new LookupError("INVALID_ADDRESS", "Enter a valid Base address (0x followed by 40 hex characters).");
+  }
+  const payTo = normalizeAddress(rawAddress);
+  if (!skipCache) {
+    const cached = readCache(payTo);
+    if (cached) return { ...cached, from_cache: true };
+  }
+
+  const t0 = Date.now();
+  const rpc = new RpcClient(rpcUrl, fetchFn);
+  const emit = (msg, pct = null) => {
+    if (typeof onProgress === "function") onProgress({ message: msg, pct, requests: rpc.requestCount });
+  };
+
+  emit("Checking latest Base block…", 5);
+  const latestHex = await rpc.single("eth_blockNumber", []);
+  const latestBlock = parseInt(latestHex, 16);
+  const startBlock = Math.max(0, latestBlock - lookbackBlocks + 1);
+  const payToTopic = padAddressTopic(payTo);
+
+  // Build 50k-block chunks backwards from latestBlock
+  const chunks = [];
+  for (let to = latestBlock; to >= startBlock; to -= CHUNK_BLOCKS) {
+    const from = Math.max(startBlock, to - CHUNK_BLOCKS + 1);
+    chunks.push([from, to]);
+  }
+
+  const allTransfers = [];
+  let scannedFromBlock = latestBlock;
+  let hitTransferCap = false;
+
+  // Probe the most recent 50k chunk first to avoid huge multi-chunk payloads on mega-sellers
+  if (chunks.length > 0) {
+    const [f0, t0b] = chunks[0];
+    emit(`Scanning recent blocks (${f0.toLocaleString()}–${t0b.toLocaleString()})…`, 15);
+    const probeLogs = await rpc.single("eth_getLogs", [
+      {
+        address: USDC_BASE,
+        fromBlock: "0x" + f0.toString(16),
+        toBlock: "0x" + t0b.toString(16),
+        topics: [TOPIC_TRANSFER, null, payToTopic],
+      },
+    ]);
+    scannedFromBlock = f0;
+    for (const log of probeLogs || []) {
+      const tr = parseTransferLog(log);
+      if (tr) allTransfers.push(tr);
+    }
+    if (allTransfers.length >= maxSettlements) {
+      hitTransferCap = true;
+    }
+  }
+
+  if (!hitTransferCap && chunks.length > 1) {
+    const restChunks = chunks.slice(1);
+    const batchGroups = [];
+    for (let i = 0; i < restChunks.length; i += LOG_BATCH_CHUNKS) {
+      batchGroups.push(restChunks.slice(i, i + LOG_BATCH_CHUNKS));
+    }
+
+    let doneGroups = 0;
+    for (let gStart = 0; gStart < batchGroups.length; gStart += 1) {
+      if (allTransfers.length >= maxSettlements) {
+        hitTransferCap = true;
+        break;
+      }
+      const wave = batchGroups.slice(gStart, gStart + 1);
+      const waveResults = await Promise.all(
+        wave.map((grp) =>
+          rpc.batch(
+            grp.map(([f, t]) => [
+              "eth_getLogs",
+              [
+                {
+                  address: USDC_BASE,
+                  fromBlock: "0x" + f.toString(16),
+                  toBlock: "0x" + t.toString(16),
+                  topics: [TOPIC_TRANSFER, null, payToTopic],
+                },
+              ],
+            ])
+          )
+        )
+      );
+      for (let w = 0; w < wave.length; w += 1) {
+        const grp = wave[w];
+        const resArr = waveResults[w];
+        for (let k = 0; k < grp.length; k += 1) {
+          scannedFromBlock = Math.min(scannedFromBlock, grp[k][0]);
+          const logs = resArr[k] || [];
+          for (const log of logs) {
+            const tr = parseTransferLog(log);
+            if (tr) allTransfers.push(tr);
+          }
+        }
+      }
+      doneGroups += wave.length;
+      const pct = 15 + Math.round((doneGroups / batchGroups.length) * 35);
+      emit(`Scanned ${allTransfers.length.toLocaleString()} USDC transfers…`, pct);
+      if (allTransfers.length >= maxSettlements) {
+        hitTransferCap = true;
+        break;
+      }
+    }
+  }
+
+  // Sort newest-first and cap at maxSettlements before tx lookups
+  allTransfers.sort((a, b) => {
+    if (b.block_number !== a.block_number) return b.block_number - a.block_number;
+    return b.log_index - a.log_index;
+  });
+  const cappedTransfers = allTransfers.slice(0, maxSettlements);
+
+  if (cappedTransfers.length === 0) {
+    const emptyResult = aggregateLookupResult({
+      payTo,
+      settlements: [],
+      payerProfiles: new Map(),
+      operatorTestMatches: new Map(),
+      truncated: false,
+      scannedFromBlock,
+      scannedToBlock: latestBlock,
+      requestCount: rpc.requestCount,
+      elapsedMs: Date.now() - t0,
+    });
+    writeCache(payTo, emptyResult);
+    return emptyResult;
+  }
+
+  // Batch fetch transactions to verify facilitator + EIP-3009
+  const uniqueTxHashes = [...new Set(cappedTransfers.map((t) => t.tx_hash))];
+  emit(`Verifying ${uniqueTxHashes.length.toLocaleString()} transactions…`, 55);
+  const txBatches = [];
+  for (let i = 0; i < uniqueTxHashes.length; i += TX_BATCH_SIZE) {
+    txBatches.push(uniqueTxHashes.slice(i, i + TX_BATCH_SIZE));
+  }
+  const txByHash = new Map();
+  await runPool(txBatches, 2, async (batch) => {
+    const results = await rpc.batch(batch.map((h) => ["eth_getTransactionByHash", [h]]));
+    for (let i = 0; i < batch.length; i += 1) {
+      if (results[i]) txByHash.set(batch[i], results[i]);
+    }
+  });
+
+  // Identify proxy candidates needing receipts
+  const proxyHashes = [];
+  for (const h of uniqueTxHashes) {
+    const tx = txByHash.get(h);
+    if (!tx) continue;
+    if (!matchFacilitator(tx.from, tx.to)) continue;
+    if (normalizeAddress(tx.to) !== USDC_BASE) {
+      proxyHashes.push(h);
+    }
+  }
+
+  const receiptByHash = new Map();
+  if (proxyHashes.length > 0) {
+    emit(`Checking ${proxyHashes.length.toLocaleString()} proxy settlement receipts…`, 68);
+    const rcptBatches = [];
+    for (let i = 0; i < proxyHashes.length; i += TX_BATCH_SIZE) {
+      rcptBatches.push(proxyHashes.slice(i, i + TX_BATCH_SIZE));
+    }
+    await runPool(rcptBatches, 2, async (batch) => {
+      const results = await rpc.batch(batch.map((h) => ["eth_getTransactionReceipt", [h]]));
+      for (let i = 0; i < batch.length; i += 1) {
+        if (results[i]) receiptByHash.set(batch[i], results[i]);
+      }
+    });
+  }
+
+  const settlements = filterAndBuildSettlements({
+    transfers: cappedTransfers,
+    txByHash,
+    receiptByHash,
+  });
+
+  if (settlements.length === 0) {
+    const emptyResult = aggregateLookupResult({
+      payTo,
+      settlements: [],
+      payerProfiles: new Map(),
+      operatorTestMatches: new Map(),
+      truncated: false,
+      scannedFromBlock,
+      scannedToBlock: latestBlock,
+      requestCount: rpc.requestCount,
+      elapsedMs: Date.now() - t0,
+    });
+    writeCache(payTo, emptyResult);
+    return emptyResult;
+  }
+
+  // Fetch payer wallet bytecode + non-x402 nonce
+  const uniquePayers = [...new Set(settlements.map((s) => s.payer))];
+  emit(`Inspecting ${uniquePayers.length.toLocaleString()} unique payers…`, 78);
+  const payerProfiles = new Map();
+  const profileBatches = [];
+  for (let i = 0; i < uniquePayers.length; i += PROFILE_BATCH_SIZE) {
+    profileBatches.push(uniquePayers.slice(i, i + PROFILE_BATCH_SIZE));
+  }
+  await runPool(profileBatches, 2, async (batch) => {
+    const calls = [];
+    for (const p of batch) {
+      calls.push(["eth_getCode", [p, "latest"]]);
+      calls.push(["eth_getTransactionCount", [p, "latest"]]);
+    }
+    const results = await rpc.batch(calls);
+    for (let i = 0; i < batch.length; i += 1) {
+      const code = results[i * 2] || "0x";
+      const nonceHex = results[i * 2 + 1] || "0x0";
+      payerProfiles.set(batch[i], {
+        code,
+        nonce: parseInt(nonceHex, 16) || 0,
+      });
+    }
+  });
+
+  // Bounded operator-test funding trace over the latest MAX_TRACE_BLOCKS of the settlement window
+  const minSettlementBlock = settlements.reduce((m, s) => Math.min(m, s.block_number), latestBlock);
+  const maxSettlementBlock = settlements.reduce((m, s) => Math.max(m, s.block_number), 0);
+  const traceStartBlock = Math.max(minSettlementBlock, maxSettlementBlock - MAX_TRACE_BLOCKS + 1);
+  const traceChunks = [];
+  for (let to = maxSettlementBlock; to >= traceStartBlock; to -= CHUNK_BLOCKS) {
+    traceChunks.push([Math.max(traceStartBlock, to - CHUNK_BLOCKS + 1), to]);
+  }
+  const traceGroups = [];
+  for (let i = 0; i < traceChunks.length; i += 5) {
+    traceGroups.push(traceChunks.slice(i, i + 5));
+  }
+
+  emit("Running bounded operator-test funding trace…", 88);
+  const payToFunded = new Set();
+  // Reuse already-scanned incoming USDC transfers to payTo (zero extra RPC calls)
+  const payToFunders = new Set(allTransfers.map((t) => t.payer).filter((a) => a && a !== ZERO_ADDRESS));
+  const payerFundersMap = new Map(uniquePayers.map((p) => [p, new Set()]));
+
+  const payerTopicBatches = [];
+  for (let i = 0; i < uniquePayers.length; i += 300) {
+    payerTopicBatches.push(uniquePayers.slice(i, i + 300).map(padAddressTopic));
+  }
+
+  // Batch payTo outgoing + payers incoming together in 5-chunk groups
+  await runPool(traceGroups, 2, async (grp) => {
+    const calls = [];
+    for (const [f, t] of grp) {
+      calls.push([
+        "eth_getLogs",
+        [{ address: USDC_BASE, fromBlock: "0x" + f.toString(16), toBlock: "0x" + t.toString(16), topics: [TOPIC_TRANSFER, payToTopic] }],
+      ]);
+      for (const topicAddrs of payerTopicBatches) {
+        calls.push([
+          "eth_getLogs",
+          [{ address: USDC_BASE, fromBlock: "0x" + f.toString(16), toBlock: "0x" + t.toString(16), topics: [TOPIC_TRANSFER, null, topicAddrs] }],
+        ]);
+      }
+    }
+    const stride = 1 + payerTopicBatches.length;
+    const res = await rpc.batch(calls);
+    for (let g = 0; g < grp.length; g += 1) {
+      const outLogs = res[g * stride] || [];
+      for (const l of outLogs) {
+        const to = normalizeAddress(l.topics?.[2]);
+        if (to) payToFunded.add(to);
+      }
+      for (let b = 0; b < payerTopicBatches.length; b += 1) {
+        const inLogs = res[g * stride + 1 + b] || [];
+        for (const l of inLogs) {
+          const frm = normalizeAddress(l.topics?.[1]);
+          const to = normalizeAddress(l.topics?.[2]);
+          if (frm && to && payerFundersMap.has(to)) {
+            payerFundersMap.get(to).add(frm);
+          }
+        }
+      }
+    }
+  });
+
+  // Exclude high-nonce CEX/router candidate shared funders + high-fanout payTo
+  const excludedFunders = new Set();
+  if (payToFunded.size > MAX_PAYTO_OUTGOING_RECIPIENTS) {
+    excludedFunders.add(payTo);
+  }
+  const candidateShared = new Set();
+  for (const funders of payerFundersMap.values()) {
+    for (const f of funders) {
+      if (payToFunders.has(f) || payToFunded.has(f)) {
+        candidateShared.add(f);
+      }
+    }
+  }
+  if (candidateShared.size > 0) {
+    const candList = [...candidateShared];
+    const nonceBatches = [];
+    for (let i = 0; i < candList.length; i += 50) {
+      nonceBatches.push(candList.slice(i, i + 50));
+    }
+    await runPool(nonceBatches, 4, async (batch) => {
+      const results = await rpc.batch(batch.map((a) => ["eth_getTransactionCount", [a, "latest"]]));
+      for (let i = 0; i < batch.length; i += 1) {
+        const nonce = parseInt(results[i] || "0x0", 16) || 0;
+        if (nonce >= HIGH_NONCE_FUNDER_CUTOFF) excludedFunders.add(batch[i]);
+      }
+    });
+  }
+
+  const payToFundersMap = new Map([[payTo, payToFunders]]);
+  const payToFundedMap = new Map([[payTo, payToFunded]]);
+  const operatorTestMatches = new Map();
+  for (const payer of uniquePayers) {
+    const match = evaluateOperatorTest({
+      payer,
+      paidPayTos: new Set([payTo]),
+      payerFunders: payerFundersMap.get(payer) || new Set(),
+      payToFundersMap,
+      payToFundedMap,
+      excludedFunders: [...excludedFunders],
+    });
+    if (match) operatorTestMatches.set(payer, match);
+  }
+
+  const result = aggregateLookupResult({
+    payTo,
+    settlements,
+    payerProfiles,
+    operatorTestMatches,
+    truncated: hitTransferCap || settlements.length >= maxSettlements,
+    scannedFromBlock,
+    scannedToBlock: latestBlock,
+    requestCount: rpc.requestCount,
+    elapsedMs: Date.now() - t0,
+  });
+  writeCache(payTo, result);
+  return result;
+}

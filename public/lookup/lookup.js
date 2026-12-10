@@ -1,0 +1,287 @@
+import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js";
+
+const CLASS_META = {
+  operator_test: { label: "Operator test", colorVar: "var(--optest)", inkVar: "var(--optest-ink)" },
+  script: { label: "Script", colorVar: "var(--script)", inkVar: "var(--script)" },
+  agent: { label: "Agent", colorVar: "var(--agent)", inkVar: "var(--agent-ink)" },
+  human: { label: "Human", colorVar: "var(--human)", inkVar: "var(--human)" },
+  insufficient_data: { label: "Insufficient data", colorVar: "var(--insuff-fill)", inkVar: "var(--insuff-ink)" },
+};
+
+const CLASS_ORDER = ["operator_test", "script", "agent", "human", "insufficient_data"];
+
+const form = document.getElementById("lookupForm");
+const input = document.getElementById("addressInput");
+const submitBtn = document.getElementById("lookupSubmit");
+const validationMsg = document.getElementById("validationMsg");
+
+const loadingState = document.getElementById("loadingState");
+const loadingMessage = document.getElementById("loadingMessage");
+const loadingMeta = document.getElementById("loadingMeta");
+const loadingBar = document.getElementById("loadingBar");
+
+const emptyState = document.getElementById("emptyState");
+const emptyMeta = document.getElementById("emptyMeta");
+const errorState = document.getElementById("errorState");
+const errorMessage = document.getElementById("errorMessage");
+const resultsSection = document.getElementById("resultsSection");
+
+const windowSummary = document.getElementById("windowSummary");
+const capNote = document.getElementById("capNote");
+const copyShareBtn = document.getElementById("copyShareBtn");
+
+const kpiSettlements = document.getElementById("kpiSettlements");
+const kpiUsdc = document.getElementById("kpiUsdc");
+const kpiPayers = document.getElementById("kpiPayers");
+const kpiPayersSub = document.getElementById("kpiPayersSub");
+const kpiTopShare = document.getElementById("kpiTopShare");
+const kpiTopPayer = document.getElementById("kpiTopPayer");
+
+const mixBar = document.getElementById("mixBar");
+const mixGrid = document.getElementById("mixGrid");
+const mixSubtitle = document.getElementById("mixSubtitle");
+const tableSubtitle = document.getElementById("tableSubtitle");
+const payersTableBody = document.getElementById("payersTableBody");
+const payersTableWrap = document.getElementById("payersTableWrap");
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function shortAddr(a) {
+  if (!a || a.length < 12) return a || "—";
+  return `${a.slice(0, 6)}…${a.slice(-4)}`;
+}
+
+function fmtInt(n) {
+  return Number(n || 0).toLocaleString("en-US");
+}
+
+function fmtUsd(n) {
+  const v = Number(n || 0);
+  if (v >= 1000) return `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (v >= 1) return `$${v.toFixed(2)}`;
+  if (v >= 0.01) return `$${v.toFixed(3)}`;
+  return `$${v.toFixed(4)}`;
+}
+
+function fmtPct(v) {
+  return `${(Number(v || 0) * 100).toFixed(1)}%`;
+}
+
+function showValidation(msg) {
+  validationMsg.textContent = msg;
+  validationMsg.hidden = false;
+}
+
+function clearValidation() {
+  validationMsg.textContent = "";
+  validationMsg.hidden = true;
+}
+
+function hideAllStates() {
+  loadingState.hidden = true;
+  emptyState.hidden = true;
+  errorState.hidden = true;
+  resultsSection.hidden = true;
+}
+
+function recordLookupMetric() {
+  try {
+    fetch("/api/lookup-event", { method: "POST", keepalive: true }).catch(() => {});
+  } catch {
+    // Non-blocking
+  }
+}
+
+async function copyWithConfirm(text, btn, defaultLabel) {
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = "Copied";
+    btn.classList.add("is-copied");
+    setTimeout(() => {
+      btn.textContent = defaultLabel;
+      btn.classList.remove("is-copied");
+    }, 1500);
+  } catch {
+    btn.textContent = "Copy failed";
+    setTimeout(() => {
+      btn.textContent = defaultLabel;
+    }, 1500);
+  }
+}
+
+function updateScrollShadow() {
+  if (!payersTableWrap) return;
+  const maxScroll = payersTableWrap.scrollWidth - payersTableWrap.clientWidth;
+  payersTableWrap.classList.toggle("is-scrolled-end", maxScroll <= 2 || payersTableWrap.scrollLeft >= maxScroll - 2);
+}
+
+function renderResults(res) {
+  hideAllStates();
+  resultsSection.hidden = false;
+
+  const first = res.first_date || "—";
+  const last = res.last_date || "—";
+  windowSummary.innerHTML = `<span class="lookup-window-label">Covered window</span> <span class="mono">${esc(first)}</span> to <span class="mono">${esc(last)}</span>`;
+  capNote.hidden = !res.truncated;
+
+  kpiSettlements.textContent = fmtInt(res.settlements_count);
+  kpiUsdc.textContent = fmtUsd(res.usdc_total);
+  kpiPayers.textContent = fmtInt(res.unique_payers);
+  kpiPayersSub.textContent = `${fmtInt(res.classified_payers)} classified`;
+  kpiTopShare.textContent = fmtPct(res.top_payer_share);
+
+  if (res.top_payer) {
+    const shortTop = shortAddr(res.top_payer);
+    kpiTopPayer.innerHTML = `<a href="https://basescan.org/address/${esc(res.top_payer)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortTop)}</a> (${fmtInt(res.top_payer_settlements)} txs) <button type="button" class="copy-addr-btn" id="copyTopPayerBtn" aria-label="Copy top payer address ${esc(res.top_payer)}">Copy</button>`;
+    const topBtn = document.getElementById("copyTopPayerBtn");
+    if (topBtn) {
+      topBtn.addEventListener("click", () => copyWithConfirm(res.top_payer, topBtn, "Copy"));
+    }
+  } else {
+    kpiTopPayer.textContent = "—";
+  }
+
+  // Mix bar & legend grid
+  const useClassified = res.classified_payers > 0;
+  mixSubtitle.textContent = useClassified
+    ? "Shares across classified payers (excluding insufficient data)"
+    : "All observed payers have <= 2 settlements (insufficient data)";
+
+  mixBar.innerHTML = CLASS_ORDER.map((cls) => {
+    const count = res.payer_counts[cls] || 0;
+    if (count === 0) return "";
+    const pct = res.unique_payers > 0 ? (count / res.unique_payers) * 100 : 0;
+    const meta = CLASS_META[cls];
+    const clsAttr = cls === "insufficient_data" ? "lookup-mix-seg is-insuff" : "lookup-mix-seg";
+    return `<div class="${clsAttr}" style="width: ${pct.toFixed(2)}%; background: ${meta.colorVar}" title="${esc(meta.label)}: ${count} (${pct.toFixed(1)}%)"></div>`;
+  }).join("");
+
+  mixGrid.innerHTML = CLASS_ORDER.map((cls) => {
+    const meta = CLASS_META[cls];
+    const count = res.payer_counts[cls] || 0;
+    const shareText =
+      cls === "insufficient_data"
+        ? `${fmtPct(res.payer_shares_all[cls])} of all`
+        : useClassified
+          ? `${fmtPct(res.payer_shares_classified[cls])} classified`
+          : "0.0%";
+    return `<div class="lookup-mix-item">
+      <div class="lookup-mix-head">
+        <span class="lookup-swatch" style="background: ${meta.colorVar}"></span>
+        <span class="lookup-mix-name" style="color: ${meta.inkVar}">${esc(meta.label)}</span>
+      </div>
+      <div class="lookup-mix-vals num">
+        <strong>${fmtInt(count)}</strong>
+        <span class="lookup-mix-share">${esc(shareText)}</span>
+      </div>
+    </div>`;
+  }).join("");
+
+  tableSubtitle.textContent = `Showing ${fmtInt(res.payers.length)} unique payers ordered by settlement count`;
+
+  payersTableBody.innerHTML = res.payers
+    .map((p) => {
+      const meta = CLASS_META[p.class] || CLASS_META.insufficient_data;
+      const reason = (p.reasons && p.reasons[0]) || "—";
+      const rowCls = p.class === "insufficient_data" ? ' class="row-muted"' : "";
+      return `<tr${rowCls}>
+        <th scope="row" class="sticky-col">
+          <div class="lookup-addr-cell">
+            <a href="https://basescan.org/address/${esc(p.address)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortAddr(p.address))}</a>
+            <button type="button" class="copy-addr-btn" data-copy-addr="${esc(p.address)}" aria-label="Copy payer address ${esc(p.address)}">Copy</button>
+          </div>
+        </th>
+        <td><span class="lookup-class-tag" style="color: ${meta.inkVar}">${esc(meta.label)}</span></td>
+        <td class="num">${fmtInt(p.payments)}</td>
+        <td class="num">${fmtUsd(p.usdc_volume)}</td>
+        <td class="num">${fmtInt(p.non_x402_tx_count)}</td>
+        <td>${esc(p.wallet_type)}</td>
+        <td class="lookup-reason">${esc(reason)}</td>
+      </tr>`;
+    })
+    .join("");
+
+  for (const btn of payersTableBody.querySelectorAll("[data-copy-addr]")) {
+    btn.addEventListener("click", () => {
+      const addr = btn.getAttribute("data-copy-addr");
+      copyWithConfirm(addr, btn, "Copy");
+    });
+  }
+
+  requestAnimationFrame(updateScrollShadow);
+}
+
+async function runLookup(rawAddr) {
+  const trimmed = String(rawAddr || "").trim();
+  if (!isValidBaseAddress(trimmed)) {
+    showValidation("Enter a valid Base address (0x followed by 40 hex characters).");
+    return;
+  }
+  clearValidation();
+
+  const norm = normalizeAddress(trimmed);
+  const url = new URL(window.location.href);
+  url.searchParams.set("address", norm);
+  window.history.replaceState(null, "", url.toString());
+
+  hideAllStates();
+  loadingState.hidden = false;
+  loadingMessage.textContent = "Checking latest Base block…";
+  loadingMeta.textContent = "5%";
+  loadingBar.style.width = "5%";
+  submitBtn.disabled = true;
+
+  recordLookupMetric();
+
+  try {
+    const res = await lookupPayToAddress(norm, {
+      onProgress: ({ message, pct }) => {
+        if (message) loadingMessage.textContent = message;
+        if (typeof pct === "number") {
+          loadingMeta.textContent = `${pct}%`;
+          loadingBar.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+        }
+      },
+    });
+    if (res.settlements_count === 0) {
+      hideAllStates();
+      emptyState.hidden = false;
+      emptyMeta.textContent = `Scanned blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
+    } else {
+      renderResults(res);
+    }
+  } catch (err) {
+    hideAllStates();
+    errorState.hidden = false;
+    errorMessage.textContent = err?.message || "Source rate-limited: try again later";
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  runLookup(input.value);
+});
+
+copyShareBtn.addEventListener("click", () => {
+  copyWithConfirm(window.location.href, copyShareBtn, "Copy link");
+});
+
+if (payersTableWrap) {
+  payersTableWrap.addEventListener("scroll", updateScrollShadow, { passive: true });
+  window.addEventListener("resize", updateScrollShadow);
+}
+
+// Auto-run if ?address= is provided in the URL
+const initialAddr = new URLSearchParams(window.location.search).get("address");
+if (initialAddr) {
+  input.value = initialAddr;
+  runLookup(initialAddr);
+}
