@@ -740,6 +740,11 @@ def run_index(
     # Scope funding scan to the most recent 14 days (block-time independent via BlockTimeIndex)
     funding_scan_start = block_index.find_block_at_timestamp(latest_ts - 14 * SECONDS_PER_DAY, round_up=True)
     funding_max_seconds = float(os.environ.get("FUNDING_MAX_SECONDS", "600"))
+    payer_nonces_map = {
+        addr.lower(): (int(nonce_hex, 16) if isinstance(nonce_hex, str) and nonce_hex.startswith("0x") else 0)
+        for addr, nonce_hex in zip(payer_addrs, nonces)
+        if addr in nonce_by_addr
+    }
     op_result = resolve_operator_test_links(
         rpc=rpc,
         settlements=settlements,
@@ -749,6 +754,7 @@ def run_index(
         min_seller_payers=DEFAULT_MIN_PAYERS,
         cache_path=funder_cache_file,
         max_seconds=funding_max_seconds,
+        payer_nonces=payer_nonces_map,
     )
     if op_result.get("timed_out") and not os.environ.get("ALLOW_PARTIAL_FUNDING"):
         raise RuntimeError(

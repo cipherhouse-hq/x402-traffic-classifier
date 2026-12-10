@@ -235,8 +235,8 @@ def _rpc_get_transfer_logs(
         ]
     except RuntimeError:
         span = end_b - start_b + 1
-        if span <= 4_000:
-            return []
+        if span <= 2_000:
+            raise
         mid = (start_b + end_b) // 2
         return _rpc_get_transfer_logs(rpc, from_topic, to_topic, start_b, mid) + _rpc_get_transfer_logs(
             rpc, from_topic, to_topic, mid + 1, end_b
@@ -253,6 +253,7 @@ def resolve_operator_test_links(
     cache_path: Path | None = None,
     workers: int = 3,
     max_seconds: float = 150.0,
+    payer_nonces: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Trace USDC funding links for qualifying sellers (`>= min_seller_payers` distinct payers).
 
@@ -294,6 +295,24 @@ def resolve_operator_test_links(
     f2p_cache: dict[str, dict[str, Any]] = cache["funder_to_payto"]
     nonce_cache: dict[str, int] = cache["nonces"]
 
+    # Exclude high-nonce public routers / CEXs / relayers from scope_payers before scanning incoming transfers
+    if payer_nonces:
+        for addr, nval in payer_nonces.items():
+            al = addr.lower()
+            if al not in nonce_cache:
+                nonce_cache[al] = int(nval)
+    uncached_payer_nonces = sorted(p for p in scope_payers if p not in nonce_cache)
+    if uncached_payer_nonces:
+        res_pnonces = rpc.batch(
+            [("eth_getTransactionCount", [a, "latest"]) for a in uncached_payer_nonces],
+            chunk_size=50,
+            workers=2,
+        )
+        for a, nhex in zip(uncached_payer_nonces, res_pnonces):
+            nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
+    scan_payers = [p for p in scope_payers if nonce_cache.get(p, 0) < HIGH_NONCE_FUNDER_CUTOFF]
+    excluded_high_nonce_payers = len(scope_payers) - len(scan_payers)
+
     # 1. Scan outgoing USDC transfers from qualifying payTo addresses
     payto_missing_chunks: dict[tuple[int, int], list[str]] = defaultdict(list)
     for pt in qualifying_sellers:
@@ -315,7 +334,10 @@ def resolve_operator_test_links(
             (cs, ce), pts = item
             if time.monotonic() >= deadline:
                 return (cs, ce), pts, {}, False
-            logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in pts], None, cs, ce)
+            try:
+                logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in pts], None, cs, ce)
+            except RuntimeError:
+                return (cs, ce), pts, {}, False
             found: dict[str, set[str]] = defaultdict(set)
             for lg in logs:
                 topics = lg.get("topics") or []
@@ -337,9 +359,9 @@ def resolve_operator_test_links(
                     rec["recipients"] = sorted(merged_rec)
                     rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
 
-    # 2. Scan incoming USDC transfers to scope payers (batched topic arrays)
+    # 2. Scan incoming USDC transfers to non-router scope payers (batched topic arrays)
     payer_missing_chunks: dict[tuple[int, int], list[str]] = defaultdict(list)
-    for pr in scope_payers:
+    for pr in scan_payers:
         rec = payer_inc_cache.get(pr, {"ranges": [], "funders": []})
         for ms, me in _missing_ranges(rec.get("ranges", []), scan_from_block, scan_to_block):
             for cs, ce in _chunk_range(ms, me):
@@ -351,8 +373,8 @@ def resolve_operator_test_links(
             for i in range(0, len(prs), DEFAULT_TOPIC_BATCH_SIZE):
                 jobs.append(((cs, ce), prs[i : i + DEFAULT_TOPIC_BATCH_SIZE]))
         print(
-            f"[funding] Scanning incoming USDC funders for {len(scope_payers)} payers "
-            f"({len(jobs)} batched eth_getLogs calls)...",
+            f"[funding] Scanning incoming USDC funders for {len(scan_payers)} payers "
+            f"({len(jobs)} batched eth_getLogs calls, {excluded_high_nonce_payers} high-nonce payers excluded)...",
             flush=True,
         )
 
@@ -362,7 +384,10 @@ def resolve_operator_test_links(
             (cs, ce), prs = item
             if time.monotonic() >= deadline:
                 return (cs, ce), prs, {}, False
-            logs = _rpc_get_transfer_logs(rpc, None, [_pad_addr(a) for a in prs], cs, ce)
+            try:
+                logs = _rpc_get_transfer_logs(rpc, None, [_pad_addr(a) for a in prs], cs, ce)
+            except RuntimeError:
+                return (cs, ce), prs, {}, False
             found: dict[str, set[str]] = defaultdict(set)
             for lg in logs:
                 topics = lg.get("topics") or []
@@ -389,16 +414,18 @@ def resolve_operator_test_links(
         pt: set(payto_out_cache.get(pt, {}).get("recipients", [])) for pt in qualifying_sellers
     }
     payer_funders_map: dict[str, set[str]] = {
-        pr: set(payer_inc_cache.get(pr, {}).get("funders", [])) for pr in scope_payers
+        pr: set(payer_inc_cache.get(pr, {}).get("funders", [])) for pr in scan_payers
     }
 
-    # 3. Collect candidate shared funders (addresses that funded any scope payer, excluding payTos, facilitators, zero)
+    # 3. Collect candidate shared funders (addresses that funded any non-router scope payer, excluding payTos, facilitators, zero)
     fac_addrs = {a.lower() for a in fac_map.keys()}
     qualifying_set = set(qualifying_sellers)
-    scope_payers_set = set(scope_payers)
+    scan_payers_set = set(scan_payers)
     candidate_funders_by_seller: dict[str, set[str]] = defaultdict(set)
     for pt in qualifying_sellers:
         for pr in by_seller_payers[pt]:
+            if pr not in scan_payers_set:
+                continue
             for f in payer_funders_map.get(pr, set()):
                 if f in (ZERO_ADDRESS, USDC_BASE.lower(), pt, pr) or f in fac_addrs:
                     continue
@@ -437,7 +464,10 @@ def resolve_operator_test_links(
             (cs, ce), fs, pts = item
             if time.monotonic() >= deadline:
                 return (cs, ce), fs, pts, [], False
-            logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in fs], [_pad_addr(a) for a in pts], cs, ce)
+            try:
+                logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in fs], [_pad_addr(a) for a in pts], cs, ce)
+            except RuntimeError:
+                return (cs, ce), fs, pts, [], False
             hits: list[tuple[str, str, str]] = []
             for lg in logs:
                 topics = lg.get("topics") or []
@@ -542,7 +572,7 @@ def resolve_operator_test_links(
     save_funder_cache(cache_path, cache)
 
     matches: dict[str, OperatorTestMatch] = {}
-    for pr in scope_payers:
+    for pr in scan_payers:
         m = evaluate_operator_test(
             payer=pr,
             paid_pay_tos=by_payer_sellers[pr],
