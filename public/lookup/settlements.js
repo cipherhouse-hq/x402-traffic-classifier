@@ -440,7 +440,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   if (chunks.length > 0) {
     const [f0, t0b] = chunks[0];
     const probePct = Math.max(3, Math.round((1 / lookbackDaysLabel) * 100));
-    emit(`Scanned 1 of ${lookbackDaysLabel} days · estimating…`, probePct, { scannedDays: 1, totalDays: lookbackDaysLabel });
+    emit(`Scanned 1 of ${lookbackDaysLabel} days, estimating…`, probePct, { scannedDays: 1, totalDays: lookbackDaysLabel });
     const probeLogs = await rpc.single("eth_getLogs", [
       {
         address: USDC_BASE,
@@ -458,7 +458,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
         runningPayers.add(tr.payer);
       }
     }
-    emit(`Scanned 1 of ${lookbackDaysLabel} days · ${allTransfers.length.toLocaleString()} transfers`, probePct, {
+    emit(`Scanned 1 of ${lookbackDaysLabel} days, ${allTransfers.length.toLocaleString()} transfers`, probePct, {
       scannedDays: 1,
       totalDays: lookbackDaysLabel,
       partial: { transfersCount: allTransfers.length, usdcSoFar: runningUsdc, uniquePayersSoFar: runningPayers.size },
@@ -522,7 +522,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
       const elapsedSec = (Date.now() - t0) / 1000;
       const frac = doneGroups / batchGroups.length;
       const estLeftSec = frac > 0.05 ? Math.max(1, Math.round((elapsedSec / frac) * (1 - frac) + 12)) : null;
-      const etaTxt = estLeftSec ? ` · ~${estLeftSec} s left` : "";
+      const etaTxt = estLeftSec ? `, ~${estLeftSec} s left` : "";
       emit(`Scanned ${scannedDays} of ${lookbackDaysLabel} days${etaTxt}`, pct, {
         scannedDays,
         totalDays: lookbackDaysLabel,

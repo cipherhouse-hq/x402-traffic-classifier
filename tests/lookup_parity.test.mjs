@@ -409,3 +409,32 @@ test("classifyPayer emits deciding supporting_signals and against_signals from a
   assert.equal(mixedRes.supporting_signals.length, 0);
   assert.equal(mixedRes.against_signals.length, 0);
 });
+
+test("lookup HTML and JS contain no seller names from sellers.json", async () => {
+  const fs = await import("node:fs");
+  const sellers = JSON.parse(fs.readFileSync("./public/data/sellers.json", "utf8")).sellers || [];
+  const names = new Set(["AX1", "Q Verdict"]);
+  for (const s of sellers) {
+    if (s.name && s.name.trim().length >= 3) {
+      names.add(s.name.trim());
+    }
+  }
+  const files = [
+    "./public/lookup/index.html",
+    "./public/lookup/lookup.js",
+    "./public/lookup/settlements.js",
+    "./public/lookup/classifier.js",
+  ];
+  for (const f of files) {
+    const content = fs.readFileSync(f, "utf8");
+    for (const name of names) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`\\b${escaped}\\b`, "i");
+      assert.equal(
+        re.test(content),
+        false,
+        `${f} must not contain seller name ${JSON.stringify(name)}`
+      );
+    }
+  }
+});
