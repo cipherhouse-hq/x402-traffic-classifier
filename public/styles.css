@@ -1026,6 +1026,10 @@ h2 {
   line-height: 1.55;
 }
 
+.method-block p + p {
+  margin-top: 8px;
+}
+
 /* Per-seller detail page */
 .breadcrumb {
   margin: 0 0 12px;
