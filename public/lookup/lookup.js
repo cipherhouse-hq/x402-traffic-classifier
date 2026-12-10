@@ -274,7 +274,8 @@ function renderResults(res) {
     const pct = res.unique_payers > 0 ? (count / res.unique_payers) * 100 : 0;
     const meta = CLASS_META[cls];
     const clsAttr = cls === "insufficient_data" ? "lookup-mix-seg is-insuff" : "lookup-mix-seg";
-    return `<div class="${clsAttr}" style="width: ${pct.toFixed(2)}%; background: ${meta.colorVar}" title="${esc(meta.label)}: ${count} (${pct.toFixed(1)}%)"></div>`;
+    const bgStyle = cls === "insufficient_data" ? "" : ` background: ${meta.colorVar};`;
+    return `<div class="${clsAttr}" style="width: ${pct.toFixed(2)}%;${bgStyle}" title="${esc(meta.label)}: ${count} (${pct.toFixed(1)}%)"></div>`;
   }).join("");
 
   mixGrid.innerHTML = CLASS_ORDER.map((cls) => {
@@ -285,8 +286,9 @@ function renderResults(res) {
     const rowCls = isZero ? "lookup-mix-row is-zero" : "lookup-mix-row";
     const swatchCls = cls === "insufficient_data" ? "lookup-swatch is-insuff" : "lookup-swatch";
     const labelColor = isZero ? "var(--ink-muted)" : meta.inkVar;
+    const swatchStyle = cls === "insufficient_data" ? "" : ` style="background: ${meta.colorVar}"`;
     return `<div class="${rowCls}">
-      <span class="${swatchCls}" style="background: ${meta.colorVar}"></span>
+      <span class="${swatchCls}"${swatchStyle}></span>
       <span class="lookup-mix-name" style="color: ${labelColor}">${esc(meta.label)}</span>
       <span class="lookup-mix-count num">${fmtInt(count)}</span>
       <span class="lookup-mix-share num">${esc(shareText)}</span>

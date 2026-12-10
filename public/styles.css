@@ -1849,12 +1849,12 @@ h2 {
 }
 
 .lookup-mix-seg.is-insuff {
-  background-image: repeating-linear-gradient(
+  background: repeating-linear-gradient(
     -45deg,
     var(--insuff-fill),
-    var(--insuff-fill) 4px,
-    var(--insuff-stripe) 4px,
-    var(--insuff-stripe) 5px
+    var(--insuff-fill) 2px,
+    var(--insuff-stripe) 2px,
+    var(--insuff-stripe) 4px
   );
 }
 
@@ -1886,12 +1886,12 @@ h2 {
 }
 
 .lookup-swatch.is-insuff {
-  background-image: repeating-linear-gradient(
+  background: repeating-linear-gradient(
     -45deg,
     var(--insuff-fill),
     var(--insuff-fill) 2px,
     var(--insuff-stripe) 2px,
-    var(--insuff-stripe) 3px
+    var(--insuff-stripe) 4px
   );
 }
 
@@ -1915,10 +1915,25 @@ h2 {
   text-align: right;
 }
 
+.lookup-table th.sticky-col {
+  min-width: 162px;
+  white-space: nowrap;
+}
+
 .lookup-addr-cell {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+}
+
+.lookup-addr-cell a {
+  white-space: nowrap;
+}
+
+.lookup-table .copy-addr-btn {
+  padding: 2px 6px;
+  font-size: 11px;
 }
 
 .lookup-class-tag {
