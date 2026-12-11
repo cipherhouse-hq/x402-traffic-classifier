@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from src.funding import (
     DEFAULT_LOG_CHUNK_BLOCKS,
@@ -265,6 +266,81 @@ class TestFundingOperatorTest(unittest.TestCase):
             saved = json.loads(cache_path.read_text(encoding="utf-8"))
             self.assertNotEqual(saved["payer_incoming"], {})
             self.assertEqual(saved["funder_to_payto"], {})
+
+    def test_batched_vs_unbatched_topic_equality(self):
+        import src.funding as funding_mod
+
+        payers_a = [f"0x100000000000000000000000000000000000000{i}" for i in range(1, 6)]
+        payers_b = [f"0x200000000000000000000000000000000000000{i}" for i in range(1, 6)]
+        fac_addr = "0x9999999999999999999999999999999999999999"
+        settlements = (
+            [{"pay_to": self.PAY_TO_A, "payer": p, "tx_hash": f"0xa{i:063x}"} for i, p in enumerate(payers_a, 1)]
+            + [{"pay_to": self.PAY_TO_B, "payer": p, "tx_hash": f"0xb{i:063x}"} for i, p in enumerate(payers_b, 1)]
+        )
+        all_transfers = [
+            # Direct funding: PAY_TO_A -> payers_a[0]
+            (self.PAY_TO_A, payers_a[0], "0x" + "1" * 64, "0xaaaa"),
+            # Shared funder: FUNDER -> PAY_TO_A and FUNDER -> payers_a[1]
+            (self.FUNDER, self.PAY_TO_A, "0x" + "2" * 64, "0xbbbb"),
+            (self.FUNDER, payers_a[1], "0x" + "3" * 64, "0xbbbb"),
+            # First-hop: PAY_TO_B -> INTERMEDIARY -> payers_b[0]
+            (self.PAY_TO_B, self.INTERMEDIARY, "0x" + "4" * 64, "0xcccc"),
+            (self.INTERMEDIARY, payers_b[0], "0x" + "5" * 64, "0xcccc"),
+            # Facilitator tx (must NOT count as funding): FUNDER -> PAY_TO_B via fac_addr
+            (self.FUNDER, self.PAY_TO_B, "0x" + "6" * 64, fac_addr),
+            (self.FUNDER, payers_b[1], "0x" + "7" * 64, "0xdddd"),
+        ]
+
+        class FilterExactRpc:
+            def single(self, method, params):
+                if method == "eth_getLogs":
+                    t1 = params[0]["topics"][1]
+                    t2 = params[0]["topics"][2]
+                    t1_set = {t1} if isinstance(t1, str) else (set(t1) if isinstance(t1, list) else None)
+                    t2_set = {t2} if isinstance(t2, str) else (set(t2) if isinstance(t2, list) else None)
+                    out = []
+                    for frm, to, txh, _ in all_transfers:
+                        pf, pt = _pad_addr(frm), _pad_addr(to)
+                        if (t1_set is None or pf in t1_set) and (t2_set is None or pt in t2_set):
+                            out.append({"topics": [TOPIC_TRANSFER, pf, pt], "transactionHash": txh})
+                    return out
+                return []
+
+            def batch(self, calls, chunk_size=40, workers=2):
+                out = []
+                for m, p in calls:
+                    if m == "eth_getTransactionReceipt":
+                        txh = p[0]
+                        tx_from = next((txf for _, _, h, txf in all_transfers if h == txh), "0x0")
+                        out.append({"from": tx_from, "logs": []})
+                    else:
+                        out.append("0x5")
+                return out
+
+        results_by_batch = {}
+        for batch_sz in (1, 2, 1000):
+            with tempfile.TemporaryDirectory() as td, patch.object(
+                funding_mod, "DEFAULT_TOPIC_BATCH_SIZE", batch_sz
+            ):
+                res = resolve_operator_test_links(
+                    rpc=FilterExactRpc(),
+                    settlements=settlements,
+                    fac_map={fac_addr: "TestFac"},
+                    scan_from_block=68_000_000,
+                    scan_to_block=68_001_000,
+                    min_seller_payers=5,
+                    cache_path=Path(td) / "funder_cache.json",
+                    max_seconds=30.0,
+                    payer_nonces={p: 5 for p in payers_a + payers_b},
+                )
+                self.assertFalse(res["timed_out"])
+                results_by_batch[batch_sz] = {
+                    k: (v.rule, v.pay_to, v.funder, v.reason) for k, v in res["matches"].items()
+                }
+
+        self.assertEqual(results_by_batch[1], results_by_batch[2])
+        self.assertEqual(results_by_batch[1], results_by_batch[1000])
+        self.assertEqual(set(results_by_batch[1].keys()), {payers_a[0], payers_a[1], payers_b[0]})
 
 
 if __name__ == "__main__":

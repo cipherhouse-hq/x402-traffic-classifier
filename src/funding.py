@@ -211,11 +211,12 @@ def _rpc_get_transfer_logs(
     end_b: int,
     deadline: float | None = None,
     request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    topic0: str = TOPIC_TRANSFER,
 ) -> list[dict[str, Any]]:
-    """Fetch USDC Transfer logs for [start_b, end_b], splitting range automatically on RPC errors."""
+    """Fetch USDC Transfer (or AuthorizationUsed) logs for [start_b, end_b], splitting on RPC errors."""
     if deadline is not None and time.monotonic() >= deadline:
         raise RuntimeError("Funding scan deadline exceeded")
-    topics: list[Any] = [TOPIC_TRANSFER, from_topic, to_topic]
+    topics: list[Any] = [topic0, from_topic] if to_topic is None and topic0 != TOPIC_TRANSFER else [topic0, from_topic, to_topic]
     params = [
         {
             "address": USDC_BASE,
@@ -244,25 +245,25 @@ def _rpc_get_transfer_logs(
         if isinstance(from_topic, list) and len(from_topic) > 300:
             mid_t = len(from_topic) // 2
             return _rpc_get_transfer_logs(
-                rpc, from_topic[:mid_t], to_topic, start_b, end_b, deadline=deadline, request_timeout=request_timeout
+                rpc, from_topic[:mid_t], to_topic, start_b, end_b, deadline=deadline, request_timeout=request_timeout, topic0=topic0
             ) + _rpc_get_transfer_logs(
-                rpc, from_topic[mid_t:], to_topic, start_b, end_b, deadline=deadline, request_timeout=request_timeout
+                rpc, from_topic[mid_t:], to_topic, start_b, end_b, deadline=deadline, request_timeout=request_timeout, topic0=topic0
             )
         if isinstance(to_topic, list) and len(to_topic) > 300:
             mid_t = len(to_topic) // 2
             return _rpc_get_transfer_logs(
-                rpc, from_topic, to_topic[:mid_t], start_b, end_b, deadline=deadline, request_timeout=request_timeout
+                rpc, from_topic, to_topic[:mid_t], start_b, end_b, deadline=deadline, request_timeout=request_timeout, topic0=topic0
             ) + _rpc_get_transfer_logs(
-                rpc, from_topic, to_topic[mid_t:], start_b, end_b, deadline=deadline, request_timeout=request_timeout
+                rpc, from_topic, to_topic[mid_t:], start_b, end_b, deadline=deadline, request_timeout=request_timeout, topic0=topic0
             )
         span = end_b - start_b + 1
         if span <= 2_000:
             raise
         mid = (start_b + end_b) // 2
         return _rpc_get_transfer_logs(
-            rpc, from_topic, to_topic, start_b, mid, deadline=deadline, request_timeout=request_timeout
+            rpc, from_topic, to_topic, start_b, mid, deadline=deadline, request_timeout=request_timeout, topic0=topic0
         ) + _rpc_get_transfer_logs(
-            rpc, from_topic, to_topic, mid + 1, end_b, deadline=deadline, request_timeout=request_timeout
+            rpc, from_topic, to_topic, mid + 1, end_b, deadline=deadline, request_timeout=request_timeout, topic0=topic0
         )
 
 
@@ -654,59 +655,142 @@ def resolve_operator_test_links(
             if time.monotonic() >= deadline:
                 timed_out = True
             else:
-                hits_by_pair: dict[tuple[str, str], list[str]] = defaultdict(list)
-                for frm, to, txh in raw_hits:
-                    if txh and len(hits_by_pair[(frm, to)]) < 5:
-                        if txh not in hits_by_pair[(frm, to)]:
-                            hits_by_pair[(frm, to)].append(txh)
-                sampled_hits = [
-                    (frm, to, txh)
-                    for (frm, to), txhs in sorted(hits_by_pair.items())
-                    for txh in txhs
-                ]
-                unique_hit_txs = sorted({txh for _, _, txh in sampled_hits})
-                print(
-                    f"[funding] Verifying {len(unique_hit_txs)} hit txs across {len(hits_by_pair)} (funder, seller) pairs...",
-                    flush=True,
-                )
-                try:
-                    if getattr(rpc, "supports_request_options", False):
-                        rcpts = rpc.batch(
-                            [("eth_getTransactionReceipt", [h]) for h in unique_hit_txs],
-                            chunk_size=20,
-                            workers=workers,
-                            timeout=request_timeout,
-                            deadline=deadline,
-                        )
-                    else:
-                        rcpts = rpc.batch(
-                            [("eth_getTransactionReceipt", [h]) for h in unique_hit_txs],
-                            chunk_size=20,
-                            workers=workers,
-                        )
-                except RuntimeError:
-                    rcpts = []
-                    timed_out = True
-                rcpt_by_tx = {h: r for h, r in zip(unique_hit_txs, rcpts) if isinstance(r, dict)}
-                for frm, to, txh in sampled_hits:
-                    rcpt = rcpt_by_tx.get(txh)
+                target_usdc = normalize_address(USDC_BASE)
+
+                def _is_valid_funding_receipt(rcpt: dict[str, Any] | None) -> bool:
                     if not rcpt:
-                        continue
+                        return False
                     tx_from = str(rcpt.get("from") or "").lower()
                     if tx_from in fac_addrs:
-                        continue
-                    target_usdc = normalize_address(USDC_BASE)
-                    has_auth_used = any(
+                        return False
+                    return not any(
                         ("address" not in lg or normalize_address(lg.get("address")) == target_usdc)
                         and (lg.get("topics") or [""])[0].lower() == TOPIC_AUTHORIZATION_USED
                         for lg in (rcpt.get("logs") or [])
                         if isinstance(lg, dict)
                     )
-                    if has_auth_used:
-                        continue
-                    pair_key = f"{frm}:{to}"
-                    rec = f2p_cache.setdefault(pair_key, {"ranges": [], "funded": False})
-                    rec["funded"] = True
+
+                def _fetch_receipts(tx_list: list[str]) -> dict[str, dict[str, Any]]:
+                    nonlocal timed_out
+                    if not tx_list:
+                        return {}
+                    if time.monotonic() >= deadline:
+                        timed_out = True
+                        return {}
+                    try:
+                        if getattr(rpc, "supports_request_options", False):
+                            rcpts = rpc.batch(
+                                [("eth_getTransactionReceipt", [h]) for h in tx_list],
+                                chunk_size=20,
+                                workers=workers,
+                                timeout=request_timeout,
+                                deadline=deadline,
+                            )
+                        else:
+                            rcpts = rpc.batch(
+                                [("eth_getTransactionReceipt", [h]) for h in tx_list],
+                                chunk_size=20,
+                                workers=workers,
+                            )
+                        return {h: r for h, r in zip(tx_list, rcpts) if isinstance(r, dict)}
+                    except RuntimeError:
+                        timed_out = True
+                        return {}
+
+                hits_by_pair: dict[tuple[str, str], list[str]] = defaultdict(list)
+                pair_tx_seen: dict[tuple[str, str], set[str]] = defaultdict(set)
+                for frm, to, txh in raw_hits:
+                    if txh and txh not in pair_tx_seen[(frm, to)]:
+                        pair_tx_seen[(frm, to)].add(txh)
+                        hits_by_pair[(frm, to)].append(txh)
+
+                # Wave 1: verify 1 tx per (funder, seller) pair; any pair confirmed funded needs no further checks
+                wave1_txs = sorted({txhs[0] for txhs in hits_by_pair.values()})
+                print(
+                    f"[funding] Verifying {len(wave1_txs)} wave-1 hit txs across {len(hits_by_pair)} (funder, seller) pairs "
+                    f"({sum(len(v) for v in hits_by_pair.values())} total hit txs)...",
+                    flush=True,
+                )
+                rcpt_by_tx = _fetch_receipts(wave1_txs)
+                unresolved_pairs: dict[tuple[str, str], list[str]] = {}
+                for pair, txhs in sorted(hits_by_pair.items()):
+                    if _is_valid_funding_receipt(rcpt_by_tx.get(txhs[0])):
+                        frm, to = pair
+                        rec = f2p_cache.setdefault(f"{frm}:{to}", {"ranges": [], "funded": False})
+                        rec["funded"] = True
+                    elif len(txhs) > 1:
+                        unresolved_pairs[pair] = txhs[1:]
+
+                # Wave 2: for unresolved pairs, filter out AuthorizationUsed txs via eth_getLogs if >200 txs remain
+                if unresolved_pairs and not timed_out:
+                    rem_tx_count = sum(len(v) for v in unresolved_pairs.values())
+                    auth_used_txs: set[str] = set()
+                    if rem_tx_count > 200:
+                        rem_funders = sorted({frm for frm, _ in unresolved_pairs})
+                        auth_jobs: list[tuple[tuple[int, int], list[str]]] = []
+                        for cs, ce in _chunk_range(scan_from_block, scan_to_block):
+                            for i in range(0, len(rem_funders), DEFAULT_TOPIC_BATCH_SIZE):
+                                auth_jobs.append(((cs, ce), rem_funders[i : i + DEFAULT_TOPIC_BATCH_SIZE]))
+
+                        def _fetch_auth_used(item: tuple[tuple[int, int], list[str]]) -> tuple[set[str], bool]:
+                            (cs, ce), fs_batch = item
+                            if time.monotonic() >= deadline:
+                                return set(), False
+                            try:
+                                logs = _rpc_get_transfer_logs(
+                                    rpc,
+                                    [_pad_addr(a) for a in fs_batch],
+                                    None,
+                                    cs,
+                                    ce,
+                                    deadline=deadline,
+                                    request_timeout=request_timeout,
+                                    topic0=TOPIC_AUTHORIZATION_USED,
+                                )
+                            except RuntimeError:
+                                return set(), False
+                            return {
+                                str(lg.get("transactionHash") or "").lower()
+                                for lg in logs
+                                if lg.get("transactionHash")
+                            }, True
+
+                        auth_results, auth_hit_dl = _run_bounded_pool(_fetch_auth_used, auth_jobs, workers, deadline)
+                        if auth_hit_dl or len(auth_results) < len(auth_jobs):
+                            timed_out = True
+                        for _, res_item in auth_results:
+                            if res_item is None:
+                                timed_out = True
+                                continue
+                            tx_set, completed = res_item
+                            if not completed:
+                                timed_out = True
+                                continue
+                            auth_used_txs.update(tx_set)
+
+                    if not timed_out:
+                        rem_txs = sorted(
+                            {
+                                txh
+                                for txhs in unresolved_pairs.values()
+                                for txh in txhs
+                                if txh not in auth_used_txs
+                            }
+                        )
+                        if rem_txs:
+                            print(
+                                f"[funding] Verifying {len(rem_txs)} remaining non-AuthorizationUsed hit txs across {len(unresolved_pairs)} pairs...",
+                                flush=True,
+                            )
+                            rcpt_by_tx.update(_fetch_receipts(rem_txs))
+                        for (frm, to), txhs in sorted(unresolved_pairs.items()):
+                            for txh in txhs:
+                                if txh in auth_used_txs:
+                                    continue
+                                if _is_valid_funding_receipt(rcpt_by_tx.get(txh)):
+                                    rec = f2p_cache.setdefault(f"{frm}:{to}", {"ranges": [], "funded": False})
+                                    rec["funded"] = True
+                                    break
 
     pay_to_funders_map: dict[str, set[str]] = defaultdict(set)
     funder_seller_count: dict[str, set[str]] = defaultdict(set)
