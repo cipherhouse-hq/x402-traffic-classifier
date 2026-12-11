@@ -96,6 +96,7 @@ async function fetchRemoteData(filename) {
 const SELLER_PAGE_RE = /^\/seller\/0x[a-f0-9]{40}\/?(?:index\.html)?$/i;
 const BADGE_SVG_RE = /^\/badge\/0x[a-f0-9]{40}\.svg$/i;
 const WEEKLY_PAGE_RE = /^\/weekly(?:\/(?:\d{4}-\d{2}\/?)?)?(?:index\.html)?$/i;
+const LOOKUP_RESULT_RE = /^\/lookup\/0x[a-f0-9]{40}\/?(?:index\.html)?$/i;
 
 export async function onRequest(context) {
   const { request, env, next } = context;
@@ -108,6 +109,7 @@ export async function onRequest(context) {
   const isSellerPagePath = SELLER_PAGE_RE.test(path);
   const isBadgePath = BADGE_SVG_RE.test(path);
   const isWeeklyPagePath = WEEKLY_PAGE_RE.test(path);
+  const isLookupResultPath = LOOKUP_RESULT_RE.test(path);
   const isDataPath =
     path === "/data/dashboard.json" || path === "/data/payers.json" || path === "/data/sellers.json";
 
@@ -125,6 +127,21 @@ export async function onRequest(context) {
             ? "badge_loads_human"
             : "badge_loads_bot";
       schedule(incrementCounter(env.METRICS_KV, key));
+    } else if (isLookupResultPath) {
+      const { isBot } = classifyTraffic(request);
+      const secFetchSite = String(request.headers.get("sec-fetch-site") || "").trim().toLowerCase();
+      const referer = String(request.headers.get("referer") || "").trim();
+      const isSameSiteNav =
+        !isShareLanding &&
+        (secFetchSite === "same-origin" || (referer.length > 0 && referer.startsWith(`${url.origin}/`)));
+      if (!isSameSiteNav) {
+        schedule(
+          incrementCounter(
+            env.METRICS_KV,
+            isBot ? "lookup_share_landings_bot" : "lookup_share_landings_human",
+          ),
+        );
+      }
     } else if (isSellerPagePath) {
       const { isBot } = classifyTraffic(request);
       schedule(incrementCounter(env.METRICS_KV, isBot ? "seller_page_views_bot" : "seller_page_views_human"));
