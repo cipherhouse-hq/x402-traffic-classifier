@@ -44,6 +44,14 @@ function fmtPct(v) {
   return `${(Number(v || 0) * 100).toFixed(1)}%`;
 }
 
+export function formatShareRoundHalfUp(count, total) {
+  const c = Math.max(0, Math.trunc(Number(count || 0)));
+  const t = Math.max(0, Math.trunc(Number(total || 0)));
+  if (t <= 0) return "0.0%";
+  const tenths = Math.floor((c * 1000 + Math.floor(t / 2)) / t);
+  return `${(tenths / 10).toFixed(1)}%`;
+}
+
 export function formatHumanWindowFromTimestamps(firstTs, lastTs) {
   if (!firstTs || !lastTs) return { windowText: "—", spanText: "" };
   const d1 = new Date(firstTs * 1000);
@@ -202,15 +210,17 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
   let description;
 
   if (seller) {
-    const shares = seller.payer_shares || {};
+    const counts = seller.payer_counts || {};
+    const totalPayers =
+      CLASS_ORDER.reduce((sum, cls) => sum + Number(counts[cls] || 0), 0) || Number(seller.distinct_payers || 0);
     const splitSummary = [
-      `Script ${fmtPct(shares.script)}`,
-      `Agent ${fmtPct(shares.agent)}`,
-      `Insufficient ${fmtPct(shares.insufficient_data)}`,
-      `Operator test ${fmtPct(shares.operator_test)}`,
-      `Human ${fmtPct(shares.human)}`,
+      `Script ${formatShareRoundHalfUp(counts.script, totalPayers)}`,
+      `Agent ${formatShareRoundHalfUp(counts.agent, totalPayers)}`,
+      `Insufficient ${formatShareRoundHalfUp(counts.insufficient_data, totalPayers)}`,
+      `Operator test ${formatShareRoundHalfUp(counts.operator_test, totalPayers)}`,
+      `Human ${formatShareRoundHalfUp(counts.human, totalPayers)}`,
     ].join(" · ");
-    description = `${short} distinct payers (${sampledWindowText}): ${splitSummary}. ${fmtInt(seller.distinct_payers)} distinct payers · ${fmtInt(seller.settlements)} settlements.`;
+    description = `${short} distinct payers (${sampledWindowText}): ${splitSummary}. ${fmtInt(totalPayers)} distinct payers · ${fmtInt(seller.settlements)} settlements.`;
   } else {
     description = `No sampled x402 settlements found for ${short} (${sampledWindowText}). Open to run a live Base mainnet scan.`;
   }
@@ -261,8 +271,8 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
     }
 
     const counts = seller.payer_counts || {};
-    const shares = seller.payer_shares || {};
-    const totalPayers = Number(seller.distinct_payers || 0);
+    const totalPayers =
+      CLASS_ORDER.reduce((sum, cls) => sum + Number(counts[cls] || 0), 0) || Number(seller.distinct_payers || 0);
 
     const mixBarHtml = CLASS_ORDER.map((cls) => {
       const count = Number(counts[cls] || 0);
@@ -278,7 +288,7 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
     const mixGridHtml = CLASS_ORDER.map((cls) => {
       const clsMeta = CLASS_META[cls];
       const count = Number(counts[cls] || 0);
-      const shareText = fmtPct(shares[cls]);
+      const shareText = formatShareRoundHalfUp(count, totalPayers);
       const isZero = count === 0;
       const rowCls = isZero ? "lookup-mix-row is-zero" : "lookup-mix-row";
       const swatchCls = cls === "insufficient_data" ? "lookup-swatch is-insuff" : "lookup-swatch";

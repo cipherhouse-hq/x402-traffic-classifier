@@ -128,6 +128,14 @@ function fmtPct(v) {
   return `${(Number(v || 0) * 100).toFixed(1)}%`;
 }
 
+function formatShareRoundHalfUp(count, total) {
+  const c = Math.max(0, Math.trunc(Number(count || 0)));
+  const t = Math.max(0, Math.trunc(Number(total || 0)));
+  if (t <= 0) return "0.0%";
+  const tenths = Math.floor((c * 1000 + Math.floor(t / 2)) / t);
+  return `${(tenths / 10).toFixed(1)}%`;
+}
+
 function showValidation(msg) {
   validationMsg.textContent = msg;
   validationMsg.hidden = false;
@@ -272,8 +280,8 @@ function renderSampledFromSeller(normAddr, sellersIdx) {
   }
 
   const counts = seller.payer_counts || {};
-  const shares = seller.payer_shares || {};
-  const totalPayers = Number(seller.distinct_payers || 0);
+  const totalPayers =
+    CLASS_ORDER.reduce((sum, cls) => sum + Number(counts[cls] || 0), 0) || Number(seller.distinct_payers || 0);
 
   if (sampledMixBar) {
     sampledMixBar.innerHTML = CLASS_ORDER.map((cls) => {
@@ -291,7 +299,7 @@ function renderSampledFromSeller(normAddr, sellersIdx) {
     sampledMixGrid.innerHTML = CLASS_ORDER.map((cls) => {
       const clsMeta = CLASS_META[cls];
       const count = Number(counts[cls] || 0);
-      const shareText = fmtPct(shares[cls]);
+      const shareText = formatShareRoundHalfUp(count, totalPayers);
       const isZero = count === 0;
       const rowCls = isZero ? "lookup-mix-row is-zero" : "lookup-mix-row";
       const swatchCls = cls === "insufficient_data" ? "lookup-swatch is-insuff" : "lookup-swatch";

@@ -169,12 +169,7 @@ def compute_distinct_split(seller: dict[str, Any]) -> dict[str, Any]:
         }
 
     raw_shares = {k: counts[k] / distinct_total for k in CLASS_ORDER}
-    exact_tenths = {k: raw_shares[k] * 1000.0 for k in CLASS_ORDER}
-    floors = {k: int(exact_tenths[k]) for k in CLASS_ORDER}
-    remainder = 1000 - sum(floors.values())
-    order = sorted(CLASS_ORDER, key=lambda k: (exact_tenths[k] - floors[k], counts[k]), reverse=True)
-    for k in order[:remainder]:
-        floors[k] += 1
+    pct_tenths = {k: int((counts[k] * 1000 + distinct_total // 2) // distinct_total) for k in CLASS_ORDER}
 
     return {
         "distinct_payers": distinct_total,
@@ -182,8 +177,8 @@ def compute_distinct_split(seller: dict[str, Any]) -> dict[str, Any]:
         "insufficient_data": counts["insufficient_data"],
         "counts": counts,
         "shares": raw_shares,
-        "pct_tenths": floors,
-        "pct_labels": {k: f"{floors[k] / 10:.1f}%" for k in CLASS_ORDER},
+        "pct_tenths": pct_tenths,
+        "pct_labels": {k: f"{pct_tenths[k] / 10:.1f}%" for k in CLASS_ORDER},
     }
 
 
