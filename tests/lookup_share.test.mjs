@@ -81,11 +81,9 @@ test("lookup route handles valid seller address (lowercased), OG tags, and block
   assert.match(html, new RegExp(`property="og:image" content="https://preview-lookup-share\\.cipherhouse-x402-classifier\\.pages\\.dev/lookup/${lower}/og\\.png"`));
   assert.match(html, /name="twitter:card" content="summary_large_image"/);
 
-  // Window text derived from block timestamps (first_seen / last_seen)
-  const firstTs = Math.floor(Date.parse(seller.first_seen) / 1000);
-  const lastTs = Math.floor(Date.parse(seller.last_seen) / 1000);
-  const { windowText } = formatHumanWindowFromTimestamps(firstTs, lastTs);
-  assert.ok(html.includes(windowText), `Expected HTML to include block-timestamp window '${windowText}'`);
+  // Window text matches the share card's 30-day sample UTC window
+  assert.ok(html.includes("30-day sample, Nov 12 - Dec 11, 2026 UTC"), "Expected HTML to include 30-day sample UTC window");
+  assert.doesNotMatch(html, /<section class="data-section" id="sampledSection"[^>]*\bhidden\b/);
 
   // Seller numbers match sellers.json and no seller name leaks into prose
   assert.ok(html.includes(Number(seller.settlements).toLocaleString("en-US")));
@@ -109,8 +107,8 @@ test("lookup route handles valid address with no sampled settlements plainly (no
   assert.equal(resp.status, 200);
   const html = await resp.text();
   assert.match(html, /No sampled x402 settlements found/);
-  assert.match(html, /<div id="resultsSection" hidden>/);
-  assert.doesNotMatch(html, /<section class="lookup-state lookup-empty" id="emptyState" hidden>/);
+  assert.match(html, /<section class="data-section" id="sampledSection"[^>]*\bhidden\b/);
+  assert.doesNotMatch(html, /<section class="lookup-state lookup-empty" id="sampledEmptyState"[^>]*\bhidden\b/);
 });
 
 test("lookup route returns 404 HTML for invalid address without crashing", async () => {

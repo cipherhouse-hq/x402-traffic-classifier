@@ -1976,6 +1976,10 @@ h2 {
 }
 
 @media (max-width: 600px) {
+  .lookup-cap-note {
+    display: none;
+  }
+
   .lookup-page .table-wrap-sticky {
     overflow-x: visible;
   }

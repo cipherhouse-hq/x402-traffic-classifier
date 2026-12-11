@@ -101,7 +101,52 @@
       </div>
     </section>
 
+    <section class="data-section" id="sampledSection" aria-label="30-day sample summary" hidden>
+      <div class="section-head">
+        <div>
+          <h2>30-day sample</h2>
+          <p class="section-sub" id="sampledWindowLabel">30-day sample</p>
+        </div>
+      </div>
+      <section class="dashboard-frame" aria-label="Sampled seller summary">
+        <div class="stats-strip cols-4">
+          <div class="stat-cell">
+            <div class="stat-label">Distinct payers</div>
+            <div class="stat-line"><span class="stat-value" id="sampledKpiPayers">0</span></div>
+            <div class="stat-sub" id="sampledKpiPayersSub">0 classified</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Settlements</div>
+            <div class="stat-line"><span class="stat-value" id="sampledKpiSettlements">0</span></div>
+            <div class="stat-sub">In 30-day sample</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">USDC total</div>
+            <div class="stat-line"><span class="stat-value" id="sampledKpiUsdc">$0.00</span></div>
+            <div class="stat-sub">Base native USDC</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-label">Top-payer share</div>
+            <div class="stat-line"><span class="stat-value" id="sampledKpiTopShare">0%</span></div>
+            <div class="stat-sub" id="sampledKpiTopPayer"></div>
+          </div>
+        </div>
+      </section>
+      <div class="lookup-mix-bar" id="sampledMixBar" role="img" aria-label="Sampled payer class distribution" style="margin-top: 16px;"></div>
+      <div class="lookup-mix-rows" id="sampledMixGrid"></div>
+    </section>
+
+    <section class="lookup-state lookup-empty" id="sampledEmptyState" hidden>
+      <p class="lookup-state-title">No sampled x402 settlements in the 30-day sample</p>
+      <p class="lookup-state-sub" id="sampledEmptyMeta"></p>
+    </section>
+
     <section class="lookup-loading" id="loadingState" aria-live="polite" hidden>
+      <div class="section-head" style="margin-bottom: 12px;">
+        <div>
+          <h2>Latest settlements (live scan)</h2>
+        </div>
+      </div>
       <div class="lookup-progress-head">
         <span id="loadingMessage">Checking latest Base block…</span>
         <span class="mono num" id="loadingMeta">5%</span>
@@ -148,7 +193,12 @@
     </section>
 
     <div id="resultsSection" hidden>
-      <section class="dashboard-frame" aria-label="Seller summary">
+      <div class="section-head" style="margin-top: 28px; margin-bottom: 12px;">
+        <div>
+          <h2>Latest settlements (live scan)</h2>
+        </div>
+      </div>
+      <section class="dashboard-frame" aria-label="Latest settlements live scan summary">
         <div class="lookup-result-bar">
           <div class="lookup-window" id="windowSummary"></div>
           <div class="lookup-cap-note" id="capNote" hidden></div>
