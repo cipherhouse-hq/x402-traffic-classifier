@@ -6,7 +6,8 @@ The labels are estimates from public onchain behaviour. They are not identities,
 
 ## What it reads
 
-- EIP-3009 `transferWithAuthorization` USDC settlements on Base mainnet (chain 8453) submitted by x402 facilitators listed in the x402scan registry.
+- Base native USDC payments settled through EIP-3009 (`transferWithAuthorization` or `receiveWithAuthorization`) on Base mainnet (chain 8453) by x402 facilitators listed in the x402scan registry; the payer is the USDC sender (`Transfer.from` / `authorizer`), not the facilitator that submits the transaction.
+- Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based `upto` scheme, and other tokens.
 - A rolling 30-day stratified sample of payers.
 - Only public chain data. No wallet connection, no private data, no login.
 
@@ -107,7 +108,12 @@ Example output row (from the live `payers.json` snapshot):
 
 ## What the live sample shows
 
-The live dataset refreshes daily at `https://cipherhouse-x402-classifier.pages.dev/data/payers.json`. In the `2026-12-11` snapshot (30-day window `2026-11-12` to `2026-12-11`, heuristic `2.0.0`, 4,286 payers, 83,553 sampled payments, 6,532.26 USDC):
+The live dataset refreshes daily at `https://cipherhouse-x402-classifier.pages.dev/data/payers.json`. In the `2026-12-11` snapshot (`generated_at`: `2026-12-11T03:23:23+00:00`, 30-day window `2026-11-12` to `2026-12-11`, heuristic `2.0.0`):
+
+- **Total payers**: 4,286 (83,553 sampled payments, 6,532.26 USDC).
+- **Classified payers**: 2,661 (computed as total payers minus `insufficient_data`: `4,286 - 1,625 = 2,661`).
+
+Class breakdown:
 
 - `script`: 1,302 payers made 36,024 payments (43.1%) and paid 4,066.89 USDC (62.3%).
 - `operator_test`: 950 payers made 39,022 payments (46.7%) and paid 729.50 USDC (11.2%).
@@ -124,7 +130,7 @@ Pay per result: $0.50 per 1,000 classified payers. A full 30-day run is about $0
 
 ## Limits
 
-- Base mainnet only, and only facilitators in the x402scan registry. Payments settled any other way are not seen.
+- Base mainnet native USDC EIP-3009 settlements only, and only facilitators in the x402scan registry. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based `upto` scheme, and other tokens.
 - The sample is stratified, not a full census.
 - Heuristics can be fooled on purpose (a script can randomise timing). Treat confidence below about 0.6 as unknown.
 - Not financial advice, not an identity service.
