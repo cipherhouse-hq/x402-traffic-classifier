@@ -156,6 +156,7 @@ class RpcClient:
         retries: int = 10,
         timeout: float | None = None,
         deadline: float | None = None,
+        fail_on_archive: bool = False,
     ) -> Any:
         last_err: Exception | None = None
         base_timeout = float(self.timeout if timeout is None else timeout)
@@ -205,6 +206,8 @@ class RpcClient:
                 self._rotate_on_error(url_idx)
                 # Fast-fail rotate on 400/unsupported-range/batch errors without long backoff
                 err_str = str(e)
+                if fail_on_archive and "Archive requests require" in err_str:
+                    raise RuntimeError(f"RPC archive limit reached (fail-closed): {e}") from e
                 if "HTTP Error 400" in err_str or "HTTP Error 403" in err_str or "-32602" in err_str or "limited to" in err_str:
                     backoff = 0.05
                 elif "HTTP Error 429" in err_str:
@@ -227,8 +230,14 @@ class RpcClient:
         params: list[Any],
         timeout: float | None = None,
         deadline: float | None = None,
+        fail_on_archive: bool = False,
     ) -> Any:
-        res = self.call({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, timeout=timeout, deadline=deadline)
+        res = self.call(
+            {"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+            timeout=timeout,
+            deadline=deadline,
+            fail_on_archive=fail_on_archive,
+        )
         return res.get("result")
 
     def batch(
@@ -645,6 +654,49 @@ def fetch_window_authorization_logs(rpc: Any, from_b: int, to_b: int) -> list[di
     return out
 
 
+def compute_funding_scan_start_block(
+    block_index: BlockTimeIndex,
+    latest_ts: int,
+    days: int,
+    window_time_bounds: list[tuple[int, int]] | None,
+    settlements: list[Settlement],
+    min_seller_payers: int = DEFAULT_MIN_PAYERS,
+    margin_days: int = 2,
+    max_lookback_days: int = 32,
+) -> tuple[int, int, int]:
+    """Compute the funding lookback start block from real block timestamps.
+
+    Anchors at `min(classification_window_start_ts, earliest_scope_payer_ts) - margin_days`,
+    hard-capped within `max_lookback_days` of `latest_ts` (publicnode non-archive window).
+    Returns `(scan_from_block, lookback_start_ts, classification_window_start_ts)`.
+    """
+    window_start_ts = (
+        min(int(s_ts) for s_ts, _ in window_time_bounds)
+        if window_time_bounds
+        else int(latest_ts) - int(days) * SECONDS_PER_DAY
+    )
+    by_seller_payers: dict[str, set[str]] = defaultdict(set)
+    for s in settlements:
+        by_seller_payers[s.pay_to.lower()].add(s.payer.lower())
+    scope_payers = {
+        p
+        for ps in by_seller_payers.values()
+        if len(ps) >= min_seller_payers
+        for p in ps
+    }
+    scope_timestamps = [
+        int(s.timestamp)
+        for s in settlements
+        if s.payer.lower() in scope_payers and int(s.timestamp) > 0
+    ]
+    anchor_ts = min([window_start_ts] + scope_timestamps)
+    # Cap lookback within 32d so publicnode serves non-archive eth_getLogs without a personal token.
+    min_allowed_ts = max(0, int(latest_ts) - int(max_lookback_days) * SECONDS_PER_DAY + 3600)
+    lookback_start_ts = max(min_allowed_ts, anchor_ts - int(margin_days) * SECONDS_PER_DAY)
+    scan_from_block = block_index.find_block_at_timestamp(lookback_start_ts, round_up=True)
+    return scan_from_block, lookback_start_ts, window_start_ts
+
+
 def run_index(
     days: int = 30,
     windows_per_day: int = 2,
@@ -872,8 +924,22 @@ def run_index(
         f"(24/7 hour-spread threshold: >= {spread_thresh} hours with >= 6 payments)."
     )
 
-    # Scope funding scan to the most recent 14 days (block-time independent via BlockTimeIndex)
-    funding_scan_start = block_index.find_block_at_timestamp(latest_ts - 14 * SECONDS_PER_DAY, round_up=True)
+    # Scope funding scan to cover the full classification window minus 2d margin, capped within 32d
+    funding_scan_start, funding_lookback_ts, class_window_start_ts = compute_funding_scan_start_block(
+        block_index=block_index,
+        latest_ts=latest_ts,
+        days=days,
+        window_time_bounds=window_time_bounds,
+        settlements=settlements,
+        min_seller_payers=DEFAULT_MIN_PAYERS,
+        margin_days=2,
+        max_lookback_days=32,
+    )
+    print(
+        f"[indexer] Funding lookback start: block {funding_scan_start} "
+        f"({datetime.fromtimestamp(funding_lookback_ts, tz=timezone.utc).isoformat()}, "
+        f"classification start {datetime.fromtimestamp(class_window_start_ts, tz=timezone.utc).isoformat()})."
+    )
     funding_max_seconds = float(os.environ.get("FUNDING_MAX_SECONDS", "600"))
     payer_nonces_map = {
         addr.lower(): (int(nonce_hex, 16) if isinstance(nonce_hex, str) and nonce_hex.startswith("0x") else 0)

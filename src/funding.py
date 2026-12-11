@@ -27,7 +27,7 @@ ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 
 # Publicnode allows up to 50,000 blocks per eth_getLogs call.
 DEFAULT_LOG_CHUNK_BLOCKS = 48_000
-DEFAULT_TOPIC_BATCH_SIZE = 1000
+DEFAULT_TOPIC_BATCH_SIZE = 2000
 # Exclude CEX hot wallets / public routers / high-fan-out faucets from operator-test matches.
 HIGH_NONCE_FUNDER_CUTOFF = 50_000
 # Exclude any shared funder that funded >= 4 distinct qualifying sellers (bridge/router/CEX).
@@ -227,7 +227,7 @@ def _rpc_get_transfer_logs(
     ]
     try:
         if getattr(rpc, "supports_request_options", False):
-            res = rpc.single("eth_getLogs", params, timeout=request_timeout, deadline=deadline)
+            res = rpc.single("eth_getLogs", params, timeout=request_timeout, deadline=deadline, fail_on_archive=True)
         else:
             res = rpc.single("eth_getLogs", params)
         if not isinstance(res, list):

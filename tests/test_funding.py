@@ -342,6 +342,61 @@ class TestFundingOperatorTest(unittest.TestCase):
         self.assertEqual(results_by_batch[1], results_by_batch[1000])
         self.assertEqual(set(results_by_batch[1].keys()), {payers_a[0], payers_a[1], payers_b[0]})
 
+    def test_funding_lookback_start_covers_classification_window_with_margin(self):
+        from src.indexer import BlockTimeIndex, SECONDS_PER_DAY, compute_funding_scan_start_block
+
+        latest_ts = 1_785_000_000
+        latest_block = 70_000_000
+
+        class Synthetic200msRpc:
+            def single(self, method, params):
+                bn = int(params[0], 16)
+                return {"timestamp": hex(latest_ts - (latest_block - bn) // 5)}
+
+        block_index = BlockTimeIndex(rpc=Synthetic200msRpc(), latest_block=latest_block, latest_ts=latest_ts)
+        class_start_ts = latest_ts - 30 * SECONDS_PER_DAY
+        window_time_bounds = [(class_start_ts, class_start_ts + 500), (latest_ts - 500, latest_ts)]
+        payers = [f"0x300000000000000000000000000000000000000{i}" for i in range(1, 6)]
+        settlements = [
+            Settlement(f"0xc{i:063x}", latest_block - 100, class_start_ts + 100, p, self.PAY_TO_A, 1.0, "Fac", "0xfac", "transferWithAuthorization")
+            for i, p in enumerate(payers, 1)
+        ]
+
+        scan_from_block, lookback_ts, win_start_ts = compute_funding_scan_start_block(
+            block_index=block_index,
+            latest_ts=latest_ts,
+            days=30,
+            window_time_bounds=window_time_bounds,
+            settlements=settlements,
+            min_seller_payers=5,
+            margin_days=2,
+            max_lookback_days=32,
+        )
+        class_start_block = block_index.find_block_at_timestamp(win_start_ts, round_up=True)
+        min_32d_block = block_index.find_block_at_timestamp(latest_ts - 32 * SECONDS_PER_DAY, round_up=True)
+        self.assertEqual(win_start_ts, class_start_ts)
+        self.assertLessEqual(lookback_ts, win_start_ts)
+        self.assertGreaterEqual(lookback_ts, latest_ts - 32 * SECONDS_PER_DAY)
+        self.assertLessEqual(scan_from_block, class_start_block)
+        self.assertGreaterEqual(scan_from_block, min_32d_block)
+
+        # Even if a payer timestamp is >32d old, hard cap keeps lookback >= now - 32d
+        old_settlements = settlements + [
+            Settlement("0xd" + "0" * 63, latest_block - 35 * SECONDS_PER_DAY * 5, latest_ts - 35 * SECONDS_PER_DAY, payers[0], self.PAY_TO_A, 1.0, "Fac", "0xfac", "transferWithAuthorization")
+        ]
+        capped_block, capped_ts, _ = compute_funding_scan_start_block(
+            block_index=block_index,
+            latest_ts=latest_ts,
+            days=30,
+            window_time_bounds=window_time_bounds,
+            settlements=old_settlements,
+            min_seller_payers=5,
+            margin_days=2,
+            max_lookback_days=32,
+        )
+        self.assertGreaterEqual(capped_ts, latest_ts - 32 * SECONDS_PER_DAY)
+        self.assertGreaterEqual(capped_block, min_32d_block)
+
 
 if __name__ == "__main__":
     unittest.main()
