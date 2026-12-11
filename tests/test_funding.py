@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -216,6 +217,54 @@ class TestFundingOperatorTest(unittest.TestCase):
             saved = json.loads(cache_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["pay_to_outgoing"], {})
             self.assertEqual(saved["payer_incoming"], {})
+
+    def test_candidate_check_timeout_does_not_hang_and_fails_closed(self):
+        funder_pad = _pad_addr(self.FUNDER)
+        payers = [f"0x{i:040x}" for i in range(1, 6)]
+        settlements = [
+            {"pay_to": self.PAY_TO_A, "payer": p, "tx_hash": f"0x{i:064x}"}
+            for i, p in enumerate(payers, 1)
+        ]
+
+        class HangingF2pRpc:
+            def single(self, method, params):
+                if method == "eth_getLogs":
+                    topics = params[0]["topics"]
+                    # Candidate funder check has both topics[1] and topics[2] as lists
+                    if isinstance(topics[1], list) and isinstance(topics[2], list):
+                        time.sleep(1.5)
+                        return []
+                    # Incoming payer scan returns FUNDER -> each payer
+                    if topics[1] is None and isinstance(topics[2], list):
+                        return [
+                            {"topics": [TOPIC_TRANSFER, funder_pad, _pad_addr(p)]}
+                            for p in payers
+                        ]
+                return []
+
+            def batch(self, calls, chunk_size=40, workers=2):
+                return ["0x0" for _ in calls]
+
+        with tempfile.TemporaryDirectory() as td:
+            cache_path = Path(td) / "funder_cache.json"
+            t0 = time.monotonic()
+            res = resolve_operator_test_links(
+                rpc=HangingF2pRpc(),
+                settlements=settlements,
+                fac_map={},
+                scan_from_block=68_000_000,
+                scan_to_block=68_001_000,
+                min_seller_payers=5,
+                cache_path=cache_path,
+                max_seconds=0.25,
+                payer_nonces={p: 5 for p in payers},
+            )
+            elapsed = time.monotonic() - t0
+            self.assertTrue(res["timed_out"])
+            self.assertLess(elapsed, 1.0)
+            saved = json.loads(cache_path.read_text(encoding="utf-8"))
+            self.assertNotEqual(saved["payer_incoming"], {})
+            self.assertEqual(saved["funder_to_payto"], {})
 
 
 if __name__ == "__main__":

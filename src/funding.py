@@ -11,7 +11,7 @@ incrementally in `.cache/funder_cache.json`.
 from __future__ import annotations
 
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 import json
 import os
@@ -27,7 +27,7 @@ ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 
 # Publicnode allows up to 50,000 blocks per eth_getLogs call.
 DEFAULT_LOG_CHUNK_BLOCKS = 48_000
-DEFAULT_TOPIC_BATCH_SIZE = 300
+DEFAULT_TOPIC_BATCH_SIZE = 1000
 # Exclude CEX hot wallets / public routers / high-fan-out faucets from operator-test matches.
 HIGH_NONCE_FUNDER_CUTOFF = 50_000
 # Exclude any shared funder that funded >= 4 distinct qualifying sellers (bridge/router/CEX).
@@ -35,6 +35,7 @@ MAX_SELLERS_PER_SHARED_FUNDER = 3
 # Exclude any funder that funded > 20 unrelated addresses (or a payTo with > 500 outgoing recipients, e.g. faucet/distributor).
 MAX_UNRELATED_FUNDER_FANOUT = 20
 MAX_PAYTO_OUTGOING_RECIPIENTS = 500
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 15.0
 
 
 def _pad_addr(addr: str) -> str:
@@ -208,22 +209,26 @@ def _rpc_get_transfer_logs(
     to_topic: list[str] | str | None,
     start_b: int,
     end_b: int,
+    deadline: float | None = None,
+    request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
 ) -> list[dict[str, Any]]:
     """Fetch USDC Transfer logs for [start_b, end_b], splitting range automatically on RPC errors."""
+    if deadline is not None and time.monotonic() >= deadline:
+        raise RuntimeError("Funding scan deadline exceeded")
     topics: list[Any] = [TOPIC_TRANSFER, from_topic, to_topic]
+    params = [
+        {
+            "address": USDC_BASE,
+            "topics": topics,
+            "fromBlock": hex(start_b),
+            "toBlock": hex(end_b),
+        }
+    ]
     try:
-        res = rpc.single(
-            "eth_getLogs",
-            [
-                {
-                    "address": USDC_BASE,
-                    "topics": topics,
-                    "fromBlock": hex(start_b),
-                    "toBlock": hex(end_b),
-                }
-            ],
-        )
-        time.sleep(0.05)
+        if getattr(rpc, "supports_request_options", False):
+            res = rpc.single("eth_getLogs", params, timeout=request_timeout, deadline=deadline)
+        else:
+            res = rpc.single("eth_getLogs", params)
         if not isinstance(res, list):
             return []
         target_usdc = normalize_address(USDC_BASE)
@@ -234,13 +239,72 @@ def _rpc_get_transfer_logs(
             and ("address" not in lg or normalize_address(lg.get("address")) == target_usdc)
         ]
     except RuntimeError:
+        if deadline is not None and time.monotonic() >= deadline:
+            raise
+        if isinstance(from_topic, list) and len(from_topic) > 300:
+            mid_t = len(from_topic) // 2
+            return _rpc_get_transfer_logs(
+                rpc, from_topic[:mid_t], to_topic, start_b, end_b, deadline=deadline, request_timeout=request_timeout
+            ) + _rpc_get_transfer_logs(
+                rpc, from_topic[mid_t:], to_topic, start_b, end_b, deadline=deadline, request_timeout=request_timeout
+            )
+        if isinstance(to_topic, list) and len(to_topic) > 300:
+            mid_t = len(to_topic) // 2
+            return _rpc_get_transfer_logs(
+                rpc, from_topic, to_topic[:mid_t], start_b, end_b, deadline=deadline, request_timeout=request_timeout
+            ) + _rpc_get_transfer_logs(
+                rpc, from_topic, to_topic[mid_t:], start_b, end_b, deadline=deadline, request_timeout=request_timeout
+            )
         span = end_b - start_b + 1
         if span <= 2_000:
             raise
         mid = (start_b + end_b) // 2
-        return _rpc_get_transfer_logs(rpc, from_topic, to_topic, start_b, mid) + _rpc_get_transfer_logs(
-            rpc, from_topic, to_topic, mid + 1, end_b
+        return _rpc_get_transfer_logs(
+            rpc, from_topic, to_topic, start_b, mid, deadline=deadline, request_timeout=request_timeout
+        ) + _rpc_get_transfer_logs(
+            rpc, from_topic, to_topic, mid + 1, end_b, deadline=deadline, request_timeout=request_timeout
         )
+
+
+def _run_bounded_pool(
+    fn: Any,
+    items: list[Any],
+    workers: int,
+    deadline: float,
+) -> tuple[list[tuple[int, Any]], bool]:
+    """Run `fn(item)` across `items` with bounded concurrency and hard deadline enforcement."""
+    if not items:
+        return [], False
+    results: list[tuple[int, Any]] = []
+    hit_deadline = False
+    ex = ThreadPoolExecutor(max_workers=workers)
+    try:
+        future_to_idx: dict[Future[Any], int] = {
+            ex.submit(fn, item): idx for idx, item in enumerate(items)
+        }
+        pending = set(future_to_idx.keys())
+        while pending:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                hit_deadline = True
+                break
+            done, pending = wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
+            if not done:
+                hit_deadline = True
+                break
+            for fut in done:
+                idx = future_to_idx[fut]
+                try:
+                    results.append((idx, fut.result()))
+                except Exception:
+                    results.append((idx, None))
+        if hit_deadline:
+            for fut in pending:
+                fut.cancel()
+    finally:
+        ex.shutdown(wait=not hit_deadline, cancel_futures=hit_deadline)
+    results.sort(key=lambda pair: pair[0])
+    return results, hit_deadline
 
 
 def resolve_operator_test_links(
@@ -251,9 +315,10 @@ def resolve_operator_test_links(
     scan_to_block: int,
     min_seller_payers: int = 5,
     cache_path: Path | None = None,
-    workers: int = 3,
+    workers: int = 6,
     max_seconds: float = 150.0,
     payer_nonces: dict[str, int] | None = None,
+    request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """Trace USDC funding links for qualifying sellers (`>= min_seller_payers` distinct payers).
 
@@ -263,7 +328,7 @@ def resolve_operator_test_links(
     """
     started = time.monotonic()
     deadline = started + max_seconds
-    workers = min(4, max(1, int(workers)))
+    workers = min(6, max(1, int(workers)))
     timed_out = False
     by_seller_payers: dict[str, set[str]] = defaultdict(set)
     by_payer_sellers: dict[str, set[str]] = defaultdict(set)
@@ -304,13 +369,28 @@ def resolve_operator_test_links(
                 nonce_cache[al] = int(nval)
     uncached_payer_nonces = sorted(p for p in scope_payers if p not in nonce_cache)
     if uncached_payer_nonces:
-        res_pnonces = rpc.batch(
-            [("eth_getTransactionCount", [a, "latest"]) for a in uncached_payer_nonces],
-            chunk_size=50,
-            workers=2,
-        )
-        for a, nhex in zip(uncached_payer_nonces, res_pnonces):
-            nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
+        if time.monotonic() >= deadline:
+            timed_out = True
+        else:
+            try:
+                if getattr(rpc, "supports_request_options", False):
+                    res_pnonces = rpc.batch(
+                        [("eth_getTransactionCount", [a, "latest"]) for a in uncached_payer_nonces],
+                        chunk_size=20,
+                        workers=workers,
+                        timeout=request_timeout,
+                        deadline=deadline,
+                    )
+                else:
+                    res_pnonces = rpc.batch(
+                        [("eth_getTransactionCount", [a, "latest"]) for a in uncached_payer_nonces],
+                        chunk_size=20,
+                        workers=workers,
+                    )
+                for a, nhex in zip(uncached_payer_nonces, res_pnonces):
+                    nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
+            except RuntimeError:
+                timed_out = True
     scan_payers = [p for p in scope_payers if nonce_cache.get(p, 0) < HIGH_NONCE_FUNDER_CUTOFF]
     excluded_high_nonce_payers = len(scope_payers) - len(scan_payers)
 
@@ -336,7 +416,15 @@ def resolve_operator_test_links(
             if time.monotonic() >= deadline:
                 return (cs, ce), pts, {}, False
             try:
-                logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in pts], None, cs, ce)
+                logs = _rpc_get_transfer_logs(
+                    rpc,
+                    [_pad_addr(a) for a in pts],
+                    None,
+                    cs,
+                    ce,
+                    deadline=deadline,
+                    request_timeout=request_timeout,
+                )
             except RuntimeError:
                 return (cs, ce), pts, {}, False
             found: dict[str, set[str]] = defaultdict(set)
@@ -349,16 +437,23 @@ def resolve_operator_test_links(
                         found[frm].add(to)
             return (cs, ce), pts, found, True
 
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            for (cs, ce), pts, found, completed in ex.map(_fetch_payto_out, list(payto_missing_chunks.items())):
-                if not completed:
-                    timed_out = True
-                    continue
-                for pt in pts:
-                    rec = payto_out_cache.setdefault(pt, {"ranges": [], "recipients": []})
-                    merged_rec = set(rec.get("recipients", [])) | found.get(pt, set())
-                    rec["recipients"] = sorted(merged_rec)
-                    rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
+        payto_jobs = [(chunk, sorted(pts)) for chunk, pts in sorted(payto_missing_chunks.items())]
+        payto_results, hit_dl = _run_bounded_pool(_fetch_payto_out, payto_jobs, workers, deadline)
+        if hit_dl or len(payto_results) < len(payto_jobs):
+            timed_out = True
+        for _, res_item in payto_results:
+            if res_item is None:
+                timed_out = True
+                continue
+            (cs, ce), pts, found, completed = res_item
+            if not completed:
+                timed_out = True
+                continue
+            for pt in pts:
+                rec = payto_out_cache.setdefault(pt, {"ranges": [], "recipients": []})
+                merged_rec = set(rec.get("recipients", [])) | found.get(pt, set())
+                rec["recipients"] = sorted(merged_rec)
+                rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
 
     # 2. Scan incoming USDC transfers to non-router scope payers (batched topic arrays)
     payer_missing_chunks: dict[tuple[int, int], list[str]] = defaultdict(list)
@@ -386,7 +481,15 @@ def resolve_operator_test_links(
             if time.monotonic() >= deadline:
                 return (cs, ce), prs, {}, False
             try:
-                logs = _rpc_get_transfer_logs(rpc, None, [_pad_addr(a) for a in prs], cs, ce)
+                logs = _rpc_get_transfer_logs(
+                    rpc,
+                    None,
+                    [_pad_addr(a) for a in prs],
+                    cs,
+                    ce,
+                    deadline=deadline,
+                    request_timeout=request_timeout,
+                )
             except RuntimeError:
                 return (cs, ce), prs, {}, False
             found: dict[str, set[str]] = defaultdict(set)
@@ -401,18 +504,25 @@ def resolve_operator_test_links(
 
         in_started = time.monotonic()
         pre_stats = rpc.get_stats() if hasattr(rpc, "get_stats") else {"retries": 0, "errors": 0, "sleep_seconds": 0.0}
-        in_failed_chunks = 0
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            for (cs, ce), prs, found, completed in ex.map(_fetch_payer_in, jobs):
-                if not completed:
-                    timed_out = True
-                    in_failed_chunks += 1
-                    continue
-                for pr in prs:
-                    rec = payer_inc_cache.setdefault(pr, {"ranges": [], "funders": []})
-                    merged_f = set(rec.get("funders", [])) | found.get(pr, set())
-                    rec["funders"] = sorted(merged_f)
-                    rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
+        in_results, in_hit_dl = _run_bounded_pool(_fetch_payer_in, jobs, workers, deadline)
+        in_failed_chunks = len(jobs) - len(in_results)
+        if in_hit_dl or in_failed_chunks > 0:
+            timed_out = True
+        for _, res_item in in_results:
+            if res_item is None:
+                timed_out = True
+                in_failed_chunks += 1
+                continue
+            (cs, ce), prs, found, completed = res_item
+            if not completed:
+                timed_out = True
+                in_failed_chunks += 1
+                continue
+            for pr in prs:
+                rec = payer_inc_cache.setdefault(pr, {"ranges": [], "funders": []})
+                merged_f = set(rec.get("funders", [])) | found.get(pr, set())
+                rec["funders"] = sorted(merged_f)
+                rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
         post_stats = rpc.get_stats() if hasattr(rpc, "get_stats") else {"retries": 0, "errors": 0, "sleep_seconds": 0.0}
         in_elapsed = time.monotonic() - in_started
         in_retries = int(post_stats.get("retries", 0)) - int(pre_stats.get("retries", 0))
@@ -480,7 +590,15 @@ def resolve_operator_test_links(
             if time.monotonic() >= deadline:
                 return (cs, ce), fs, pts, [], False
             try:
-                logs = _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in fs], [_pad_addr(a) for a in pts], cs, ce)
+                logs = _rpc_get_transfer_logs(
+                    rpc,
+                    [_pad_addr(a) for a in fs],
+                    [_pad_addr(a) for a in pts],
+                    cs,
+                    ce,
+                    deadline=deadline,
+                    request_timeout=request_timeout,
+                )
             except RuntimeError:
                 return (cs, ce), fs, pts, [], False
             hits: list[tuple[str, str, str]] = []
@@ -494,45 +612,101 @@ def resolve_operator_test_links(
                         hits.append((frm, to, txh))
             return (cs, ce), fs, pts, hits, True
 
+        f2p_started = time.monotonic()
+        pre_f2p_stats = rpc.get_stats() if hasattr(rpc, "get_stats") else {"retries": 0, "errors": 0, "sleep_seconds": 0.0}
         raw_hits: list[tuple[str, str, str]] = []
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            for (cs, ce), fs, pts, hits, completed in ex.map(_fetch_f2p, f2p_jobs):
-                if not completed:
-                    timed_out = True
-                    continue
-                raw_hits.extend(hits)
-                for pt in pts:
-                    pt_cands = candidate_funders_by_seller.get(pt, set())
-                    for f in fs:
-                        if f in pt_cands:
-                            pair_key = f"{f}:{pt}"
-                            rec = f2p_cache.setdefault(pair_key, {"ranges": [], "funded": False})
-                            rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
+        f2p_results, f2p_hit_dl = _run_bounded_pool(_fetch_f2p, f2p_jobs, workers, deadline)
+        f2p_failed_chunks = len(f2p_jobs) - len(f2p_results)
+        if f2p_hit_dl or f2p_failed_chunks > 0:
+            timed_out = True
+        for _, res_item in f2p_results:
+            if res_item is None:
+                timed_out = True
+                f2p_failed_chunks += 1
+                continue
+            (cs, ce), fs, pts, hits, completed = res_item
+            if not completed:
+                timed_out = True
+                f2p_failed_chunks += 1
+                continue
+            raw_hits.extend(hits)
+            for pt in pts:
+                pt_cands = candidate_funders_by_seller.get(pt, set())
+                for f in fs:
+                    if f in pt_cands:
+                        pair_key = f"{f}:{pt}"
+                        rec = f2p_cache.setdefault(pair_key, {"ranges": [], "funded": False})
+                        rec["ranges"] = _merge_ranges(rec.get("ranges", []) + [[cs, ce]])
+        raw_hits.sort()
+        post_f2p_stats = rpc.get_stats() if hasattr(rpc, "get_stats") else {"retries": 0, "errors": 0, "sleep_seconds": 0.0}
+        f2p_elapsed = time.monotonic() - f2p_started
+        f2p_retries = int(post_f2p_stats.get("retries", 0)) - int(pre_f2p_stats.get("retries", 0))
+        f2p_errors = int(post_f2p_stats.get("errors", 0)) - int(pre_f2p_stats.get("errors", 0))
+        f2p_sleep = float(post_f2p_stats.get("sleep_seconds", 0.0)) - float(pre_f2p_stats.get("sleep_seconds", 0.0))
+        print(
+            f"[funding] Candidate funder check finished in {f2p_elapsed:.1f}s "
+            f"(retries={f2p_retries}, rpc_errors={f2p_errors}, failed_chunks={f2p_failed_chunks}, sleep={f2p_sleep:.1f}s).",
+            flush=True,
+        )
 
         # Verify hit txs are genuine non-x402 funding transfers (not facilitator EIP-3009 settlements)
         if raw_hits:
-            unique_hit_txs = sorted({txh for _, _, txh in raw_hits if txh})
-            rcpts = rpc.batch([("eth_getTransactionReceipt", [h]) for h in unique_hit_txs], chunk_size=30, workers=2)
-            rcpt_by_tx = {h: r for h, r in zip(unique_hit_txs, rcpts) if isinstance(r, dict)}
-            for frm, to, txh in raw_hits:
-                rcpt = rcpt_by_tx.get(txh)
-                if not rcpt:
-                    continue
-                tx_from = str(rcpt.get("from") or "").lower()
-                if tx_from in fac_addrs:
-                    continue
-                target_usdc = normalize_address(USDC_BASE)
-                has_auth_used = any(
-                    ("address" not in lg or normalize_address(lg.get("address")) == target_usdc)
-                    and (lg.get("topics") or [""])[0].lower() == TOPIC_AUTHORIZATION_USED
-                    for lg in (rcpt.get("logs") or [])
-                    if isinstance(lg, dict)
+            if time.monotonic() >= deadline:
+                timed_out = True
+            else:
+                hits_by_pair: dict[tuple[str, str], list[str]] = defaultdict(list)
+                for frm, to, txh in raw_hits:
+                    if txh and len(hits_by_pair[(frm, to)]) < 5:
+                        if txh not in hits_by_pair[(frm, to)]:
+                            hits_by_pair[(frm, to)].append(txh)
+                sampled_hits = [
+                    (frm, to, txh)
+                    for (frm, to), txhs in sorted(hits_by_pair.items())
+                    for txh in txhs
+                ]
+                unique_hit_txs = sorted({txh for _, _, txh in sampled_hits})
+                print(
+                    f"[funding] Verifying {len(unique_hit_txs)} hit txs across {len(hits_by_pair)} (funder, seller) pairs...",
+                    flush=True,
                 )
-                if has_auth_used:
-                    continue
-                pair_key = f"{frm}:{to}"
-                rec = f2p_cache.setdefault(pair_key, {"ranges": [], "funded": False})
-                rec["funded"] = True
+                try:
+                    if getattr(rpc, "supports_request_options", False):
+                        rcpts = rpc.batch(
+                            [("eth_getTransactionReceipt", [h]) for h in unique_hit_txs],
+                            chunk_size=20,
+                            workers=workers,
+                            timeout=request_timeout,
+                            deadline=deadline,
+                        )
+                    else:
+                        rcpts = rpc.batch(
+                            [("eth_getTransactionReceipt", [h]) for h in unique_hit_txs],
+                            chunk_size=20,
+                            workers=workers,
+                        )
+                except RuntimeError:
+                    rcpts = []
+                    timed_out = True
+                rcpt_by_tx = {h: r for h, r in zip(unique_hit_txs, rcpts) if isinstance(r, dict)}
+                for frm, to, txh in sampled_hits:
+                    rcpt = rcpt_by_tx.get(txh)
+                    if not rcpt:
+                        continue
+                    tx_from = str(rcpt.get("from") or "").lower()
+                    if tx_from in fac_addrs:
+                        continue
+                    target_usdc = normalize_address(USDC_BASE)
+                    has_auth_used = any(
+                        ("address" not in lg or normalize_address(lg.get("address")) == target_usdc)
+                        and (lg.get("topics") or [""])[0].lower() == TOPIC_AUTHORIZATION_USED
+                        for lg in (rcpt.get("logs") or [])
+                        if isinstance(lg, dict)
+                    )
+                    if has_auth_used:
+                        continue
+                    pair_key = f"{frm}:{to}"
+                    rec = f2p_cache.setdefault(pair_key, {"ranges": [], "funded": False})
+                    rec["funded"] = True
 
     pay_to_funders_map: dict[str, set[str]] = defaultdict(set)
     funder_seller_count: dict[str, set[str]] = defaultdict(set)
@@ -554,9 +728,28 @@ def resolve_operator_test_links(
 
     uncached_nonces = sorted(a for a in candidate_check_nonces if a not in nonce_cache)
     if uncached_nonces:
-        res_nonces = rpc.batch([("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces], chunk_size=50, workers=2)
-        for a, nhex in zip(uncached_nonces, res_nonces):
-            nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
+        if time.monotonic() >= deadline:
+            timed_out = True
+        else:
+            try:
+                if getattr(rpc, "supports_request_options", False):
+                    res_nonces = rpc.batch(
+                        [("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces],
+                        chunk_size=20,
+                        workers=workers,
+                        timeout=request_timeout,
+                        deadline=deadline,
+                    )
+                else:
+                    res_nonces = rpc.batch(
+                        [("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces],
+                        chunk_size=20,
+                        workers=workers,
+                    )
+                for a, nhex in zip(uncached_nonces, res_nonces):
+                    nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
+            except RuntimeError:
+                timed_out = True
 
     # Count distinct payers funded by each funder across the cache to catch high-fan-out faucets/CEXs/bridges
     funder_total_payers: dict[str, set[str]] = defaultdict(set)

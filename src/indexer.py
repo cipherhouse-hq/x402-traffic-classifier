@@ -8,8 +8,9 @@ and the documented Merit-Systems/x402scan facilitator registry to produce:
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import asdict
+import http.client
 import json
 import os
 import random
@@ -17,6 +18,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -68,14 +70,57 @@ WINDOW_CACHE_VERSION = 3
 
 
 class RpcClient:
+    supports_request_options = True
+
     def __init__(self, urls: list[str] | None = None, timeout: int = 25):
         self.urls = urls or list(DEFAULT_RPCS)
         self.idx = 0
         self._lock = threading.Lock()
+        self._local = threading.local()
+        self._parsed_urls = {
+            u: self._parse_url(u) for u in self.urls
+        }
         self.timeout = timeout
         self.retry_count = 0
         self.error_count = 0
         self.sleep_seconds = 0.0
+
+    @staticmethod
+    def _parse_url(url: str) -> tuple[str, str, int, str]:
+        parts = urllib.parse.urlsplit(url)
+        scheme = parts.scheme or "https"
+        host = parts.hostname or ""
+        port = parts.port or (443 if scheme == "https" else 80)
+        path = parts.path or "/"
+        if parts.query:
+            path = f"{path}?{parts.query}"
+        return scheme, host, port, path
+
+    def _get_conn(self, url: str, timeout: float) -> tuple[http.client.HTTPConnection, str]:
+        scheme, host, port, path = self._parsed_urls.get(url) or self._parse_url(url)
+        conns = getattr(self._local, "conns", None)
+        if conns is None:
+            conns = {}
+            self._local.conns = conns
+        conn = conns.get(url)
+        if conn is None:
+            cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
+            conn = cls(host, port, timeout=timeout)
+            conns[url] = conn
+        else:
+            conn.timeout = timeout
+            if conn.sock is not None:
+                conn.sock.settimeout(timeout)
+        return conn, path
+
+    def _drop_conn(self, url: str) -> None:
+        conns = getattr(self._local, "conns", None)
+        if conns and url in conns:
+            try:
+                conns[url].close()
+            except Exception:
+                pass
+            del conns[url]
 
     def get_stats(self) -> dict[str, Any]:
         with self._lock:
@@ -105,23 +150,41 @@ class RpcClient:
         with self._lock:
             self.idx = ok_idx
 
-    def call(self, payload: Any, retries: int = 10) -> Any:
+    def call(
+        self,
+        payload: Any,
+        retries: int = 10,
+        timeout: float | None = None,
+        deadline: float | None = None,
+    ) -> Any:
         last_err: Exception | None = None
+        base_timeout = float(self.timeout if timeout is None else timeout)
+        body = json.dumps(payload).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "cipherhouse-x402-classifier/1.0",
+            "Connection": "keep-alive",
+        }
         start_idx = self._next_start_idx()
         for attempt in range(retries):
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RuntimeError(f"RPC deadline exceeded: {last_err}")
+                req_timeout = min(base_timeout, max(1.0, remaining))
+            else:
+                req_timeout = base_timeout
             url_idx = (start_idx + attempt) % len(self.urls)
             url = self.urls[url_idx]
             try:
-                req = urllib.request.Request(
-                    url,
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={
-                        "Content-Type": "application/json",
-                        "User-Agent": "cipherhouse-x402-classifier/1.0",
-                    },
-                )
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    data = json.load(resp)
+                conn, path = self._get_conn(url, req_timeout)
+                conn.request("POST", path, body=body, headers=headers)
+                resp = conn.getresponse()
+                raw_bytes = resp.read()
+                if resp.status >= 400:
+                    snippet = raw_bytes[:200].decode("utf-8", "replace")
+                    raise RuntimeError(f"HTTP Error {resp.status} from {url}: {snippet}")
+                data = json.loads(raw_bytes)
                 if isinstance(data, dict) and data.get("error"):
                     raise RuntimeError(f"RPC error from {url}: {data['error']}")
                 if isinstance(payload, list):
@@ -132,7 +195,8 @@ class RpcClient:
                         raise RuntimeError(f"RPC batch from {url} had {len(err_items)} item errors: {err_items[0]['error']}")
                 self._set_healthy_idx(url_idx)
                 return data
-            except (urllib.error.URLError, TimeoutError, OSError, RuntimeError, json.JSONDecodeError) as e:
+            except (http.client.HTTPException, urllib.error.URLError, TimeoutError, OSError, RuntimeError, json.JSONDecodeError) as e:
+                self._drop_conn(url)
                 last_err = e
                 with self._lock:
                     self.error_count += 1
@@ -142,22 +206,39 @@ class RpcClient:
                 # Fast-fail rotate on 400/unsupported-range/batch errors without long backoff
                 err_str = str(e)
                 if "HTTP Error 400" in err_str or "HTTP Error 403" in err_str or "-32602" in err_str or "limited to" in err_str:
-                    self._record_sleep(0.05)
+                    backoff = 0.05
                 elif "HTTP Error 429" in err_str:
                     round_num = attempt // max(1, len(self.urls))
                     backoff = min(3.0, 0.5 * (1.5 ** round_num)) + random.uniform(0.0, 0.2)
-                    self._record_sleep(backoff)
                 else:
                     round_num = attempt // max(1, len(self.urls))
                     backoff = min(2.0, 0.25 * (1.5 ** round_num)) + random.uniform(0.0, 0.15)
-                    self._record_sleep(backoff)
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise RuntimeError(f"RPC deadline exceeded: {last_err}")
+                    backoff = min(backoff, remaining)
+                self._record_sleep(backoff)
         raise RuntimeError(f"All RPC attempts failed: {last_err}")
 
-    def single(self, method: str, params: list[Any]) -> Any:
-        res = self.call({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+    def single(
+        self,
+        method: str,
+        params: list[Any],
+        timeout: float | None = None,
+        deadline: float | None = None,
+    ) -> Any:
+        res = self.call({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, timeout=timeout, deadline=deadline)
         return res.get("result")
 
-    def batch(self, calls: list[tuple[str, list[Any]]], chunk_size: int = 40, workers: int = 2) -> list[Any]:
+    def batch(
+        self,
+        calls: list[tuple[str, list[Any]]],
+        chunk_size: int = 40,
+        workers: int = 2,
+        timeout: float | None = None,
+        deadline: float | None = None,
+    ) -> list[Any]:
         chunks = [calls[i : i + chunk_size] for i in range(0, len(calls), chunk_size)]
         if not chunks:
             return []
@@ -168,20 +249,52 @@ class RpcClient:
                 for j, (m, p) in enumerate(chunk)
             ]
             try:
-                raw = self.call(payload)
+                raw = self.call(payload, timeout=timeout, deadline=deadline)
             except RuntimeError:
-                if len(chunk) > 1:
+                if len(chunk) > 1 and (deadline is None or time.monotonic() < deadline):
                     mid = len(chunk) // 2
                     return run_chunk(chunk[:mid]) + run_chunk(chunk[mid:])
                 raise
-            time.sleep(0.10)
+            time.sleep(0.02)
             by_id = {item["id"]: item.get("result") for item in raw if isinstance(item, dict) and "id" in item}
             return [by_id.get(j) for j in range(len(chunk))]
 
-        results: list[Any] = []
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            for chunk_res in ex.map(run_chunk, chunks):
-                results.extend(chunk_res)
+        if deadline is None:
+            results: list[Any] = []
+            with ThreadPoolExecutor(max_workers=workers) as ex:
+                for chunk_res in ex.map(run_chunk, chunks):
+                    results.extend(chunk_res)
+            return results
+
+        chunk_results: list[list[Any]] = [[] for _ in chunks]
+        hit_deadline = False
+        ex = ThreadPoolExecutor(max_workers=workers)
+        try:
+            future_to_idx: dict[Future[list[Any]], int] = {
+                ex.submit(run_chunk, ch): idx for idx, ch in enumerate(chunks)
+            }
+            pending = set(future_to_idx.keys())
+            while pending:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    hit_deadline = True
+                    break
+                done, pending = wait(pending, timeout=remaining, return_when=FIRST_COMPLETED)
+                if not done:
+                    hit_deadline = True
+                    break
+                for fut in done:
+                    idx = future_to_idx[fut]
+                    chunk_results[idx] = fut.result()
+            if hit_deadline:
+                for fut in pending:
+                    fut.cancel()
+                raise RuntimeError("RPC batch deadline exceeded")
+        finally:
+            ex.shutdown(wait=not hit_deadline, cancel_futures=hit_deadline)
+        results = []
+        for cr in chunk_results:
+            results.extend(cr)
         return results
 
 
@@ -745,8 +858,8 @@ def run_index(
     )
     code_calls = [("eth_getCode", [a, "latest"]) for a in classifiable_addrs]
     nonce_calls = [("eth_getTransactionCount", [a, "latest"]) for a in classifiable_addrs]
-    code_results = rpc.batch(code_calls, chunk_size=50, workers=2) if code_calls else []
-    nonce_results = rpc.batch(nonce_calls, chunk_size=50, workers=2) if nonce_calls else []
+    code_results = rpc.batch(code_calls, chunk_size=20, workers=4) if code_calls else []
+    nonce_results = rpc.batch(nonce_calls, chunk_size=20, workers=4) if nonce_calls else []
     code_by_addr = {a: c for a, c in zip(classifiable_addrs, code_results)}
     nonce_by_addr = {a: n for a, n in zip(classifiable_addrs, nonce_results)}
     codes = [code_by_addr.get(a, "0x") for a in payer_addrs]
