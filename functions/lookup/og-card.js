@@ -279,7 +279,7 @@ export async function renderNoDataLookupOgPng({ payTo, windowLabel, coverageStr 
 
   // Footer
   fillRect(canvas, left, 526, safeW, 1, PALETTE.hairline);
-  const footerLeft = `${short} · ${windowLabel} · ${coverageStr} · in our sample`;
+  const footerLeft = `${short} · 30-day sample, ${windowLabel} UTC · ${coverageStr}`;
   drawText(canvas, footerLeft, left, 544, 2, PALETTE.inkMuted);
 
   return encodePng(canvas);

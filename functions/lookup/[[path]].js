@@ -197,13 +197,11 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
   const ogImageUrl = `${origin}/lookup/${payTo}/og.png`;
 
   const title = `${short} — Seller payer lookup — CipherHouse`;
+  const windowLabel = formatWindowLabel(String(meta.start_date || ""), String(meta.end_date || ""));
+  const sampledWindowText = `30-day sample, ${windowLabel} UTC`;
   let description;
-  let windowText = "—";
 
   if (seller) {
-    const firstTs = isoToUnixSec(seller.first_seen) ?? isoToUnixSec(meta.start_date ? `${meta.start_date}T00:00:00Z` : null);
-    const lastTs = isoToUnixSec(seller.last_seen) ?? isoToUnixSec(meta.end_date ? `${meta.end_date}T23:59:59Z` : null);
-    windowText = formatHumanWindowFromTimestamps(firstTs, lastTs).windowText;
     const shares = seller.payer_shares || {};
     const splitSummary = [
       `Script ${fmtPct(shares.script)}`,
@@ -212,10 +210,9 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
       `Operator test ${fmtPct(shares.operator_test)}`,
       `Human ${fmtPct(shares.human)}`,
     ].join(" · ");
-    description = `${short} sampled payers (${windowText}): ${splitSummary}. ${fmtInt(seller.distinct_payers)} unique payers · ${fmtInt(seller.settlements)} settlements.`;
+    description = `${short} distinct payers (${sampledWindowText}): ${splitSummary}. ${fmtInt(seller.distinct_payers)} distinct payers · ${fmtInt(seller.settlements)} settlements.`;
   } else {
-    const windowLabel = formatWindowLabel(String(meta.start_date || ""), String(meta.end_date || ""));
-    description = `No sampled x402 settlements found for ${short} (${windowLabel}). Open to run a live Base mainnet scan.`;
+    description = `No sampled x402 settlements found for ${short} (${sampledWindowText}). Open to run a live Base mainnet scan.`;
   }
 
   const metaTags = [
@@ -243,37 +240,25 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
   html = hideById(html, "emptySkeleton");
 
   if (seller) {
-    html = unhideById(html, "resultsSection");
-    html = replaceById(
-      html,
-      "windowSummary",
-      `<span class="lookup-window-label">Covered window</span> <span>${esc(windowText)}</span>`,
-    );
-    const coveragePct = meta.coverage_pct != null ? `${meta.coverage_pct}%` : "sample";
-    html = unhideById(html, "capNote");
-    html = replaceById(
-      html,
-      "capNote",
-      esc(`From the ${coveragePct} 30-day ranking sample — live full scan runs in browser`),
-    );
+    html = unhideById(html, "sampledSection");
+    const coverageStr = meta.coverage_pct != null ? `${meta.coverage_pct}% of Base blocks` : "Base block sample";
+    html = replaceById(html, "sampledWindowLabel", esc(`${sampledWindowText} · ${coverageStr}`));
 
-    html = replaceById(html, "kpiSettlements", esc(fmtInt(seller.settlements)));
-    html = replaceById(html, "kpiUsdc", esc(fmtUsd(seller.usdc_volume)));
-    html = replaceById(html, "kpiPayers", esc(fmtInt(seller.distinct_payers)));
-    html = replaceById(html, "kpiPayersSub", esc(`${fmtInt(seller.classified_payers)} classified`));
-    html = replaceById(html, "kpiTopShare", esc(fmtPct(seller.top_payer_share)));
+    html = replaceById(html, "sampledKpiPayers", esc(fmtInt(seller.distinct_payers)));
+    html = replaceById(html, "sampledKpiPayersSub", esc(`${fmtInt(seller.classified_payers)} classified`));
+    html = replaceById(html, "sampledKpiSettlements", esc(fmtInt(seller.settlements)));
+    html = replaceById(html, "sampledKpiUsdc", esc(fmtUsd(seller.usdc_volume)));
+    html = replaceById(html, "sampledKpiTopShare", esc(fmtPct(seller.top_payer_share)));
 
     if (seller.top_payer) {
       html = replaceById(
         html,
-        "kpiTopPayer",
+        "sampledKpiTopPayer",
         `<a href="https://basescan.org/address/${esc(seller.top_payer)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortAddr(seller.top_payer))}</a> (${esc(fmtInt(seller.top_payer_settlements))} txs)`,
       );
     } else {
-      html = replaceById(html, "kpiTopPayer", "—");
+      html = replaceById(html, "sampledKpiTopPayer", "—");
     }
-
-    html = replaceById(html, "mixSubtitle", esc(`Share of all ${fmtInt(seller.distinct_payers)} payers in the window`));
 
     const counts = seller.payer_counts || {};
     const shares = seller.payer_shares || {};
@@ -288,7 +273,7 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
       const bgStyle = cls === "insufficient_data" ? "" : ` background: ${clsMeta.colorVar};`;
       return `<div class="${clsAttr}" style="width: ${pct.toFixed(2)}%;${bgStyle}" title="${esc(clsMeta.label)}: ${count} (${pct.toFixed(1)}%)"></div>`;
     }).join("");
-    html = replaceById(html, "mixBar", mixBarHtml);
+    html = replaceById(html, "sampledMixBar", mixBarHtml);
 
     const mixGridHtml = CLASS_ORDER.map((cls) => {
       const clsMeta = CLASS_META[cls];
@@ -306,14 +291,13 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
         <span class="lookup-mix-share num">${esc(shareText)}</span>
       </div>`;
     }).join("");
-    html = replaceById(html, "mixGrid", mixGridHtml);
+    html = replaceById(html, "sampledMixGrid", mixGridHtml);
   } else {
-    html = unhideById(html, "emptyState");
-    const windowLabel = formatWindowLabel(String(meta.start_date || ""), String(meta.end_date || ""));
+    html = unhideById(html, "sampledEmptyState");
     html = replaceById(
       html,
-      "emptyMeta",
-      esc(`No sampled x402 settlements found for ${short} in the ${windowLabel} sample.`),
+      "sampledEmptyMeta",
+      esc(`No sampled x402 settlements found for ${short} (${sampledWindowText}).`),
     );
   }
 

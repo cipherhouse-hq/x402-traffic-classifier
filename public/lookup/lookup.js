@@ -58,6 +58,19 @@ const tableSubtitle = document.getElementById("tableSubtitle");
 const payersTableBody = document.getElementById("payersTableBody");
 const payersTableWrap = document.getElementById("payersTableWrap");
 
+const sampledSection = document.getElementById("sampledSection");
+const sampledWindowLabel = document.getElementById("sampledWindowLabel");
+const sampledKpiPayers = document.getElementById("sampledKpiPayers");
+const sampledKpiPayersSub = document.getElementById("sampledKpiPayersSub");
+const sampledKpiSettlements = document.getElementById("sampledKpiSettlements");
+const sampledKpiUsdc = document.getElementById("sampledKpiUsdc");
+const sampledKpiTopShare = document.getElementById("sampledKpiTopShare");
+const sampledKpiTopPayer = document.getElementById("sampledKpiTopPayer");
+const sampledMixBar = document.getElementById("sampledMixBar");
+const sampledMixGrid = document.getElementById("sampledMixGrid");
+const sampledEmptyState = document.getElementById("sampledEmptyState");
+const sampledEmptyMeta = document.getElementById("sampledEmptyMeta");
+
 let sellersIndexPromise = null;
 
 function getSellersIndex() {
@@ -71,7 +84,7 @@ function getSellersIndex() {
           if (s && s.pay_to) map.set(String(s.pay_to).toLowerCase(), s);
         }
         const generatedAt = data.meta?.generated_at || null;
-        return { map, generatedAt };
+        return { map, generatedAt, meta: data.meta || {} };
       })
       .catch(() => null);
   }
@@ -207,6 +220,93 @@ function renderWhyLabelHtml(payer, inkVar) {
   return parts.join("");
 }
 
+function formatWindowLabel(startDate, endDate) {
+  const parseIso = (s) => {
+    if (!s) return null;
+    const d = new Date(`${s}T00:00:00Z`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const d1 = parseIso(startDate);
+  const d2 = parseIso(endDate);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (d1 && d2) {
+    if (d1.getUTCFullYear() === d2.getUTCFullYear()) {
+      return `${months[d1.getUTCMonth()]} ${d1.getUTCDate()} - ${months[d2.getUTCMonth()]} ${d2.getUTCDate()}, ${d2.getUTCFullYear()}`;
+    }
+    return `${months[d1.getUTCMonth()]} ${d1.getUTCDate()}, ${d1.getUTCFullYear()} - ${months[d2.getUTCMonth()]} ${d2.getUTCDate()}, ${d2.getUTCFullYear()}`;
+  }
+  return "30-day window";
+}
+
+function renderSampledFromSeller(normAddr, sellersIdx) {
+  if (!sampledSection || !sampledEmptyState) return;
+  const meta = sellersIdx?.meta || {};
+  const windowLabel = formatWindowLabel(String(meta.start_date || ""), String(meta.end_date || ""));
+  const sampledWindowText = `30-day sample, ${windowLabel} UTC`;
+  const seller = sellersIdx?.map?.get(normAddr);
+
+  if (!seller) {
+    sampledSection.hidden = true;
+    sampledEmptyState.hidden = false;
+    if (sampledEmptyMeta) {
+      sampledEmptyMeta.textContent = `No sampled x402 settlements found for ${shortAddr(normAddr)} (${sampledWindowText}).`;
+    }
+    return;
+  }
+
+  sampledEmptyState.hidden = true;
+  sampledSection.hidden = false;
+  const coverageStr = meta.coverage_pct != null ? `${meta.coverage_pct}% of Base blocks` : "Base block sample";
+  if (sampledWindowLabel) sampledWindowLabel.textContent = `${sampledWindowText} · ${coverageStr}`;
+  if (sampledKpiPayers) sampledKpiPayers.textContent = fmtInt(seller.distinct_payers);
+  if (sampledKpiPayersSub) sampledKpiPayersSub.textContent = `${fmtInt(seller.classified_payers)} classified`;
+  if (sampledKpiSettlements) sampledKpiSettlements.textContent = fmtInt(seller.settlements);
+  if (sampledKpiUsdc) sampledKpiUsdc.textContent = fmtUsd(seller.usdc_volume);
+  if (sampledKpiTopShare) sampledKpiTopShare.textContent = fmtPct(seller.top_payer_share);
+  if (sampledKpiTopPayer) {
+    if (seller.top_payer) {
+      sampledKpiTopPayer.innerHTML = `<a href="https://basescan.org/address/${esc(seller.top_payer)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortAddr(seller.top_payer))}</a> (${esc(fmtInt(seller.top_payer_settlements))} txs)`;
+    } else {
+      sampledKpiTopPayer.textContent = "—";
+    }
+  }
+
+  const counts = seller.payer_counts || {};
+  const shares = seller.payer_shares || {};
+  const totalPayers = Number(seller.distinct_payers || 0);
+
+  if (sampledMixBar) {
+    sampledMixBar.innerHTML = CLASS_ORDER.map((cls) => {
+      const count = Number(counts[cls] || 0);
+      if (count === 0) return "";
+      const pct = totalPayers > 0 ? (count / totalPayers) * 100 : 0;
+      const clsMeta = CLASS_META[cls];
+      const clsAttr = cls === "insufficient_data" ? "lookup-mix-seg is-insuff" : "lookup-mix-seg";
+      const bgStyle = cls === "insufficient_data" ? "" : ` background: ${clsMeta.colorVar};`;
+      return `<div class="${clsAttr}" style="width: ${pct.toFixed(2)}%;${bgStyle}" title="${esc(clsMeta.label)}: ${count} (${pct.toFixed(1)}%)"></div>`;
+    }).join("");
+  }
+
+  if (sampledMixGrid) {
+    sampledMixGrid.innerHTML = CLASS_ORDER.map((cls) => {
+      const clsMeta = CLASS_META[cls];
+      const count = Number(counts[cls] || 0);
+      const shareText = fmtPct(shares[cls]);
+      const isZero = count === 0;
+      const rowCls = isZero ? "lookup-mix-row is-zero" : "lookup-mix-row";
+      const swatchCls = cls === "insufficient_data" ? "lookup-swatch is-insuff" : "lookup-swatch";
+      const labelColor = isZero ? "var(--ink-muted)" : clsMeta.inkVar;
+      const swatchStyle = cls === "insufficient_data" ? "" : ` style="background: ${clsMeta.colorVar}"`;
+      return `<div class="${rowCls}">
+        <span class="${swatchCls}"${swatchStyle}></span>
+        <span class="lookup-mix-name" style="color: ${labelColor}">${esc(clsMeta.label)}</span>
+        <span class="lookup-mix-count num">${esc(fmtInt(count))}</span>
+        <span class="lookup-mix-share num">${esc(shareText)}</span>
+      </div>`;
+    }).join("");
+  }
+}
+
 function seedLoadingFromRanking(normAddr, sellersIdx) {
   const seller = sellersIdx?.map?.get(normAddr);
   if (seller) {
@@ -246,7 +346,7 @@ function renderResults(res) {
   const { windowText } = formatHumanWindow(res.first_timestamp, res.last_timestamp);
   windowSummary.innerHTML = `<span class="lookup-window-label">Covered window</span> <span>${esc(windowText)}</span>`;
   if (res.truncated) {
-    capNote.textContent = `Showing the latest ${fmtInt(res.settlements_count)} settlements (covers ${windowText})`;
+    capNote.textContent = `Latest ${fmtInt(res.settlements_count)} settlements`;
     capNote.hidden = false;
   } else {
     capNote.hidden = true;
@@ -375,6 +475,7 @@ async function runLookup(rawAddr) {
   submitBtn.disabled = true;
 
   const sellersIdx = await getSellersIndex();
+  renderSampledFromSeller(norm, sellersIdx);
   seedLoadingFromRanking(norm, sellersIdx);
 
   recordLookupMetric();

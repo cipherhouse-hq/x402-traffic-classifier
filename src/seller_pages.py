@@ -525,7 +525,7 @@ def render_seller_og_png(
 
     # Footer inside safe area (y <= 567, no footer URL)
     draw.line([(left, 526), (right, 526)], fill=PALETTE["hairline"], width=1)
-    footer_left = f"{card['short_address']} · {card['window_label']} · {card['coverage_str']} · in our sample"
+    footer_left = f"{card['short_address']} · 30-day sample, {card['window_label']} UTC · {card['coverage_str']}"
     draw.text((left, 540), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
 
     _atomic_write_png(out_path, img)
