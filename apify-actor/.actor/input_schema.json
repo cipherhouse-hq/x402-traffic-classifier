@@ -8,21 +8,26 @@
       "type": "string",
       "description": "Public CipherHouse x402 classified payers JSON endpoint.",
       "default": "https://cipherhouse-x402-classifier.pages.dev/data/payers.json",
-      "editor": "textfield"
+      "prefill": "https://cipherhouse-x402-classifier.pages.dev/data/payers.json",
+      "editor": "textfield",
+      "sectionCaption": "Data Source"
     },
     "payerClass": {
       "title": "Payer Class Filter",
       "type": "string",
       "description": "Filter by behavioral heuristic class.",
       "default": "all",
-      "enum": ["all", "human", "agent", "script", "insufficient_data"],
-      "editor": "select"
+      "prefill": "all",
+      "enum": ["all", "human", "agent", "script", "operator_test", "insufficient_data"],
+      "editor": "select",
+      "sectionCaption": "Filters"
     },
     "facilitator": {
       "title": "Facilitator Filter",
       "type": "string",
-      "description": "Optional facilitator name filter (e.g. Coinbase CDP, PayAI).",
+      "description": "Optional facilitator name filter (case-insensitive substring match, e.g. Coinbase CDP, PayAI).",
       "default": "",
+      "prefill": "",
       "editor": "textfield"
     },
     "minPayments": {
@@ -30,15 +35,28 @@
       "type": "integer",
       "description": "Only return payers with at least this many observed x402 settlements.",
       "default": 1,
-      "minimum": 1
+      "prefill": 1,
+      "minimum": 1,
+      "editor": "number"
     },
     "maxItems": {
       "title": "Maximum Items",
       "type": "integer",
       "description": "Maximum number of classified payer rows to push to the dataset.",
       "default": 5000,
+      "prefill": 5000,
       "minimum": 1,
-      "maximum": 50000
+      "maximum": 50000,
+      "editor": "number",
+      "sectionCaption": "Output & Access"
+    },
+    "makeDatasetPublic": {
+      "title": "Make Dataset Public",
+      "type": "boolean",
+      "description": "When true (default in src/main.js), sets the run's default dataset generalAccess to ANYONE_WITH_ID_CAN_READ on Apify.",
+      "default": true,
+      "prefill": true,
+      "editor": "checkbox"
     }
   }
 }

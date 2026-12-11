@@ -3,26 +3,86 @@
   "fields": {
     "type": "object",
     "properties": {
-      "address": { "type": "string" },
-      "class": { "type": "string" },
-      "confidence": { "type": ["number", "null"] },
-      "payments": { "type": ["integer", "null"] },
-      "usdc_volume": { "type": ["number", "null"] },
-      "first_seen": { "type": ["string", "null"] },
-      "last_seen": { "type": ["string", "null"] },
-      "facilitator": { "type": ["string", "null"] },
-      "facilitators": { "type": "array" },
-      "wallet_type": { "type": ["string", "null"] },
-      "non_x402_tx_count": { "type": ["integer", "null"] },
-      "unique_pay_to": { "type": ["integer", "null"] },
-      "distinct_utc_hours": { "type": ["integer", "null"] },
-      "median_amount_usdc": { "type": ["number", "null"] },
-      "top_pay_to": { "type": ["string", "null"] },
-      "reasons": { "type": "array" },
-      "window_start": { "type": ["string", "null"] },
-      "window_end": { "type": ["string", "null"] },
-      "heuristic_version": { "type": ["string", "null"] },
-      "disclaimer": { "type": "string" }
+      "address": {
+        "type": "string",
+        "description": "Payer wallet address (0x-prefixed EVM address on Base mainnet)."
+      },
+      "class": {
+        "type": "string",
+        "description": "Behavioral heuristic label: human, agent, script, operator_test, or insufficient_data."
+      },
+      "confidence": {
+        "type": ["number", "null"],
+        "description": "Classification confidence score from 0 to 1 (0 for insufficient_data)."
+      },
+      "payments": {
+        "type": ["integer", "null"],
+        "description": "Number of sampled EIP-3009 USDC x402 settlements by this payer in the 30-day window."
+      },
+      "usdc_volume": {
+        "type": ["number", "null"],
+        "description": "Total USDC volume paid across sampled x402 settlements in the window."
+      },
+      "first_seen": {
+        "type": ["string", "null"],
+        "description": "ISO 8601 UTC timestamp of the payer's first observed x402 settlement in the window."
+      },
+      "last_seen": {
+        "type": ["string", "null"],
+        "description": "ISO 8601 UTC timestamp of the payer's last observed x402 settlement in the window."
+      },
+      "facilitator": {
+        "type": ["string", "null"],
+        "description": "Primary x402 facilitator name that settled the payer's transactions (e.g. Coinbase CDP)."
+      },
+      "facilitators": {
+        "type": "array",
+        "description": "List of all x402 facilitator names that settled this payer's transactions."
+      },
+      "wallet_type": {
+        "type": ["string", "null"],
+        "description": "Detected onchain wallet type on Base: eoa, eip7702, or smart_wallet."
+      },
+      "non_x402_tx_count": {
+        "type": ["integer", "null"],
+        "description": "Count of ordinary non-x402 Base transactions outside x402 (wallet nonce)."
+      },
+      "unique_pay_to": {
+        "type": ["integer", "null"],
+        "description": "Number of distinct recipient (payTo) addresses paid by this payer in the window."
+      },
+      "distinct_utc_hours": {
+        "type": ["integer", "null"],
+        "description": "Number of distinct UTC hours of the day in which this payer was active in the sample."
+      },
+      "median_amount_usdc": {
+        "type": ["number", "null"],
+        "description": "Median USDC amount per x402 settlement for this payer."
+      },
+      "top_pay_to": {
+        "type": ["string", "null"],
+        "description": "Most frequently paid recipient (payTo) address for this payer."
+      },
+      "reasons": {
+        "type": "array",
+        "description": "Human-readable heuristic reason strings explaining the assigned class."
+      },
+      "window_start": {
+        "type": ["string", "null"],
+        "description": "Start date (YYYY-MM-DD) of the 30-day sampling window from payload metadata, or null."
+      },
+      "window_end": {
+        "type": ["string", "null"],
+        "description": "End date (YYYY-MM-DD) of the 30-day sampling window from payload metadata, or null."
+      },
+      "heuristic_version": {
+        "type": ["string", "null"],
+        "description": "Version string of the classification heuristics from payload metadata (defaults to 1.1.0 if omitted)."
+      },
+      "disclaimer": {
+        "type": "string",
+        "description": "Fixed heuristic disclaimer stating labels are derived from public Base onchain data only and are not real-world identities."
+      }
     }
   },
   "views": {
