@@ -82,7 +82,8 @@ a:hover {
   font-feature-settings: "tnum" 1, "zero" 0;
 }
 
-.mono {
+.mono,
+#methodScopeText code {
   font-family: var(--font-mono);
   font-size: var(--t-xs);
 }
