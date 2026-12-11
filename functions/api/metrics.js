@@ -37,6 +37,10 @@ export async function onRequestGet(context) {
     shareLandingsBot,
     lookupHuman,
     lookupBot,
+    lookupShareClicksHuman,
+    lookupShareClicksBot,
+    lookupShareLandingsHuman,
+    lookupShareLandingsBot,
   ] = await Promise.all([
     readInt("visits_human"),
     readInt("visits_bot"),
@@ -63,6 +67,10 @@ export async function onRequestGet(context) {
     readInt("share_landings_bot"),
     readInt("lookup_human"),
     readInt("lookup_bot"),
+    readInt("lookup_share_clicks_human"),
+    readInt("lookup_share_clicks_bot"),
+    readInt("lookup_share_landings_human"),
+    readInt("lookup_share_landings_bot"),
   ]);
 
   const body = {
@@ -94,6 +102,10 @@ export async function onRequestGet(context) {
     share_landings_bot: shareLandingsBot,
     lookup_human: lookupHuman,
     lookup_bot: lookupBot,
+    lookup_share_clicks_human: lookupShareClicksHuman,
+    lookup_share_clicks_bot: lookupShareClicksBot,
+    lookup_share_landings_human: lookupShareLandingsHuman,
+    lookup_share_landings_bot: lookupShareLandingsBot,
     metrics_env: preview ? "preview-readonly" : "production",
     storage: kv ? "kv" : "unbound",
   };

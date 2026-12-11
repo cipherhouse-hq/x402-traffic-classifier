@@ -1,0 +1,408 @@
+import { isPreviewHost } from "../_middleware.js";
+import { renderNoDataLookupOgPng } from "./og-card.js";
+
+const ADDRESS_RE = /^0x[a-f0-9]{40}$/i;
+const STATIC_LOOKUP_FILES = new Set(["index.html", "lookup.js", "settlements.js", "classifier.js", "registry.js"]);
+const REMOTE_SELLERS_URL =
+  "https://raw.githubusercontent.com/cipherhouse-hq/x402-traffic-classifier/main/public/data/sellers.json";
+
+const CLASS_ORDER = ["operator_test", "script", "agent", "human", "insufficient_data"];
+const CLASS_META = {
+  operator_test: { label: "Operator test", colorVar: "var(--optest)", inkVar: "var(--optest-ink)" },
+  script: { label: "Script", colorVar: "var(--script)", inkVar: "var(--script)" },
+  agent: { label: "Agent", colorVar: "var(--agent)", inkVar: "var(--agent-ink)" },
+  human: { label: "Human", colorVar: "var(--human)", inkVar: "var(--human)" },
+  insufficient_data: { label: "Insufficient data", colorVar: "var(--insuff-fill)", inkVar: "var(--insuff-ink)" },
+};
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function shortAddr(addr) {
+  if (!addr || addr.length < 12) return addr || "—";
+  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+}
+
+function fmtInt(n) {
+  return Number(n || 0).toLocaleString("en-US");
+}
+
+function fmtUsd(n) {
+  const v = Number(n || 0);
+  if (v >= 1000) return `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (v >= 1) return `$${v.toFixed(2)}`;
+  if (v >= 0.01) return `$${v.toFixed(3)}`;
+  return `$${v.toFixed(4)}`;
+}
+
+function fmtPct(v) {
+  return `${(Number(v || 0) * 100).toFixed(1)}%`;
+}
+
+export function formatHumanWindowFromTimestamps(firstTs, lastTs) {
+  if (!firstTs || !lastTs) return { windowText: "—", spanText: "" };
+  const d1 = new Date(firstTs * 1000);
+  const d2 = new Date(lastTs * 1000);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fmtDay = (d, withYear = true) =>
+    withYear ? `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+  const fmtHm = (d) => `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+
+  const diffSec = Math.max(0, lastTs - firstTs);
+  if (diffSec < 86400) {
+    const mins = Math.max(1, Math.round(diffSec / 60));
+    const spanText = mins >= 60 ? `${(mins / 60).toFixed(1)} hr` : `${mins} min`;
+    const sameDay = d1.toISOString().slice(0, 10) === d2.toISOString().slice(0, 10);
+    const windowText = sameDay
+      ? `${fmtDay(d1)}, ${fmtHm(d1)}–${fmtHm(d2)} UTC (${spanText})`
+      : `${fmtDay(d1)} ${fmtHm(d1)} – ${fmtDay(d2)} ${fmtHm(d2)} UTC (${spanText})`;
+    return { windowText, spanText };
+  }
+  const days = Math.max(1, Math.round(diffSec / 86400));
+  const sameYear = d1.getUTCFullYear() === d2.getUTCFullYear();
+  const rangeStr = `${fmtDay(d1, !sameYear)} – ${fmtDay(d2, true)}`;
+  const spanText = `${days} ${days === 1 ? "day" : "days"}`;
+  return { windowText: `${rangeStr}, ${spanText}`, spanText };
+}
+
+function formatWindowLabel(startDate, endDate) {
+  const parseIso = (s) => {
+    if (!s) return null;
+    const d = new Date(`${s}T00:00:00Z`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const d1 = parseIso(startDate);
+  const d2 = parseIso(endDate);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (d1 && d2) {
+    if (d1.getUTCFullYear() === d2.getUTCFullYear()) {
+      return `${months[d1.getUTCMonth()]} ${d1.getUTCDate()} - ${months[d2.getUTCMonth()]} ${d2.getUTCDate()}, ${d2.getUTCFullYear()}`;
+    }
+    return `${months[d1.getUTCMonth()]} ${d1.getUTCDate()}, ${d1.getUTCFullYear()} - ${months[d2.getUTCMonth()]} ${d2.getUTCDate()}, ${d2.getUTCFullYear()}`;
+  }
+  return "30-day window";
+}
+
+function isoToUnixSec(iso) {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
+async function loadSellersJson(env, origin, preview) {
+  if (!preview) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const resp = await fetch(REMOTE_SELLERS_URL, {
+        signal: controller.signal,
+        cf: { cacheTtl: 60, cacheEverything: true },
+        headers: { Accept: "application/json" },
+      });
+      if (resp.ok) return await resp.json();
+    } catch {
+      // Fallback to bundled asset
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (env && env.ASSETS) {
+    try {
+      const resp = await env.ASSETS.fetch(new Request(new URL("/data/sellers.json", origin)));
+      if (resp.ok) return await resp.json();
+    } catch {
+      // Ignore
+    }
+  }
+  return null;
+}
+
+function renderNotFoundHtml(rawSegment) {
+  const safe = esc(String(rawSegment || "").slice(0, 64));
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Address not found — Seller payer lookup — CipherHouse</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="lookup-page">
+  <header class="site-header">
+    <div class="container topbar">
+      <div class="topbar-left">
+        <a class="wordmark" href="/">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <rect x="1" y="1" width="5" height="5" fill="#E0963E" />
+            <rect x="8" y="1" width="5" height="5" fill="#6A8242" />
+            <rect x="1" y="8" width="5" height="5" fill="#B2C0CC" />
+            <rect x="8" y="8" width="5" height="5" fill="#6E6A61" />
+          </svg>
+          <span>CipherHouse</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="/">Payer overview</a>
+          <a class="nav-link" href="/sellers">Top sellers</a>
+          <a class="nav-link" href="/weekly/">Weekly</a>
+          <a class="nav-link active" href="/lookup/" aria-current="page">Seller lookup</a>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <div class="meta-badge">Base mainnet &middot; Read-only</div>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <section class="lookup-state lookup-error" style="margin-top: 32px;">
+      <h1 style="margin: 0 0 8px; font-size: 20px;">404 — Invalid Base address</h1>
+      <p class="lookup-state-sub" style="margin: 0 0 16px;">
+        <span class="mono">${safe || "(empty)"}</span> is not a valid Base <span class="mono">payTo</span> address (expected <span class="mono">0x</span> followed by 40 hex characters).
+      </p>
+      <a class="btn-primary" href="/lookup/">Back to Seller lookup</a>
+    </section>
+  </main>
+</body>
+</html>`;
+}
+
+function replaceById(html, id, replacementInnerHtml) {
+  const re = new RegExp(`(<([a-z0-9]+)\\b[^>]*\\bid="${id}"[^>]*>)([\\s\\S]*?)(</\\2>)`, "i");
+  return html.replace(re, `$1${replacementInnerHtml}$4`);
+}
+
+function unhideById(html, id) {
+  const re = new RegExp(`(<[a-z0-9]+\\b[^>]*\\bid="${id}"[^>]*?)\\s+hidden\\b`, "i");
+  return html.replace(re, "$1");
+}
+
+function hideById(html, id) {
+  const re = new RegExp(`(<[a-z0-9]+\\b[^>]*\\bid="${id}"(?![^>]*\\bhidden\\b)[^>]*)(>)`, "i");
+  return html.replace(re, "$1 hidden$2");
+}
+
+export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
+  const meta = sellersPayload?.meta || {};
+  const sellers = Array.isArray(sellersPayload?.sellers) ? sellersPayload.sellers : [];
+  const seller = sellers.find((s) => String(s?.pay_to || "").toLowerCase() === payTo) || null;
+
+  const short = shortAddr(payTo);
+  const canonicalUrl = `${origin}/lookup/${payTo}/`;
+  const ogImageUrl = `${origin}/lookup/${payTo}/og.png`;
+
+  const title = `${short} — Seller payer lookup — CipherHouse`;
+  let description;
+  let windowText = "—";
+
+  if (seller) {
+    const firstTs = isoToUnixSec(seller.first_seen) ?? isoToUnixSec(meta.start_date ? `${meta.start_date}T00:00:00Z` : null);
+    const lastTs = isoToUnixSec(seller.last_seen) ?? isoToUnixSec(meta.end_date ? `${meta.end_date}T23:59:59Z` : null);
+    windowText = formatHumanWindowFromTimestamps(firstTs, lastTs).windowText;
+    const shares = seller.payer_shares || {};
+    const splitSummary = [
+      `Script ${fmtPct(shares.script)}`,
+      `Agent ${fmtPct(shares.agent)}`,
+      `Insufficient ${fmtPct(shares.insufficient_data)}`,
+      `Operator test ${fmtPct(shares.operator_test)}`,
+      `Human ${fmtPct(shares.human)}`,
+    ].join(" · ");
+    description = `${short} sampled payers (${windowText}): ${splitSummary}. ${fmtInt(seller.distinct_payers)} unique payers · ${fmtInt(seller.settlements)} settlements.`;
+  } else {
+    const windowLabel = formatWindowLabel(String(meta.start_date || ""), String(meta.end_date || ""));
+    description = `No sampled x402 settlements found for ${short} (${windowLabel}). Open to run a live Base mainnet scan.`;
+  }
+
+  const metaTags = [
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:url" content="${esc(canonicalUrl)}" />`,
+    `<meta property="og:title" content="${esc(title)}" />`,
+    `<meta property="og:description" content="${esc(description)}" />`,
+    `<meta property="og:image" content="${esc(ogImageUrl)}" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${esc(title)}" />`,
+    `<meta name="twitter:description" content="${esc(description)}" />`,
+    `<meta name="twitter:image" content="${esc(ogImageUrl)}" />`,
+    `<link rel="canonical" href="${esc(canonicalUrl)}" />`,
+  ].join("\n  ");
+
+  let html = baseHtml
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/>/i, `<meta name="description" content="${esc(description)}" />\n  ${metaTags}`)
+    .replace(/<body class="lookup-page">/i, `<body class="lookup-page" data-lookup-address="${esc(payTo)}">`)
+    .replace(/(<input\b[^>]*\bid="addressInput"[^>]*)(>)/i, `$1 value="${esc(payTo)}"$2`);
+
+  html = unhideById(html, "copyShareBtn");
+  html = hideById(html, "emptySkeleton");
+
+  if (seller) {
+    html = unhideById(html, "resultsSection");
+    html = replaceById(
+      html,
+      "windowSummary",
+      `<span class="lookup-window-label">Covered window</span> <span>${esc(windowText)}</span>`,
+    );
+    const coveragePct = meta.coverage_pct != null ? `${meta.coverage_pct}%` : "sample";
+    html = unhideById(html, "capNote");
+    html = replaceById(
+      html,
+      "capNote",
+      esc(`From the ${coveragePct} 30-day ranking sample — live full scan runs in browser`),
+    );
+
+    html = replaceById(html, "kpiSettlements", esc(fmtInt(seller.settlements)));
+    html = replaceById(html, "kpiUsdc", esc(fmtUsd(seller.usdc_volume)));
+    html = replaceById(html, "kpiPayers", esc(fmtInt(seller.distinct_payers)));
+    html = replaceById(html, "kpiPayersSub", esc(`${fmtInt(seller.classified_payers)} classified`));
+    html = replaceById(html, "kpiTopShare", esc(fmtPct(seller.top_payer_share)));
+
+    if (seller.top_payer) {
+      html = replaceById(
+        html,
+        "kpiTopPayer",
+        `<a href="https://basescan.org/address/${esc(seller.top_payer)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortAddr(seller.top_payer))}</a> (${esc(fmtInt(seller.top_payer_settlements))} txs)`,
+      );
+    } else {
+      html = replaceById(html, "kpiTopPayer", "—");
+    }
+
+    html = replaceById(html, "mixSubtitle", esc(`Share of all ${fmtInt(seller.distinct_payers)} payers in the window`));
+
+    const counts = seller.payer_counts || {};
+    const shares = seller.payer_shares || {};
+    const totalPayers = Number(seller.distinct_payers || 0);
+
+    const mixBarHtml = CLASS_ORDER.map((cls) => {
+      const count = Number(counts[cls] || 0);
+      if (count === 0) return "";
+      const pct = totalPayers > 0 ? (count / totalPayers) * 100 : 0;
+      const clsMeta = CLASS_META[cls];
+      const clsAttr = cls === "insufficient_data" ? "lookup-mix-seg is-insuff" : "lookup-mix-seg";
+      const bgStyle = cls === "insufficient_data" ? "" : ` background: ${clsMeta.colorVar};`;
+      return `<div class="${clsAttr}" style="width: ${pct.toFixed(2)}%;${bgStyle}" title="${esc(clsMeta.label)}: ${count} (${pct.toFixed(1)}%)"></div>`;
+    }).join("");
+    html = replaceById(html, "mixBar", mixBarHtml);
+
+    const mixGridHtml = CLASS_ORDER.map((cls) => {
+      const clsMeta = CLASS_META[cls];
+      const count = Number(counts[cls] || 0);
+      const shareText = fmtPct(shares[cls]);
+      const isZero = count === 0;
+      const rowCls = isZero ? "lookup-mix-row is-zero" : "lookup-mix-row";
+      const swatchCls = cls === "insufficient_data" ? "lookup-swatch is-insuff" : "lookup-swatch";
+      const labelColor = isZero ? "var(--ink-muted)" : clsMeta.inkVar;
+      const swatchStyle = cls === "insufficient_data" ? "" : ` style="background: ${clsMeta.colorVar}"`;
+      return `<div class="${rowCls}">
+        <span class="${swatchCls}"${swatchStyle}></span>
+        <span class="lookup-mix-name" style="color: ${labelColor}">${esc(clsMeta.label)}</span>
+        <span class="lookup-mix-count num">${esc(fmtInt(count))}</span>
+        <span class="lookup-mix-share num">${esc(shareText)}</span>
+      </div>`;
+    }).join("");
+    html = replaceById(html, "mixGrid", mixGridHtml);
+  } else {
+    html = unhideById(html, "emptyState");
+    const windowLabel = formatWindowLabel(String(meta.start_date || ""), String(meta.end_date || ""));
+    html = replaceById(
+      html,
+      "emptyMeta",
+      esc(`No sampled x402 settlements found for ${short} in the ${windowLabel} sample.`),
+    );
+  }
+
+  return html;
+}
+
+export async function onRequest(context) {
+  const { request, env, params, next } = context;
+  const url = new URL(request.url);
+  const rawPath = params?.path;
+  const segments = Array.isArray(rawPath) ? rawPath.filter(Boolean) : rawPath ? [rawPath] : [];
+
+  if (segments.length === 0) {
+    return next();
+  }
+  if (segments.length === 1 && STATIC_LOOKUP_FILES.has(segments[0])) {
+    return next();
+  }
+
+  const preview = isPreviewHost(url);
+
+  // /lookup/<payTo>/og.png
+  if (segments.length === 2 && segments[1].toLowerCase() === "og.png") {
+    const rawAddr = segments[0];
+    if (!ADDRESS_RE.test(rawAddr)) {
+      return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+    const payTo = rawAddr.toLowerCase();
+
+    if (env && env.ASSETS) {
+      try {
+        const staticCard = await env.ASSETS.fetch(new Request(new URL(`/seller/${payTo}/og.png`, url.origin)));
+        if (staticCard.ok) {
+          return new Response(staticCard.body, {
+            status: 200,
+            headers: {
+              "Content-Type": "image/png",
+              "Cache-Control": "public, max-age=300",
+            },
+          });
+        }
+      } catch {
+        // Fall through to dynamic no-data card
+      }
+    }
+
+    const sellersPayload = await loadSellersJson(env, url.origin, preview);
+    const meta = sellersPayload?.meta || {};
+    const windowLabel = formatWindowLabel(String(meta.start_date || ""), String(meta.end_date || ""));
+    const coverageStr = meta.coverage_pct != null ? `${meta.coverage_pct}% of Base blocks` : "Base block sample";
+    const pngBytes = await renderNoDataLookupOgPng({ payTo, windowLabel, coverageStr });
+    return new Response(pngBytes, {
+      status: 200,
+      headers: {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=300",
+      },
+    });
+  }
+
+  // Invalid segment count or invalid 0x address -> plain 404-style HTML
+  if (segments.length !== 1 || !ADDRESS_RE.test(segments[0])) {
+    return new Response(renderNotFoundHtml(segments.join("/")), {
+      status: 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  const payTo = segments[0].toLowerCase();
+  if (!env || !env.ASSETS) {
+    return new Response("Lookup asset unavailable", { status: 500 });
+  }
+
+  const baseResp = await env.ASSETS.fetch(new Request(new URL("/lookup/index.html", url.origin)));
+  if (!baseResp.ok) {
+    return baseResp;
+  }
+  const baseHtml = await baseResp.text();
+  const sellersPayload = await loadSellersJson(env, url.origin, preview);
+  const html = buildLookupHtml(baseHtml, { payTo, origin: url.origin, sellersPayload });
+
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=60",
+    },
+  });
+}

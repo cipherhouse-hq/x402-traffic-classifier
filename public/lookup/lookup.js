@@ -329,6 +329,29 @@ function renderResults(res) {
   requestAnimationFrame(updateScrollShadow);
 }
 
+let currentLookupAddress = "";
+
+function recordLookupShareClick() {
+  try {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon("/api/lookup-share-click", "");
+      return;
+    }
+    fetch("/api/lookup-share-click", { method: "POST", keepalive: true }).catch(() => {});
+  } catch {
+    // Non-blocking
+  }
+}
+
+function getInitialAddressFromUrl() {
+  const pathMatch = window.location.pathname.match(/^\/lookup\/(0x[a-f0-9]{40})\/?$/i);
+  if (pathMatch) {
+    return pathMatch[1].toLowerCase();
+  }
+  const queryAddr = new URLSearchParams(window.location.search).get("address");
+  return queryAddr ? queryAddr.trim() : "";
+}
+
 async function runLookup(rawAddr) {
   const trimmed = String(rawAddr || "").trim();
   if (!isValidBaseAddress(trimmed)) {
@@ -338,9 +361,11 @@ async function runLookup(rawAddr) {
   clearValidation();
 
   const norm = normalizeAddress(trimmed);
-  const url = new URL(window.location.href);
-  url.searchParams.set("address", norm);
-  window.history.replaceState(null, "", url.toString());
+  currentLookupAddress = norm;
+  const targetPath = `/lookup/${norm}/`;
+  if (window.location.pathname !== targetPath || window.location.search) {
+    window.history.replaceState(null, "", targetPath);
+  }
 
   hideAllStates();
   loadingState.hidden = false;
@@ -377,7 +402,8 @@ async function runLookup(rawAddr) {
     if (res.settlements_count === 0) {
       hideAllStates();
       emptyState.hidden = false;
-      emptyMeta.textContent = `Scanned blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
+      if (copyShareBtn) copyShareBtn.hidden = false;
+      emptyMeta.textContent = `No sampled x402 settlements found for ${shortAddr(norm)} in blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
     } else {
       renderResults(res);
     }
@@ -404,7 +430,11 @@ for (const chip of document.querySelectorAll("[data-example-addr]")) {
 }
 
 copyShareBtn.addEventListener("click", () => {
-  copyWithConfirm(window.location.href, copyShareBtn, "Copy link");
+  const shareUrl = currentLookupAddress
+    ? `${window.location.origin}/lookup/${currentLookupAddress}/?utm_source=share`
+    : window.location.href;
+  recordLookupShareClick();
+  copyWithConfirm(shareUrl, copyShareBtn, "Copy link");
 });
 
 if (payersTableWrap) {
@@ -412,8 +442,8 @@ if (payersTableWrap) {
   window.addEventListener("resize", updateScrollShadow);
 }
 
-// Auto-run if ?address= is provided in the URL
-const initialAddr = new URLSearchParams(window.location.search).get("address");
+// Auto-run if /lookup/<payTo>/ or ?address= is provided in the URL
+const initialAddr = getInitialAddressFromUrl();
 if (initialAddr) {
   input.value = initialAddr;
   runLookup(initialAddr);
