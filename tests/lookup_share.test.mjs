@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { onRequest as lookupRoute, formatHumanWindowFromTimestamps } from "../functions/lookup/[[path]].js";
@@ -269,4 +270,47 @@ test("lookup_share_clicks_human and lookup_share_landings_human filter bots, ign
   assert.equal(metrics.lookup_share_landings_bot, 1);
   assert.equal(metrics.lookup_share_clicks_human, 1);
   assert.equal(metrics.lookup_share_clicks_bot, 1);
+});
+
+test("every class share on /lookup/<payTo>/ 30-day sample equals the share card (round half up)", async () => {
+  const pyOut = execFileSync(
+    "python",
+    [
+      "-c",
+      "import json; from pathlib import Path; from src.seller_pages import compute_distinct_split; sellers = json.loads(Path('public/data/sellers.json').read_text(encoding='utf-8'))['sellers']; print(json.dumps({s['pay_to'].lower(): compute_distinct_split(s)['pct_labels'] for s in sellers}))",
+    ],
+    { cwd: root, encoding: "utf8" },
+  );
+  const cardSplits = JSON.parse(pyOut);
+  const assets = createMockAssets();
+  const labels = [
+    ["operator_test", "Operator test"],
+    ["script", "Script"],
+    ["agent", "Agent"],
+    ["human", "Human"],
+    ["insufficient_data", "Insufficient data"],
+  ];
+
+  for (const [payTo, expected] of Object.entries(cardSplits)) {
+    const resp = await lookupRoute({
+      request: new Request(`https://preview-lookup-share.cipherhouse-x402-classifier.pages.dev/lookup/${payTo}/`),
+      env: { ASSETS: assets },
+      params: { path: [payTo] },
+      next: async () => new Response("fallback"),
+    });
+    assert.equal(resp.status, 200);
+    const html = await resp.text();
+    const gridMatch = html.match(/<div class="lookup-mix-rows" id="sampledMixGrid">([\s\S]*?)<\/main>/);
+    assert.ok(gridMatch, `sampledMixGrid missing for ${payTo}`);
+    const gridHtml = gridMatch[1];
+
+    for (const [cls, displayLabel] of labels) {
+      const rowRe = new RegExp(
+        `${displayLabel}</span>\\s*<span class="lookup-mix-count num">[^<]+</span>\\s*<span class="lookup-mix-share num">([^<]+)</span>`,
+      );
+      const m = gridHtml.match(rowRe);
+      assert.ok(m, `Missing row for ${cls} (${displayLabel}) on ${payTo}`);
+      assert.equal(m[1], expected[cls], `${payTo} ${cls}: page ${m[1]} !== card ${expected[cls]}`);
+    }
+  }
 });
