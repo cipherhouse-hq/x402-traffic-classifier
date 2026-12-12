@@ -83,7 +83,10 @@ test("lookup route handles valid seller address (lowercased), OG tags, and block
   assert.match(html, /name="twitter:card" content="summary_large_image"/);
 
   // Window text matches the share card's 30-day sample UTC window
-  assert.ok(html.includes("30-day sample, Nov 12 - Dec 11, 2026 UTC"), "Expected HTML to include 30-day sample UTC window");
+  const fmtDay = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const { start_date: startDate, end_date: endDate } = sellersJson.meta;
+  const expectedWindow = `30-day sample, ${fmtDay(startDate)} - ${fmtDay(endDate)}, ${endDate.slice(0, 4)} UTC`;
+  assert.ok(html.includes(expectedWindow), `Expected HTML to include ${expectedWindow}`);
   assert.doesNotMatch(html, /<section class="data-section" id="sampledSection"[^>]*\bhidden\b/);
 
   // Seller numbers match sellers.json and no seller name leaks into prose
