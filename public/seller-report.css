@@ -65,6 +65,9 @@
   .bars svg {height:60px}
   .statement section:not(.plots) {margin-top:12px;padding-top:12px}
   .statement :is(th,td) {padding:3px 4px}
+  /* Keep the unknown share solid in PDF. Chromium can stretch a repeating
+     gradient into a single stripe that looks like another segment. */
+  .statement .not_traced {background-image:none; background-color:#c9c9c9!important}
   .plots,.fund,.notes,tr {break-inside:avoid}
   .statement .appendix {break-before:page;border:0}
 }
