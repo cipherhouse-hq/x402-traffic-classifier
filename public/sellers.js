@@ -20,6 +20,16 @@
 
   const fmtInt = (n) => Number(n || 0).toLocaleString("en-US");
   const fmtPct = (v, digits = 1) => `${(Number(v || 0) * 100).toFixed(digits)}%`;
+  const fmtShareRoundHalfUp = (count, total, digits = 1) => {
+    const c = Number(count || 0);
+    const t = Number(total || 0);
+    if (!Number.isFinite(c) || !Number.isFinite(t) || t <= 0 || c <= 0) {
+      return digits === 0 ? "0%" : `${(0).toFixed(digits)}%`;
+    }
+    const scale = 10 ** digits;
+    const scaled = Math.floor((c * 100 * scale + Math.floor(t / 2)) / t);
+    return digits === 0 ? `${scaled}%` : `${(scaled / scale).toFixed(digits)}%`;
+  };
   const fmtUsd = (n) => {
     const v = Number(n || 0);
     if (v >= 1000) return `$${v.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
@@ -217,16 +227,29 @@
 
     tbody.innerHTML = sorted
       .map((s, idx) => {
-        const shares = basis === "payers" ? s.payer_shares : s.settlement_shares;
-        const op = Number(shares?.operator_test || 0);
-        const h = Number(shares?.human || 0);
-        const a = Number(shares?.agent || 0);
-        const sc = Number(shares?.script || 0);
-        const u = Number(shares?.insufficient_data || 0);
+        const payerCounts = s.payer_counts || {};
+        const settlementCounts = s.settlement_counts || {};
+        const distinctTotal =
+          ["operator_test", "human", "agent", "script", "insufficient_data"].reduce(
+            (sum, k) => sum + Number(payerCounts[k] || 0),
+            0
+          ) || Number(s.distinct_payers || 0);
+        const settlementTotal =
+          ["operator_test", "human", "agent", "script", "insufficient_data"].reduce(
+            (sum, k) => sum + Number(settlementCounts[k] || 0),
+            0
+          ) || Number(s.settlements || 0);
+        const counts = basis === "payers" ? payerCounts : settlementCounts;
+        const countTotal = basis === "payers" ? distinctTotal : settlementTotal;
+        const shareOf = (cls) => (countTotal > 0 ? Number(counts[cls] || 0) / countTotal : 0);
+        const op = shareOf("operator_test");
+        const h = shareOf("human");
+        const a = shareOf("agent");
+        const sc = shareOf("script");
+        const u = shareOf("insufficient_data");
         const dom = s.dominant_payer_class || "insufficient_data";
         const spark = buildSellerSparkline(s.pay_to);
         const retCount = Number(s.returning_payers || 0);
-        const retShare = Number(s.returning_payers_share || 0);
 
         const payToLower = String(s.pay_to || "").toLowerCase();
         const sellerPageHref = `/seller/${encodeURIComponent(payToLower)}/`;
@@ -245,28 +268,34 @@
         const firstDay = String(s.first_seen || "").slice(5, 10);
         const lastDay = String(s.last_seen || "").slice(5, 10);
         const topPayerAddr = String(s.top_payer || "").toLowerCase();
+        const topPayerSettlements = Number(s.top_payer_settlements || 0);
         const topPayerShare = Number(s.top_payer_share ?? 0);
+        const topPayerPctStr =
+          Number(s.settlements || 0) > 0 && s.top_payer_settlements != null
+            ? fmtShareRoundHalfUp(topPayerSettlements, Number(s.settlements || 0), 1)
+            : fmtPct(topPayerShare);
         const topPayerHtml = topPayerAddr
-          ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
+          ? `<div class="top-payer-pct">${topPayerPctStr}</div>
              <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer" aria-label="View top payer ${esc(topPayerAddr)} on BaseScan" title="${esc(topPayerAddr)}">${shortAddr(topPayerAddr)}</a></div>`
           : "—";
 
         const captionParts = [
-          ["S", sc],
-          ["A", a],
-          ["Insuff", u],
-          ["Op", op],
-          ["H", h],
+          ["S", Number(counts.script || 0)],
+          ["A", Number(counts.agent || 0)],
+          ["Insuff", Number(counts.insufficient_data || 0)],
+          ["Op", Number(counts.operator_test || 0)],
+          ["H", Number(counts.human || 0)],
         ]
-          .filter(([, v]) => Math.round(v * 100) > 0)
-          .map(([lbl, v]) => `${lbl} ${fmtPct(v, 0)}`);
+          .map(([lbl, c]) => [lbl, fmtShareRoundHalfUp(c, countTotal, 0)])
+          .filter(([, pctStr]) => pctStr !== "0%")
+          .map(([lbl, pctStr]) => `${lbl} ${pctStr}`);
 
         return `<tr>
           <th scope="row" class="sticky-col seller-col">${nameHtml}</th>
           <td>${renderSparklineSvg(spark, dom)}</td>
           <td class="num">${fmtInt(s.distinct_payers)}</td>
-          <td class="num">${fmtInt(retCount)} (${fmtPct(retShare)})</td>
-          <td class="num">${fmtPct(s.payer_shares?.human || 0)}</td>
+          <td class="num">${fmtInt(retCount)} (${fmtShareRoundHalfUp(retCount, distinctTotal, 1)})</td>
+          <td class="num">${fmtShareRoundHalfUp(Number(payerCounts.human || 0), distinctTotal, 1)}</td>
           <td>
             <div class="mix-bar">
               <span class="mix-seg-script" style="width:${sc * 100}%"></span>
@@ -284,7 +313,7 @@
           <td class="share-col">
             <div class="table-actions">
               <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="link" data-copy-text="${esc(shareUrl)}" aria-label="Copy share link for ${esc(displayLabel)}">Copy link</button>
-              <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="badge" data-copy-text="${esc(badgeMd)}" aria-label="Copy badge markdown for ${esc(displayLabel)}">Copy badge</button>
+              <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="badge" data-copy-text="${esc(badgeMd)}" aria-label="Copy badge markdown for ${esc(displayLabel)}">Badge</button>
             </div>
           </td>
         </tr>`;

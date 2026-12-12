@@ -314,3 +314,45 @@ test("every class share on /lookup/<payTo>/ 30-day sample equals the share card 
     }
   }
 });
+
+test("every class share on /seller/<payTo>/ page table and bar equals the share card for all 25 sellers", () => {
+  const pyOut = execFileSync(
+    "python",
+    [
+      "-c",
+      "import json; from pathlib import Path; from src.seller_pages import compute_distinct_split; sellers = json.loads(Path('public/data/sellers.json').read_text(encoding='utf-8'))['sellers']; print(json.dumps({s['pay_to'].lower(): compute_distinct_split(s)['pct_labels'] for s in sellers}))",
+    ],
+    { cwd: root, encoding: "utf8" },
+  );
+  const cardSplits = JSON.parse(pyOut);
+  const sellerLabels = [
+    ["operator_test", "Operator test"],
+    ["script", "Script-like"],
+    ["agent", "Agent-like"],
+    ["human", "Human-like"],
+    ["insufficient_data", "Insufficient data"],
+  ];
+
+  const entries = Object.entries(cardSplits);
+  assert.equal(entries.length, 25);
+
+  for (const [payTo, expected] of entries) {
+    const htmlPath = path.join(root, "public", "seller", payTo, "index.html");
+    const html = fs.readFileSync(htmlPath, "utf8");
+    for (const [cls, displayLabel] of sellerLabels) {
+      const tableRe = new RegExp(
+        `<span class="swatch swatch-${cls}"></span>${displayLabel}</span></th>\\s*<td class="num" data-label="Payer addresses">[^<]+<span class="muted-pct">\\(([^)]+)\\)</span></td>`,
+      );
+      const tm = html.match(tableRe);
+      assert.ok(tm, `Missing seller table row for ${cls} (${displayLabel}) on ${payTo}`);
+      assert.equal(tm[1], expected[cls], `${payTo} ${cls} table: ${tm[1]} !== card ${expected[cls]}`);
+
+      const barRe = new RegExp(
+        `<span class="mix-seg-${cls}"[^>]*title="${displayLabel}: ([^"]+)"`,
+      );
+      const bm = html.match(barRe);
+      assert.ok(bm, `Missing seller bar segment for ${cls} (${displayLabel}) on ${payTo}`);
+      assert.equal(bm[1], expected[cls], `${payTo} ${cls} bar: ${bm[1]} !== card ${expected[cls]}`);
+    }
+  }
+});

@@ -129,6 +129,14 @@ def fmt_int(n: Any) -> str:
     return f"{int(n or 0):,}"
 
 
+def fmt_pct_round_half_up(count: int, total: int, digits: int = 1) -> str:
+    if total <= 0 or count <= 0:
+        return "0%" if digits == 0 else f"{0:.{digits}f}%"
+    scale = 10**digits
+    scaled = (int(count) * 100 * scale + int(total) // 2) // int(total)
+    return f"{scaled}%" if digits == 0 else f"{scaled / scale:.{digits}f}%"
+
+
 def fmt_pct(share: Any, digits: int = 1) -> str:
     return f"{float(share or 0.0) * 100:.{digits}f}%"
 
@@ -748,25 +756,27 @@ def render_seller_page_html(
     page_desc = card["og_description"]
 
     # Unified visual & table order: script, agent, insufficient_data, operator_test, human
+    split = compute_distinct_split(seller)
+    settlement_total = sum(int(settlement_counts.get(k, 0) or 0) for k in CLASS_ORDER) or settlements
     label_by_key = {c[0]: c[1] for c in CLASS_SPECS}
     bar_segments = "\n            ".join(
-        f'<span class="mix-seg-{k}" style="width:{float(payer_shares.get(k, 0.0)) * 100:.2f}%" '
-        f'title="{html.escape(label_by_key[k])}: {fmt_pct(payer_shares.get(k, 0.0))}"></span>'
+        f'<span class="mix-seg-{k}" style="width:{split["shares"][k] * 100:.2f}%" '
+        f'title="{html.escape(label_by_key[k])}: {split["pct_labels"][k]}"></span>'
         for k in CLASS_ORDER
     )
 
     rows_html_parts: list[str] = []
     for key, label, _fill, _ink in CLASS_SPECS:
-        p_cnt = int(payer_counts.get(key, 0))
-        p_shr = float(payer_shares.get(key, 0.0))
-        s_cnt = int(settlement_counts.get(key, 0))
-        s_shr = float(settlement_shares.get(key, 0.0))
+        p_cnt = split["counts"][key]
+        p_pct_str = split["pct_labels"][key]
+        s_cnt = int(settlement_counts.get(key, 0) or 0)
+        s_pct_str = fmt_pct_round_half_up(s_cnt, settlement_total, 1)
         row_cls = ' class="row-muted"' if key == "insufficient_data" else ""
         rows_html_parts.append(
             f"            <tr{row_cls}>\n"
             f'              <th scope="row" class="cell-primary" data-label="Behaviour class"><span class="class-label class-{key}"><span class="swatch swatch-{key}"></span>{html.escape(label)}</span></th>\n'
-            f'              <td class="num" data-label="Payer addresses">{fmt_int(p_cnt)} <span class="muted-pct">({fmt_pct(p_shr)})</span></td>\n'
-            f'              <td class="num" data-label="Settlements">{fmt_int(s_cnt)} <span class="muted-pct">({fmt_pct(s_shr)})</span></td>\n'
+            f'              <td class="num" data-label="Payer addresses">{fmt_int(p_cnt)} <span class="muted-pct">({p_pct_str})</span></td>\n'
+            f'              <td class="num" data-label="Settlements">{fmt_int(s_cnt)} <span class="muted-pct">({s_pct_str})</span></td>\n'
             f"            </tr>"
         )
     rows_html = "\n".join(rows_html_parts)
@@ -829,6 +839,7 @@ def render_seller_page_html(
           <a class="nav-link" href="/">Payer overview</a>
           <a class="nav-link active" href="/sellers">Top sellers</a>
           <a class="nav-link" href="/weekly/">Weekly</a>
+          <a class="nav-link" href="/lookup/">Seller lookup</a>
         </nav>
       </div>
       <div class="topbar-right">
@@ -880,7 +891,7 @@ def render_seller_page_html(
         <div class="stat-cell">
           <div class="stat-label">Distinct payer addresses</div>
           <div class="stat-line"><span class="stat-value">{fmt_int(distinct_payers)}</span></div>
-          <div class="stat-sub">{fmt_int(returning_payers)} returning ({fmt_pct(returning_share)})</div>
+          <div class="stat-sub">{fmt_int(returning_payers)} returning ({fmt_pct_round_half_up(returning_payers, distinct_payers, 1)})</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Settlements in window</div>
@@ -903,7 +914,7 @@ def render_seller_page_html(
           class="lookup-input mono"
           type="text"
           name="address"
-          placeholder="0x7284d41b5b852f2bd4c99bdf95043d84452d299c"
+          placeholder="0x... your Base payTo address"
           spellcheck="false"
           autocomplete="off"
           autocapitalize="off"
