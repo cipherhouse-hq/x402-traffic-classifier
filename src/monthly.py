@@ -31,7 +31,7 @@ from src.classifier import (
     classify_payer,
     extract_payer_features,
 )
-from src.funding import resolve_operator_test_links
+from src.funding import funding_partial_reason, resolve_operator_test_links
 from src.sellers import load_seller_directory
 from src.indexer import (
     BlockTimeIndex,
@@ -73,6 +73,10 @@ ARCHIVE_TX_RPCS = [
 
 DEFAULT_BOOTSTRAP_REPS = 2000
 DEFAULT_BOOTSTRAP_SEED = 20261207
+
+
+# Time budget for the closed-month backfill funding trace (smaller month windows than the daily trace).
+MONTHLY_FUNDING_MAX_SECONDS = 30.0
 
 
 def wilson_ci_95(successes: int, total: int, z: float = 1.96) -> dict[str, Any]:
@@ -678,8 +682,14 @@ def sample_historical_month(
             scan_to_block=end_block,
             min_seller_payers=5,
             cache_path=funder_cache_path,
-            max_seconds=30.0,
+            max_seconds=MONTHLY_FUNDING_MAX_SECONDS,
         )
+        partial_reason = funding_partial_reason(op_result, MONTHLY_FUNDING_MAX_SECONDS)
+        if partial_reason and not os.environ.get("ALLOW_PARTIAL_FUNDING"):
+            raise RuntimeError(
+                f"Monthly {month_key} operator-test funding trace {partial_reason}; "
+                "refusing to publish partial operator_test labels."
+            )
         op_matches = op_result["matches"]
 
     covered_utc_hours = compute_covered_utc_hours(settlements, window_time_bounds=window_time_bounds)

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import tempfile
+import os
 import unittest
+from unittest import mock
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ from src.monthly import (
     build_top_pay_to_by_class,
     load_monthly_history,
     payer_cluster_bootstrap_ci_95,
+    sample_historical_month,
     save_monthly_history,
     update_monthly_history,
     wilson_ci_95,
@@ -164,6 +167,50 @@ class TestMonthlySampling(unittest.TestCase):
             self.assertTrue(res[-1]["is_partial"])
             reloaded = load_monthly_history(hpath)
             self.assertEqual(reloaded["2026-06"]["sample_spec"], "30x200s")
+
+    def _run_backfill_trace(self, op_result: dict[str, Any]) -> dict[str, Any]:
+        class FakeBlockIndex:
+            def find_block_at_timestamp(self, ts: int, round_up: bool = False) -> int:
+                return 60_000_000 + (int(ts) - 1_790_000_000) // 2
+
+            def resolve_time_windows(self, wins: list[tuple[int, int]]) -> list[tuple[int, int, int, int]]:
+                return []
+
+        class FakeRpc:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            def single(self, method: str, params: list[Any]) -> Any:
+                return []
+
+            def batch(self, calls: list[Any], **kwargs: Any) -> list[Any]:
+                return [None] * len(calls)
+
+        with mock.patch("src.monthly.RpcClient", FakeRpc), mock.patch(
+            "src.monthly.resolve_operator_test_links", return_value=op_result
+        ):
+            return sample_historical_month(
+                FakeRpc(),
+                {},
+                latest_block=67_144_201,
+                latest_ts=1796619215,
+                year=2026,
+                month=11,
+                block_time_index=FakeBlockIndex(),
+            )
+
+    def test_backfill_funding_trace_fails_closed_on_partial_result(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("ALLOW_PARTIAL_FUNDING", None)
+            for op_result in (
+                {"matches": {}, "partial": True, "timed_out": True, "failed_chunks": 0},
+                {"matches": {}, "partial": True, "timed_out": False, "failed_chunks": 2},
+            ):
+                with self.assertRaisesRegex(RuntimeError, "2026-11 operator-test funding trace"):
+                    self._run_backfill_trace(op_result)
+            entry = self._run_backfill_trace({"matches": {}, "partial": False, "timed_out": False, "failed_chunks": 0})
+            self.assertEqual(entry["month"], "2026-11")
+            self.assertFalse(entry["is_partial"])
 
     def test_top_pay_to_by_class_breakdown(self):
         seller_a = "0x7284d41b5b852f2bd4c99bdf95043d84452d299c"
