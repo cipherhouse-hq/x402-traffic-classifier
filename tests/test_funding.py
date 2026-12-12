@@ -472,6 +472,21 @@ class TestFundingOperatorTest(unittest.TestCase):
         self.assertGreaterEqual(capped_ts, latest_ts - 32 * SECONDS_PER_DAY)
         self.assertGreaterEqual(capped_block, min_32d_block)
 
+        # Default cap stays inside publicnode's ~31.1d non-archive horizon (403 beyond it)
+        from src.indexer import FUNDING_MAX_LOOKBACK_DAYS
+        self.assertLess(FUNDING_MAX_LOOKBACK_DAYS, 31.1)
+        default_block, default_ts, default_win_ts = compute_funding_scan_start_block(
+            block_index=block_index,
+            latest_ts=latest_ts,
+            days=30,
+            window_time_bounds=window_time_bounds,
+            settlements=old_settlements,
+            min_seller_payers=5,
+            margin_days=2,
+        )
+        self.assertGreaterEqual(default_ts, latest_ts - int(FUNDING_MAX_LOOKBACK_DAYS * SECONDS_PER_DAY))
+        self.assertLessEqual(default_ts, default_win_ts)
+
 
 if __name__ == "__main__":
     unittest.main()

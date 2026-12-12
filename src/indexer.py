@@ -66,6 +66,10 @@ SECONDS_PER_HOUR = 3600
 SECONDS_PER_DAY = 86400
 DEFAULT_WINDOW_SECONDS = 500  # Equivalent to 250 pre-Denim 2s blocks; adapts automatically at 200ms (5 blocks/s)
 FINALIZED_LAG_SECONDS = 180
+# publicnode serves eth_getLogs without a token only for recent history: measured 2026-12-12 at
+# ~31.1 days (head - ~13.44M blocks); older ranges return HTTP 403 "Archive requests require a
+# personal token". 30.5 days leaves ~14h of headroom and still exceeds the 30-day window.
+FUNDING_MAX_LOOKBACK_DAYS = 30.5
 WINDOW_CACHE_VERSION = 3
 
 
@@ -662,12 +666,13 @@ def compute_funding_scan_start_block(
     settlements: list[Settlement],
     min_seller_payers: int = DEFAULT_MIN_PAYERS,
     margin_days: int = 2,
-    max_lookback_days: int = 32,
+    max_lookback_days: float = FUNDING_MAX_LOOKBACK_DAYS,
 ) -> tuple[int, int, int]:
     """Compute the funding lookback start block from real block timestamps.
 
     Anchors at `min(classification_window_start_ts, earliest_scope_payer_ts) - margin_days`,
-    hard-capped within `max_lookback_days` of `latest_ts` (publicnode non-archive window).
+    hard-capped within `max_lookback_days` of `latest_ts` (publicnode non-archive window), but
+    never later than the classification window start, so the window itself is always covered.
     Returns `(scan_from_block, lookback_start_ts, classification_window_start_ts)`.
     """
     window_start_ts = (
@@ -690,9 +695,10 @@ def compute_funding_scan_start_block(
         if s.payer.lower() in scope_payers and int(s.timestamp) > 0
     ]
     anchor_ts = min([window_start_ts] + scope_timestamps)
-    # Cap lookback within 32d so publicnode serves non-archive eth_getLogs without a personal token.
-    min_allowed_ts = max(0, int(latest_ts) - int(max_lookback_days) * SECONDS_PER_DAY + 3600)
+    # Cap lookback inside publicnode's non-archive history so eth_getLogs needs no personal token.
+    min_allowed_ts = max(0, int(latest_ts) - int(float(max_lookback_days) * SECONDS_PER_DAY))
     lookback_start_ts = max(min_allowed_ts, anchor_ts - int(margin_days) * SECONDS_PER_DAY)
+    lookback_start_ts = min(lookback_start_ts, window_start_ts)
     scan_from_block = block_index.find_block_at_timestamp(lookback_start_ts, round_up=True)
     return scan_from_block, lookback_start_ts, window_start_ts
 
@@ -933,7 +939,6 @@ def run_index(
         settlements=settlements,
         min_seller_payers=DEFAULT_MIN_PAYERS,
         margin_days=2,
-        max_lookback_days=32,
     )
     print(
         f"[indexer] Funding lookback start: block {funding_scan_start} "
