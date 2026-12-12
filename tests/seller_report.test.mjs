@@ -30,7 +30,7 @@ test("no payer information in statement",()=>{
   const html = statement(address,{...r,top_payer:"private",payers:["private"]});
   assert.doesNotMatch(html,/private|top.payer|score|confidence|share button/i);
   assert.deepEqual([...new Set(html.match(/0x[a-f0-9]{40}/g))],[address]);
-  assert.equal((html.match(/scope="row"/g)||[]).length,Object.keys(r.daily).length+4);
+  assert.equal((html.match(/scope="row"/g)||[]).length,Object.keys(r.daily).length + (html.includes('class="strip"') ? 5 : 0));
 });
 
 test("sum matching logs and reject removed, failed, wrong token, recipient or replay",async()=>{
@@ -90,4 +90,22 @@ test("isolated preview endpoints count the funnel and never write production", a
   const body = await (await metrics(context("metrics"))).json();
   const row = body.seller_report_utc.filter(r=>r.src==="preview").at(-1);
   assert.deepEqual([row.lookup.bot,row.report_view.bot,row.pay_started.bot,row.paid.bot],[1,1,1,1]);
+});
+
+test("coverage uses payers, shares use payments, and the sample is explicit", () => {
+  const sample = {...r, daily:{"2026-11-13":{human:98,agent:0,script:0,operator_test:0,insufficient_data:0}},
+    funding:{seller:0,exchange:0,bridge:0,other:39,not_traced:59},
+    funding_payers:{other:5,not_traced:9}};
+  const html = statement(address,sample);
+  assert.match(html,/Funding traced for 5 of 14 payers/);
+  assert.match(html,/39 of 98 sampled payments/);
+  assert.match(html,/Not traced<\/th><td>59<\/td><td>60\.2%/);
+  assert.match(html,/stratified sample of Base blocks/);
+  assert.match(html,/Payments outside sampled blocks are missing/);
+  for (const [checked,skipped,bar] of [[0,14,false],[1,5,false],[1,4,true]]) {
+    const output = statement(address,{...sample,funding_payers:{other:checked,not_traced:skipped}});
+    assert.equal(output.includes('class="strip"'),bar);
+    assert.equal(output.includes('<table aria-label="Funding sources">'),bar);
+    assert.ok(output.includes("Funding traced for " + checked + " of " + (checked+skipped)));
+  }
 });

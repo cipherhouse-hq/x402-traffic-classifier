@@ -60,6 +60,25 @@ class OperatorTestMatch:
     reason: str
 
 
+def report_exchange_candidates(nonces, funded_payers, outgoing, seller_funders, seller_payers):
+    """Apply the existing fan-out thresholds to observed funders, never to the payer itself."""
+    linked = defaultdict(set)
+    for seller in seller_payers:
+        for f in set(seller_funders.get(seller, ())) | set(outgoing.get(seller, ())):
+            linked[f].add(seller)
+
+    candidates = set()
+    for funder, payers in funded_payers.items():
+        if (nonces.get(funder, 0) >= HIGH_NONCE_FUNDER_CUTOFF or
+                len(outgoing.get(funder, ())) > MAX_PAYTO_OUTGOING_RECIPIENTS):
+            candidates.add(funder)
+        elif len(payers) > MAX_UNRELATED_FUNDER_FANOUT:
+            related = set().union(*(seller_payers[s] for s in linked[funder]))
+            if len(payers - related) > MAX_UNRELATED_FUNDER_FANOUT:
+                candidates.add(funder)
+    return candidates
+
+
 def evaluate_operator_test(
     payer: str,
     paid_pay_tos: set[str],
@@ -983,7 +1002,11 @@ def resolve_operator_test_links(
     )
     return {
         "matches": matches,
-        "incoming": payer_funders_map,
+        "incoming": {p: fs for p, fs in payer_funders_map.items() if payer_inc_cache.get(p, {}).get("ranges")},
+        "exchange_candidates": report_exchange_candidates(
+            nonce_cache, funder_total_payers, pay_to_funded_map, pay_to_funders_map,
+            {pt: by_seller_payers[pt] for pt in qualifying_sellers},
+        ),
         "scope_sellers": len(qualifying_sellers),
         "scope_payers": len(scope_payers),
         "excluded_high_nonce": high_nonce_count,

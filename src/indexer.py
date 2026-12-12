@@ -1293,7 +1293,10 @@ def run_index(
 
     from src.seller_reports import build_reports
 
-    reports = build_reports(sellers_dataset, settlements, class_by_payer, op_result.get("incoming", {}))
+    reports = build_reports(
+        sellers_dataset, settlements, class_by_payer, op_result.get("incoming", {}),
+        op_matches, op_result.get("exchange_candidates", set()),
+    )
     (out_dir / "seller_reports.json").write_text(json.dumps(reports) + "\n", encoding="utf-8")
     (out_dir / "dashboard.json").write_text(json.dumps(dashboard, indent=2) + "\n", encoding="utf-8")
     (out_dir / "payers.json").write_text(json.dumps(payers_dataset, indent=2) + "\n", encoding="utf-8")

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from src.seller_reports import build_reports, source_type, SOURCES
 from src.sellers import ALL_CLASSES
+from src.funding import OperatorTestMatch, report_exchange_candidates
 
 
 class ReportTests(unittest.TestCase):
@@ -27,8 +28,26 @@ class ReportTests(unittest.TestCase):
     def test_funding(self):
         for addr, kind in SOURCES.items():
             self.assertEqual(source_type("seller", [addr]), kind)
-            self.assertEqual(source_type("seller", [addr, "seller"]), "other")
+            self.assertEqual(source_type("seller", [addr, "seller"]), "seller")
         self.assertEqual(source_type("seller", []), "other")
+        self.assertEqual(source_type("seller", None), "not_traced")
+        self.assertEqual(source_type("seller", ["router"], exchanges={"router"}), "exchange")
+
+    def test_links_are_directional_and_seller_specific(self):
+        match = OperatorTestMatch("single_seller_first_hop", "seller", "middle", "")
+        self.assertEqual(source_type("seller", ["middle"], match), "seller")
+        self.assertEqual(source_type("another", ["middle"], match), "other")
+        shared = OperatorTestMatch("shared_funder", "seller", "middle", "")
+        self.assertEqual(source_type("seller", ["middle"], shared), "other")
+
+    def test_exchange_thresholds_and_related_payers(self):
+        candidates = report_exchange_candidates(
+            {"high": 50000, "low": 49999},
+            {"high": {1}, "low": {1}, "large": {1}, "limit": {1},
+             "linked": set(range(21)), "unrelated": set(range(21))},
+            {"large": set(range(501)), "limit": set(range(500))},
+            {"seller": {"linked"}}, {"seller": {0}})
+        self.assertEqual(candidates, {"high", "large", "unrelated"})
 
     def test_snapshot_reconciles_and_contains_only_aggregates(self):
         reports = json.loads(Path("data/seller_reports.json").read_text())
@@ -37,8 +56,10 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(reports["reports"])
         for address, r in reports["reports"].items():
             s = next(x for x in sellers["sellers"] if x["pay_to"] == address)
-            self.assertEqual(set(r), {"daily", "funding"})
-            self.assertEqual(set(r["funding"]), {"exchange", "bridge", "seller", "other"})
+            self.assertEqual(set(r), {"daily", "funding", "funding_payers"})
+            self.assertEqual(set(r["funding"]), {"exchange", "bridge", "seller", "other", "not_traced"})
+            self.assertTrue(set(r["funding_payers"]) <= set(r["funding"]))
+            self.assertEqual(sum(r["funding_payers"].values()), s["distinct_payers"])
             self.assertEqual(sum(r["funding"].values()), s["settlements"])
             for counts in r["daily"].values():
                 self.assertEqual(set(counts), set(ALL_CLASSES))

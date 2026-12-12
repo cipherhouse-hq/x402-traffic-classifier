@@ -135,10 +135,15 @@
         }
       },
       "funding": {
-        "exchange": 0,
+        "exchange": 72,
         "bridge": 0,
         "seller": 0,
-        "other": 444
+        "other": 372,
+        "not_traced": 0
+      },
+      "funding_payers": {
+        "other": 48,
+        "exchange": 72
       }
     },
     "0x159be9e316bc5fac8ce05aec4eaae46e8f8a4908": {
@@ -155,7 +160,11 @@
         "exchange": 0,
         "bridge": 0,
         "seller": 0,
-        "other": 44
+        "other": 44,
+        "not_traced": 0
+      },
+      "funding_payers": {
+        "other": 24
       }
     },
     "0x110cdbba7fe6434ec4ce3464cc523942ad6fb784": {
@@ -358,10 +367,15 @@
         }
       },
       "funding": {
-        "exchange": 0,
+        "exchange": 1,
         "bridge": 0,
         "seller": 0,
-        "other": 43
+        "other": 42,
+        "not_traced": 0
+      },
+      "funding_payers": {
+        "other": 19,
+        "exchange": 1
       }
     },
     "0x1f81da453901d15296c1710af83e0bc0371d39f1": {
@@ -567,7 +581,12 @@
         "exchange": 0,
         "bridge": 0,
         "seller": 0,
-        "other": 98
+        "other": 39,
+        "not_traced": 59
+      },
+      "funding_payers": {
+        "not_traced": 9,
+        "other": 5
       }
     }
   }

@@ -24,7 +24,7 @@
 .ticks span {position:absolute;top:4px;white-space:nowrap}
 .labels {color:var(--ink);font-size:var(--t-sm)}
 .statement i {width:12px;height:12px;display:inline-block;margin-right:8px;vertical-align:-1px}
-.insufficient_data {background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--insuff-stripe) 4px 5px)}
+.insufficient_data,.statement .not_traced {background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--insuff-stripe) 4px 5px)}
 .fund {display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
 .strip {display:flex;height:20px}
 .statement table {border-collapse:collapse;width:100%;font-size:var(--t-sm);white-space:nowrap;font-variant-numeric:tabular-nums}

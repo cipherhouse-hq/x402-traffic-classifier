@@ -6,7 +6,8 @@ const classes = [
   ["operator_test","Operator test","optest"], ["insufficient_data","Insufficient data","insuff-fill"]
 ];
 const funding = [["exchange","Exchange","human"],["bridge","Bridge","agent"],
-  ["seller","Seller’s own wallets","optest"],["other","Other","insuff-stripe"]];
+  ["seller","Seller’s own wallets","optest"],["other","Other","insuff-stripe"],
+  ["not_traced","Not traced","insuff-fill"]];
 const sum = values => values.reduce((n,x) => n+x,0);
 const pct = (n,t) => t ? (100*n/t).toFixed(1) + "%" : "—";
 const num = n => n.toLocaleString("en-US");
@@ -64,25 +65,37 @@ function charts(rows) {
   <div class="ticks">${ticks}</div></div></div></section>`;
 }
 
+function fundingSection(report, total) {
+  const payers = sum(Object.values(report.funding_payers));
+  const traced = payers - (report.funding_payers.not_traced || 0);
+  const coverage = `Funding traced for ${num(traced)} of ${num(payers)} payers.`;
+  if (!payers || traced * 5 < payers) {
+    return `<section><h2>Funding sources</h2><p>${coverage} Coverage is below 20%, so the breakdown is omitted.</p></section>`;
+  }
+  const sources = funding.map(([key,name,color]) => ({key,name,color,n:report.funding[key]}));
+  return `<section class="fund"><div><h2>Funding sources</h2>
+  <p>${coverage} They made ${num(total - report.funding.not_traced)} of ${num(total)} sampled payments.</p>
+  <p>Other covers completed checks with no matching source. Not traced means no funding check was recorded.</p>
+  <div class="strip" role="img" aria-label="Funding shares by payment count">${sources.map(s=>`<div class="${s.key}" style="width:${100*s.n/total}%;background-color:var(--${s.color})"></div>`).join("")}</div></div>
+  <table aria-label="Funding sources">${heads(["Source","Payments","Share"])}<tbody>${sources.map(s=>`<tr><th scope="row"><i class="${s.key}" style="background-color:var(--${s.color})"></i>${s.name}</th><td>${num(s.n)}</td><td>${pct(s.n,total)}</td></tr>`).join("")}</tbody></table></section>`;
+}
+
 export function statement(address, report) {
   const rows = Object.entries(report.daily).map(([date,counts]) => ({date,...counts,n:sum(classes.map(([k])=>counts[k]))}));
   const total = sum(rows.map(r=>r.n));
   const label = windowLabel(report);
   const generated = new Date(meta.generated_at).toISOString().slice(0,16).replace("T"," ");
   const method = `<a href="/#methodology">Method v${meta.heuristic_version}</a>`;
-  const sources = funding.map(([key,name,color])=>({name,color,n:report.funding[key]}));
   return `<main class="statement">
   <style>@page { @top-left {content: "${address}    /    ${label} UTC";font:9pt monospace;color:#171714} }</style>
   <div class="line"><h1>Seller report</h1><button id="print">Print report</button></div>
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
-  <div class="line metadata"><span>${label} UTC</span><span>Generated ${generated} UTC</span>${method}</div>
+  <div class="line metadata"><span>${label} UTC</span><span>${meta.coverage_pct}% stratified sample of Base blocks</span><span>Generated ${generated} UTC</span>${method}</div>
   <p class="answer">${finding(rows,total)}</p>${charts(rows)}
-  <section class="fund"><div><h2>Funding sources</h2>
-  <p>The bar groups payments by the payer’s observed first-hop USDC funding. Only direct seller funding and a limited set of known exchange and bridge addresses are identified. Other includes mixed and unknown sources.</p>
-  <div class="strip" role="img" aria-label="Funding shares by payment count">${sources.map(s=>`<div style="width:${100*s.n/total}%;background:var(--${s.color})"></div>`).join("")}</div></div>
-  <table aria-label="Funding sources">${heads(["Source","Payments","Share"])}<tbody>${sources.map(s=>`<tr><th scope="row"><i style="background:var(--${s.color})"></i>${s.name}</th><td>${num(s.n)}</td><td>${pct(s.n,total)}</td></tr>`).join("")}</tbody></table></section>
-  <section class="notes"><h2>Notes</h2><p>The index sampled ${meta.coverage_pct}% of Base blocks. This window runs from the first to the last sampled payment. Classes are inferred from on-chain behaviour and are not proof of identity. ${method}</p>
+  ${fundingSection(report,total)}
+  <section class="notes"><h2>Notes</h2><p>This report covers a stratified sample of ${meta.coverage_pct}% of Base blocks, from the first to the last sampled payment. Payments outside sampled blocks are missing. Classes are inferred from on-chain behaviour and are not proof of identity. ${method}</p>
+  <p>A trace counts a completed funding lookup, even when no inbound transfer was found. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
   <p>Coverage is limited to Base native USDC via EIP-3009. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based <code>upto</code> scheme, and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.</p></section>
   <section class="appendix"><h2>Appendix</h2><p>Daily payments and class shares in UTC. A dash means there were no sampled payments.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Daily data"><table>${heads(["Date","Payments",...classes.map(c=>c[1])])}<tbody>
