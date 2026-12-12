@@ -1,10 +1,10 @@
 {
   "meta": {
     "brand": "CipherHouse",
-    "generated_at": "2026-12-12T12:31:25+00:00",
+    "generated_at": "2026-12-12T13:15:14+00:00",
     "network": "Base Mainnet",
     "chain_id": 8453,
-    "latest_block": 69438999,
+    "latest_block": 69453627,
     "window_days": 30,
     "start_date": "2026-11-13",
     "end_date": "2026-12-12",
