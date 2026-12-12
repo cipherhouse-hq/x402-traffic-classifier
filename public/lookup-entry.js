@@ -1,0 +1,81 @@
+const BASE_ADDR_RE = /^0x[a-fA-F0-9]{40}$/;
+export const INVALID_ADDR_MSG = "Enter a valid Base address (0x followed by 40 hex characters).";
+
+export function isValidBaseAddress(addr) {
+  return BASE_ADDR_RE.test(String(addr || "").trim());
+}
+
+export function normalizeAddress(addr) {
+  return String(addr || "").trim().toLowerCase();
+}
+
+export function resolveLookupSubmission(rawAddr) {
+  const trimmed = String(rawAddr || "").trim();
+  if (!isValidBaseAddress(trimmed)) {
+    return { ok: false, error: INVALID_ADDR_MSG };
+  }
+  const address = normalizeAddress(trimmed);
+  return {
+    ok: true,
+    address,
+    url: `/lookup/${address}/`,
+  };
+}
+
+export function sendLookupSubmitBeacon(entry) {
+  if (!entry) return;
+  const endpoint = `/api/lookup-submit?entry=${encodeURIComponent(entry)}`;
+  try {
+    if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+      navigator.sendBeacon(endpoint, "");
+      return;
+    }
+    if (typeof fetch === "function") {
+      fetch(endpoint, { method: "POST", keepalive: true }).catch(() => {});
+    }
+  } catch {
+    // Non-blocking metrics event
+  }
+}
+
+export function initLookupEntryForms(doc) {
+  const d = doc || (typeof document !== "undefined" ? document : null);
+  if (!d) return;
+  const forms = d.querySelectorAll("form[data-lookup-entry]");
+  forms.forEach((form) => {
+    const entry = form.getAttribute("data-lookup-entry");
+    const input = form.querySelector('input[name="address"]');
+    const panel = form.closest(".lookup-panel") || form.parentElement;
+    const errorEl = panel ? panel.querySelector(".lookup-validation") : null;
+    if (!input) return;
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const res = resolveLookupSubmission(input.value);
+      if (!res.ok) {
+        if (errorEl) {
+          errorEl.textContent = res.error;
+          errorEl.hidden = false;
+        }
+        input.focus();
+        return;
+      }
+      if (errorEl) {
+        errorEl.textContent = "";
+        errorEl.hidden = true;
+      }
+      sendLookupSubmitBeacon(entry);
+      if (typeof window !== "undefined" && window.location) {
+        window.location.assign(res.url);
+      }
+    });
+  });
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => initLookupEntryForms(document));
+  } else {
+    initLookupEntryForms(document);
+  }
+}

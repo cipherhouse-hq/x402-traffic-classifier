@@ -895,6 +895,24 @@ def render_seller_page_html(
       </div>
     </section>
 
+    <section class="lookup-panel lookup-entry-panel" aria-label="Check your own payTo">
+      <label class="lookup-entry-label" for="lookupEntryInput">Check your own payTo</label>
+      <form class="lookup-form" id="lookupEntryForm" data-lookup-entry="seller" novalidate>
+        <input
+          id="lookupEntryInput"
+          class="lookup-input mono"
+          type="text"
+          name="address"
+          placeholder="0x7284d41b5b852f2bd4c99bdf95043d84452d299c"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+        />
+        <button type="submit" class="btn-primary lookup-submit">Scan address</button>
+      </form>
+      <p class="lookup-validation" id="lookupEntryError" role="alert" hidden></p>
+    </section>
+
     <section class="data-section" aria-label="Payer behaviour mix">
       <div class="section-head">
         <div>
@@ -1067,6 +1085,7 @@ def render_seller_page_html(
       }});
     }})();
   </script>
+  <script type="module" src="/lookup-entry.js"></script>
 </body>
 </html>
 """

@@ -162,6 +162,18 @@ function recordLookupMetric() {
   }
 }
 
+function recordLookupSubmitHome() {
+  try {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon("/api/lookup-submit?entry=home", "");
+      return;
+    }
+    fetch("/api/lookup-submit?entry=home", { method: "POST", keepalive: true }).catch(() => {});
+  } catch {
+    // Non-blocking
+  }
+}
+
 async function copyWithConfirm(text, btn, defaultLabel) {
   try {
     await navigator.clipboard.writeText(text);
@@ -527,6 +539,9 @@ async function runLookup(rawAddr) {
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (isValidBaseAddress(String(input.value || "").trim())) {
+    recordLookupSubmitHome();
+  }
   runLookup(input.value);
 });
 

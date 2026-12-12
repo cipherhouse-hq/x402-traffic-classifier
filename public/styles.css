@@ -1643,6 +1643,19 @@ h2 {
   margin-bottom: 16px;
 }
 
+.lookup-entry-panel {
+  margin-top: 20px;
+  margin-bottom: 4px;
+}
+
+.lookup-entry-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--ink);
+}
+
 .lookup-form {
   display: flex;
   gap: 10px;
