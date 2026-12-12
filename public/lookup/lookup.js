@@ -1,7 +1,7 @@
-import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js";
+import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=5";
 
 import { windowLabel } from "/live-report.js";
-import { resetOffer, updateOffer } from "/seller-step.js";
+import { resetOffer, updateOffer } from "/seller-step.js?live=5";
 const attribution = new URLSearchParams(location.search);
 const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";
 
@@ -274,7 +274,7 @@ function renderSampledFromSeller(normAddr, sellersIdx) {
     sampledSection.hidden = true;
     sampledEmptyState.hidden = false;
     if (sampledEmptyMeta) {
-      sampledEmptyMeta.textContent = `No x402 settlements found for ${shortAddr(normAddr)} (${sampledWindowText}).`;
+      sampledEmptyMeta.textContent = `No sampled x402 settlements found for ${shortAddr(normAddr)} (${sampledWindowText}).`;
     }
     return;
   }
@@ -542,7 +542,7 @@ async function runLookup(rawAddr) {
       hideAllStates();
       emptyState.hidden = false;
       if (copyShareBtn) copyShareBtn.hidden = false;
-      emptyMeta.textContent = `No sampled x402 settlements found for ${shortAddr(norm)} in blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
+      emptyMeta.textContent = `No x402 settlements found for ${shortAddr(norm)} in blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
     } else {
       renderResults(res);
     }

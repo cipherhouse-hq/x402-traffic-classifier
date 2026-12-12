@@ -12,18 +12,14 @@ Statement first. A shared time axis lets the seller see whether a striking shift
 
 At 390 stack labels and funding rows. Keep controls outside print. No literal paper, lock, decorative seal or fabricated example.
 
-## Preview evidence and limits
+## Live scan preview, revision 5
 
-Snapshot 373d6e4 was generated on 2026-12-12 at 13:15 UTC. The checked-in report subset uses that CI run’s payer classes and seller totals joined to existing cached settlement timestamps. Only ranks 6, 12, 17 and 21 matched all class totals, payment totals and distinct payer counts. No classifier was run. Future refreshes build the file directly from the same indexer pass as sellers.json and replace this subset. The address window spans first through last sampled payment inclusive. Gaps mean zero sampled payments.
+The offer waits for the same browser scan that fills Latest settlements. The free ranking sample remains separate. The statement never reads the sampled CI file. It receives only daily counts and aggregate funding and class totals, with timestamps and block bounds. The live scan reads up to 12,960,000 blocks and stops at 5,000 transfers. The calendar can contain two partial days at its ends. The displayed duration rounds elapsed time between the first and last payments. The lookup, offer and report use one UTC label.
 
-Funding coverage counts distinct payers with a completed incoming lookup or a seller-specific funding link. An empty completed lookup counts as Other. Absent lookups count as Not traced. Below 20% payer coverage, only the coverage sentence appears. The bar and table weight sources by payment count. The cached trace can cover a different period from the sampled payments. It does not trace individual funds.
+No offer follows a capped, incomplete, failed or timed-out scan. Both independent seven-day periods need at least ten payments. The human headline counts distinct payers as on lookup. The agent comparison and columns count payments. Show a change at ten percentage points or more.
 
-Direct and one-intermediary operator links must match the reported payTo. A shared third-party funder alone does not establish seller funding. The existing tagged bridge takes priority over exchange heuristics. Exchange includes two tagged addresses plus first-hop funders with nonce at least 50,000, over 20 unrelated funded payers, or over 500 recipients. This can include routers and distributors. See src/seller_reports.py for label sources.
+The funding trace covers up to 1.5 million blocks. A direct or one-intermediary operator match for this seller takes precedence. Exchange estimates include known hot wallets and high-volume funders flagged by the free scan. A tagged bridge is recognised. Other means an observed source without a match. Not traced means no incoming source was found. Below half of payments traced, put the sorted table in the appendix.
 
-The 28-day Nov 13 through Dec 10 preview has 14 payers. Five were checked, including three without an observed incoming transfer. Their 39 payments fall under Other. Nine high-nonce payers were skipped and account for 59 payments. No seller link or tagged source matched. No daily class count changed.
+Only the preview has the SELLER_REPORTS binding. A successful simulation saves the aggregate snapshot to a fresh random key. Subsequent GETs read that snapshot without another RPC scan. The preview checks schema and totals but cannot authenticate browser-supplied blockchain data. Treat preview links as bearer links. Do not enable real payments until an independently trusted scan, durable receipt claims, retention policy and abuse controls are in place.
 
-The preview URL accepts no real proof. Click the action to simulate payment. Add ?mock=failed before loading lookup for a failed attempt followed by retry, or ?mock=waiting to hold the progress line. The mock receipt and link are deterministic for the snapshot and have no value as credentials. Keep the immutable deployment link for review. The branch alias can change.
-
-The preview skips production KV. An optional separate REPORT_PREVIEW_KV binding supports isolated funnel tests. Production uses METRICS_KV. The rolling 30 UTC days are grouped by source and traffic type. Report views require the offer to enter the viewport.
-
-Before any real checkout, connect a trusted receipt source and wallet flow, provision atomic claim storage and persistent private report snapshots with unguessable links, and verify retention and replay handling. The production handler stays closed. Recheck the focus list, hold status and dated owner approval first.
+Open a lookup with ?mock=failed to exercise the retry or ?mock=waiting to hold the progress line. No live payment is accepted. The production release requires a focus-list check, no hold and dated owner approval for this exact change.

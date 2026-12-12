@@ -8,7 +8,7 @@ const valid = (obj, keys) => obj && Object.keys(obj).length === keys.length && k
 
 // The browser supplies aggregates in this simulation. Never retain extra fields or wallet lists.
 export function validReport(r,address) {
-  if (!r || !r.complete || r.complete !== true || r.pay_to !== address || r.version !== HEURISTIC_VERSION ||
+  if (!r || r.complete !== true || r.pay_to !== address || r.version !== HEURISTIC_VERSION ||
       !count(r.payments) || !count(r.payers) || !r.payers || r.payers > r.payments ||
       !Number.isSafeInteger(r.from) || !Number.isSafeInteger(r.to) || r.from < 0 ||
       r.to-r.from+1 !== DEFAULT_LOOKBACK_BLOCKS ||

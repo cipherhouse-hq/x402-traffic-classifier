@@ -31,7 +31,7 @@ export function agentTrend(rows) {
 }
 
 function finding(rows, report) {
-  return `${pct(report.payer_counts.human,report.payers)} of payers looked human. ${agentTrend(rows)}`;
+  return `${pct(report.payer_counts.human,sum(Object.values(report.payer_counts)))} of payers looked human. ${agentTrend(rows)}`;
 }
 
 function edgeLabels(last) {
@@ -77,7 +77,7 @@ function charts(rows) {
     bars += `<rect x="${x+dx*.055}" y="${84-height}" width="${dx*.89}" height="${height}" fill="var(--human)"/>`;
   });
   return `<section class="plots"><h2>Daily payer mix</h2>
-  <p>Each column shows the mix of payments that day. Counts appear below five payments. A tick marks a day with none.</p>
+  <p>Each column shows the day’s payment mix. Small counts (1–4) appear underneath. A tick marks zero payments.</p>
   <div class="plot"><div class="graph"><div class="scale"><span>100%</span><span>50%</span><span>0%</span></div>
   <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix">
   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--insuff-fill)"/><path d="M0 7L7 0" stroke="var(--insuff-stripe)" stroke-width="1.5"/></pattern></defs>
@@ -123,7 +123,7 @@ export function statement(address, report) {
   <div class="line"><h1>Seller report</h1><button id="print">Print report</button></div>
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
-  <div class="line metadata"><span>${label}</span><span>Full live scan of ${num(total)} payments from ${num(report.payers)} payers</span><span>Generated ${generated} UTC</span>${method}</div>
+  <div class="line metadata"><span>${label}</span><span>Full live scan of ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span><span>Generated ${generated} UTC</span>${method}</div>
   <p class="answer">${finding(rows,report)}</p>${charts(rows)}
   ${funds.section}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are inferred from on-chain behaviour and are not proof of identity. ${method}</p>

@@ -6,6 +6,6 @@ Refine lookup and add a statement. An English-speaking seller has just checked t
 
 Aim for a bank statement crossed with an analyst’s note. Use Stripe monthly statements and Sigma exports for the dated heading, Plausible shared dashboards for scale, the Etherscan download row for the quiet action and FT chart notes for the one sentence above each plot. Avoid a crypto dashboard, upsell card or premium unlock paywall.
 
-Use CI settlement counts, inferred classes and funding evidence only. Show the actual covered window and method. Keep individual payer data out. Below seven days explain the limit in one line. Review the inline step in all five states and the full report at 1440 and 390, plus A4 and Letter. Keep the appendix on a fresh page. English, intensity 2 of 5.
+Use the same completed live scan as the lookup. Show the actual covered window and method. Keep individual payer data out. Explain unavailable reports in one line when the scan is incomplete or lacks two separate weeks with at least ten payments each. Review the inline step in all five states and the full report at 1440 and 390, plus A4 and Letter. Keep the appendix on a fresh page. English, intensity 2 of 5.
 
 **1 USDC is an assumption. The owner decides the price.** Preview simulates payment only. Read daily source-level lookup, view, start and completion counts separately from bots after any authorized launch. Before launch confirm focus, no hold or stop, and dated owner approval for this change.

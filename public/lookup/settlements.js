@@ -560,7 +560,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     if (b.block_number !== a.block_number) return b.block_number - a.block_number;
     return b.log_index - a.log_index;
   });
-  if (allTransfers.some(t => !t.timestamp)) throw new LookupError("INCOMPLETE", "Missing transfer timestamp.");
+  if (allTransfers.some(t => !t.timestamp || !t.tx_hash || t.pay_to !== payTo)) throw new LookupError("INCOMPLETE", "Incomplete transfer details.");
   const cappedTransfers = allTransfers.slice(0, maxSettlements);
 
   if (cappedTransfers.length === 0) {

@@ -68,6 +68,7 @@ export function reportRows(report) {
 export function unavailable(scan, error) {
   if (error?.code === "RATE_LIMITED") return "Full report unavailable because the live scan was rate-limited.";
   if (error?.code === "TIMEOUT") return "Full report unavailable because the live scan timed out.";
+  if (scan?.settlements_count === 0) return "Full report unavailable because the live scan found no payments.";
   if (scan?.truncated) return "Full report unavailable because the live scan reached its transfer limit.";
   if (!scan?.report?.complete) return "Full report unavailable because the live scan did not return a complete window.";
   const rows = reportRows(scan.report);

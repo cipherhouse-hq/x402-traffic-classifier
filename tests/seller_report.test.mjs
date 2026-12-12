@@ -1,16 +1,51 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { verifyReceipt, terms, simulate, previewToken } from "../src/report-payment.mjs";
+import { verifyReceipt, terms, simulate } from "../src/report-payment.mjs";
 import { track, funnel, source } from "../src/report-metrics.mjs";
-import { offer, reportId, eligible } from "../src/report-offer.mjs";
+import { offer, validReport } from "../src/report-offer.mjs";
 import { agentTrend, statement, onRequestGet } from "../functions/report.js";
 import { onRequestPost } from "../functions/api/seller-report.js";
-import snapshot from "../data/seller_reports.json" with {type:"json"};
+import { unavailable, windowLabel } from "../public/live-report.js";
+import { lookupPayToAddress, padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
+import { USDC_BASE } from "../public/lookup/classifier.js";
+import { FACILITATOR_MAP } from "../public/lookup/registry.js";
 
-const [address,r] = Object.entries(snapshot.reports).find(([,v])=>eligible(v));
+const address = "0x" + "1".repeat(40), payer = "0x" + "2".repeat(40);
+const first = Date.parse("2026-01-01T00:00Z") / 1000;
+const logs = Array.from({length:60}, (_,i)=>({
+  address:USDC_BASE, blockNumber:1+i*216000, blockTimestamp:first+i*43200,
+  transactionHash:"0x"+String(i+1).padStart(64,"0"), data:"0x1", logIndex:0,
+  topics:[TOPIC_TRANSFER,padAddressTopic(payer),padAddressTopic(address)]
+}));
+function rpc({missing=false}={}) {
+  return async (_,options) => {
+    const payload = JSON.parse(options.body);
+    function reply({id,method,params}) {
+      let result;
+      if (method==="eth_blockNumber") result="0x"+DEFAULT_LOOKBACK_BLOCKS.toString(16);
+      if (method==="eth_getLogs") {
+        const {fromBlock,toBlock,topics} = params[0];
+        result = topics[2] === padAddressTopic(address)
+          ? logs.filter(l=>l.blockNumber>=Number(fromBlock)&&l.blockNumber<=Number(toBlock)) : [];
+      }
+      if (method==="eth_getTransactionByHash") result=missing ? null : {
+        from:Object.keys(FACILITATOR_MAP)[0],to:USDC_BASE,
+        input:"0xe3ee160e"+padAddressTopic(payer).slice(2)+padAddressTopic(address).slice(2)+"1".padStart(64,"0")
+      };
+      if (method==="eth_getCode") result="0x";
+      if (method==="eth_getTransactionCount") result="0x1";
+      return {id,result};
+    }
+    return Response.json(Array.isArray(payload) ? payload.map(reply) : reply(payload));
+  };
+}
+const scan = await lookupPayToAddress(address,{skipCache:true,fetchFn:rpc()});
+const r = scan.report;
+const saved = new Map();
+const SELLER_REPORTS = {put:async(k,v)=>saved.set(k,v),get:async k=>JSON.parse(saved.get(k)||"null")};
 const base = "https://preview-seller-report.cipherhouse-x402-classifier.pages.dev";
 const post = (event,host=base) => onRequestPost({request:new Request(host+"/api/seller-report?address="+address+"&event="+event,
-  {method:"POST"}),env:{},waitUntil(){}});
+  {method:"POST",body:JSON.stringify(r)}),env:{SELLER_REPORTS},waitUntil(){}});
 test("offer, wait, failure, retry, paid, short window and production guard",async()=>{
   assert.match(await (await post("offer")).text(),/Get the full report/);
   const wait = await post("start");
@@ -19,7 +54,13 @@ test("offer, wait, failure, retry, paid, short window and production guard",asyn
   assert.match(await wait.text(),/Waiting for the payment/);
   assert.match(await (await post("simulate&fail=1")).text(),/Nothing was charged.*Try again/s);
   const paid = await (await post("simulate")).text();
-  assert.ok(paid.includes(await previewToken(reportId(address))));
+  const link = new URL(paid.match(/href="([^"]+)"/)[1].replace("&amp;","&"),base);
+  const env = {SELLER_REPORTS,ASSETS:{fetch:()=>new Response("<html><main>")}};
+  const response = await onRequestGet({request:new Request(link),env});
+  assert.equal(response.status,200);
+  assert.ok((await response.text()).includes(windowLabel(r)));
+  link.searchParams.set("address",payer);
+  assert.equal((await onRequestGet({request:new Request(link),env})).status,404);
   assert.match(paid,/Your report is ready/);
   assert.doesNotMatch(offer({daily:{"2026-01-01":{}}}),/button|USDC/);
   assert.equal((await post("simulate","https://cipherhouse-x402-classifier.pages.dev")).status,404);
@@ -27,6 +68,7 @@ test("offer, wait, failure, retry, paid, short window and production guard",asyn
 });
 
 test("no payer information in statement",()=>{
+  assert.equal(validReport({...r,payers:["private"]},address),false);
   const html = statement(address,{...r,top_payer:"private",payers:["private"]});
   assert.doesNotMatch(html,/private|top.payer|score|confidence|share button/i);
   assert.deepEqual([...new Set(html.match(/0x[a-f0-9]{40}/g))],[address]);
@@ -79,10 +121,10 @@ test("isolated preview endpoints count the funnel and never write production", a
   const {onRequestGet:metrics} = await import("../functions/api/metrics.js");
   const keys = [], pending = [];
   const env = {
-    METRICS_KV:{get:async()=>null,put:()=>assert.fail("production write")},
+    SELLER_REPORTS, METRICS_KV:{get:async()=>null,put:()=>assert.fail("production write")},
     REPORT_PREVIEW_KV:{put:(name,v,{metadata})=>keys.push({name,metadata}),list:()=>({keys,list_complete:true})}
   };
-  const context = event => ({request:new Request(base+"/api/seller-report?src=preview&address="+address+"&event="+event),
+  const context = event => ({request:new Request(base+"/api/seller-report?src=preview&address="+address+"&event="+event,{method:"POST",body:JSON.stringify(r)}),
     env,waitUntil:p=>pending.push(p)});
   await lookup(context("lookup"));
   for (const e of ["view","start","simulate&fail=1","simulate"]) await onRequestPost(context(e));
@@ -92,21 +134,52 @@ test("isolated preview endpoints count the funnel and never write production", a
   assert.deepEqual([row.lookup.bot,row.report_view.bot,row.pay_started.bot,row.paid.bot],[1,1,1,1]);
 });
 
-test("coverage uses payers, shares use payments, and the sample is explicit", () => {
-  const sample = {...r, daily:{"2026-11-13":{human:98,agent:0,script:0,operator_test:0,insufficient_data:0}},
-    funding:{seller:0,exchange:0,bridge:0,other:39,not_traced:59},
-    funding_payers:{other:5,not_traced:9}};
-  const html = statement(address,sample);
-  assert.match(html,/Funding traced for 5 of 14 payers/);
-  assert.match(html,/39 of 98 sampled payments/);
-  assert.match(html,/Not traced<\/th><td>59<\/td><td>60\.2%/);
-  assert.match(html,/stratified sample of Base blocks/);
-  assert.match(html,/Payments outside sampled blocks are missing/);
-  for (const [checked,skipped,bar] of [[0,14,false],[1,5,false],[1,4,true]]) {
-    const output = statement(address,{...sample,funding_payers:{other:checked,not_traced:skipped}});
-    assert.equal(output.includes('class="strip"'),bar);
-    assert.equal(output.includes('<table aria-label="Funding sources">'),bar);
-    assert.ok(output.includes("Funding traced for " + checked + " of " + (checked+skipped)));
+test("one full scan supplies both windows, daily totals and private cache",()=>{
+  assert.equal(scan.settlements_count,60);
+  assert.equal(scan.unique_payers,1);
+  assert.equal(Object.keys(r.daily).length,30);
+  assert.equal(r.payments,scan.settlements_count);
+  assert.deepEqual(r.payer_counts,scan.payer_counts);
+  assert.equal(r.first,scan.first_timestamp);
+  assert.equal(r.last,scan.last_timestamp);
+  assert.ok(validReport(r,address));
+  assert.ok(!JSON.stringify(r).includes(payer));
+  assert.equal(windowLabel(r),"1 Jan – 30 Jan 2026, 30 days UTC");
+  assert.ok(offer(r).includes(windowLabel(r)));
+  assert.ok(statement(address,r).includes(windowLabel(r)));
+  assert.doesNotMatch(statement(address,r),/sampled|stratified/);
+  for (const extra of [{complete:false},{from:3},{payments:2},{payerList:[payer]},{daily:{}}]) {
+    assert.equal(offer({...r,...extra}),"");
+  }
+});
+
+test("incomplete, capped, timed out, short or sparse scans never offer a report",async()=>{
+  await assert.rejects(lookupPayToAddress(address,{skipCache:true,fetchFn:rpc({missing:true})}),/Incomplete/);
+  const capped=await lookupPayToAddress(address,{skipCache:true,maxSettlements:2,fetchFn:rpc()});
+  assert.match(unavailable(capped),/transfer limit/);
+  assert.match(unavailable(null,{code:"RATE_LIMITED"}),/rate-limited/);
+  assert.match(unavailable(null,{code:"TIMEOUT"}),/timed out/);
+  assert.match(unavailable({report:{...r,daily:{}}}),/two separate weeks/);
+  assert.equal(unavailable(scan),"");
+  const sparse=structuredClone(r);
+  for (const day of Object.values(sparse.daily).slice(0,4)) for (const k in day) day[k]=0;
+  assert.match(unavailable({report:sparse}),/at least 10/);
+  assert.equal(validReport(sparse,address),false);
+  const res = await onRequestPost({env:{SELLER_REPORTS},request:new Request(
+    base+"/api/seller-report?event=offer&address="+address,
+    {method:"POST",body:JSON.stringify({...r,complete:false})})});
+  assert.equal(res.status,422);
+  assert.doesNotMatch(await res.text(),/button/);
+});
+
+test("funding table follows payment coverage and retains sorted zero rows",()=>{
+  for(const n of [49,50]){
+    const report={...r,daily:{"2026-01-01":{human:100,agent:0,script:0,operator_test:0,insufficient_data:0}},
+      funding:{seller:0,exchange:0,bridge:0,other:n,not_traced:100-n}};
+    const html=statement(address,report);
+    assert.equal(html.indexOf('<table aria-label="Funding sources">')>html.indexOf('<section class="appendix">'),n<50);
+    assert.match(html,/Exchange<\/th><td>0/);
+    assert.match(html,/class="strip"/);
   }
 });
 
@@ -117,28 +190,28 @@ function week(n, agent) {
 test("trend needs two independent weeks of at least ten payments each", () => {
   for (const [first,last] of [[9,28],[28,9],[0,12]]) {
     const rows = [...week(first,first), ...week(90,2), ...week(60,12), ...week(last,0)];
-    assert.equal(agentTrend(rows), "Too few sampled payments to show a trend over these 28 days.");
+    assert.equal(agentTrend(rows), "");
   }
-  assert.match(agentTrend(week(30,25)), /Too few/);
+  assert.equal(agentTrend(week(30,25)), "");
 });
 
 test("trend compares payment-weighted shares at the ten-point boundary", () => {
   const start = week(1,1);
   start[6] = {n:9,agent:1};
-  assert.match(agentTrend([...start,...week(100,29)]), /stayed about the same/);
+  assert.match(agentTrend([...start,...week(100,29)]), /no clear change/);
   assert.match(agentTrend([...start,...week(100,30)]), /20\.0% in the first seven days to 30\.0%/);
   assert.match(agentTrend([...start,...week(10,1)]), /20\.0% in the first seven days to 10\.0%/);
 });
 
-test("faded payment days keep their counts and edge leaders point only to present bands", () => {
-  const daily = Object.fromEntries([1,2,0,3].map((n,i)=>["2026-12-0"+(i+1),
+test("daily columns keep empty slots, small counts, exact colors and five leaders",()=>{
+  const daily = Object.fromEntries([1,2,0,5].map((n,i)=>["2026-12-0"+(i+1),
     {human:0,agent:n,script:0,operator_test:0,insufficient_data:0}]));
   const html = statement(address,{...r,daily});
-  assert.match(html,/Faded bands mark one or two sampled payments/);
-  assert.equal((html.match(/<g opacity="0.28">/g)||[]).length,1);
-  assert.equal((html.match(/<g>/g)||[]).length,1);
-  assert.equal((html.match(/<line x1=/g)||[]).length,1);
-  assert.match(html,/2026-12-02<\/th><td>2<\/td>/);
+  assert.equal((html.match(/class="day-column"/g)||[]).length,3);
+  assert.equal((html.match(/<line x1=/g)||[]).length,5);
+  assert.match(html,/fill="var\(--agent\)"/);
+  assert.doesNotMatch(html,/opacity=|polygon/);
+  assert.equal((html.split('class="small-counts">')[1].split("</div>")[0].match(/<span/g)||[]).length,2);
 });
 
 test("compact UTC days show only nonzero shares and empty days take one line", () => {
