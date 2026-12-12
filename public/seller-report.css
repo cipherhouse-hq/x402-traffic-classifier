@@ -1,0 +1,71 @@
+#sellerStep,.statement section:not(.plots) {border-top:1px solid var(--hairline-strong);margin-top:24px;padding-top:20px}
+#sellerStep h3 {margin:0;font-size:var(--t-lg);font-weight:500}
+#sellerStep p,.statement p {margin:4px 0 12px}
+#sellerStep .simulation,.statement .metadata,.statement section p {color:var(--ink-muted);font-size:var(--t-sm)}
+#sellerStep button,.statement button {background:none;color:var(--ink);border:1px solid currentColor;border-radius:4px;padding:0 16px;min-height:44px;font:inherit;cursor:pointer}
+#sellerStep a,.statement a {color:inherit;text-decoration:underline;text-underline-offset:3px}
+#sellerStep .progress {height:2px;width:min(320px,100%);background:linear-gradient(to right,var(--ink) 50%,var(--hairline-strong) 50%)}
+.statement {max-width:1008px;margin:auto;padding:32px 24px 56px;font-variant-numeric:tabular-nums}
+.statement .line {display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
+.statement .line:first-of-type,.statement .line:has(h1) {justify-content:space-between}
+.statement code {font-family:var(--font-mono)}
+.statement #copy {border:none;text-decoration:underline;padding:0}
+.statement .metadata {padding:4px 0 16px;border-bottom:1px solid var(--hairline-strong)}
+.statement .answer {font-size:var(--t-lg);line-height:1.35;margin:20px 0 28px;max-width:78ch}
+.statement #short,.repeated {display:none}
+.statement .plot {display:grid;grid-template-columns:1fr 148px;gap:16px;margin:16px 0 24px 48px}
+.graph {position:relative;min-width:0}
+.graph svg {display:block;width:100%;height:200px;border-block:1px solid var(--hairline-strong)}
+.bars svg {height:84px}
+.scale,.ticks,.labels {font-size:var(--t-xs);color:var(--ink-muted)}
+.scale,.labels {display:flex;flex-direction:column;justify-content:space-between;padding-bottom:24px}
+.scale {position:absolute;inset:0 calc(100% + 8px) 0 auto}
+.ticks {height:24px;position:relative}
+.ticks span {position:absolute;top:4px;white-space:nowrap}
+.labels {color:var(--ink);font-size:var(--t-sm)}
+.statement i {width:12px;height:12px;display:inline-block;margin-right:8px;vertical-align:-1px}
+.insufficient_data {background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--insuff-stripe) 4px 5px)}
+.fund {display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.strip {display:flex;height:20px}
+.statement table {border-collapse:collapse;width:100%;font-size:var(--t-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
+.statement :is(th,td) {font-weight:400;text-align:right;padding:5px 8px;border-bottom:1px solid var(--hairline)}
+.statement th:first-child {text-align:left;padding-left:0}
+.statement thead {color:var(--ink-muted)}
+.statement .scroll {overflow-x:auto}
+@media(hover:hover) {
+  .statement tbody tr:hover,.statement tbody tr:hover th,#sellerStep button:hover,.statement button:hover {background:var(--surface-hover)}
+}
+@media screen and (max-width:760px) {
+  #sellerStep button {width:100%}
+  .statement {padding:20px 16px}
+  .statement #full {display:none}
+  .statement #short {display:inline}
+  .statement .answer {font-size:18px}
+  .statement .plot {display:block;margin-left:40px}
+  .labels {flex-flow:row wrap;justify-content:start;gap:8px 16px;padding:8px 0 0;margin-left:-40px}
+  .fund {grid-template-columns:100%;gap:12px}
+  .statement .scroll {box-shadow:inset -12px 0 12px -12px var(--ink-muted)}
+  .statement .scroll th:first-child {position:sticky;left:0;background:var(--bg);padding-right:12px}
+  .statement :is(th,td) {padding-inline:4px}
+}
+@page {margin:18mm 12mm 12mm}
+@media print {
+  :root {--bg:white;--ink:#171714;--ink-muted:#41403b;--hairline:#ddd;--hairline-strong:#999;
+    --insuff-fill:#eee;--insuff-stripe:#585854;--human:#a8bac8;--agent:#5b7337;--optest:#315451;--script:#d78f39}
+  html,body,.statement,.statement .scroll {overflow:visible;print-color-adjust:exact}
+  .site-header,.statement button {display:none}
+  .statement {padding:0;font-size:10pt}
+  .repeated {display:block;position:fixed;top:-11mm;font:9pt var(--font-mono);border-bottom:1px solid;width:100%;padding-bottom:4px}
+  .statement .answer {margin:12px 0;font-size:14pt}
+  .statement .metadata {padding-bottom:8px}
+  .statement h1 {font-size:17pt}
+  .statement h2 {font-size:12pt}
+  .statement section p,.statement .metadata,.statement table,.labels,.ticks,.scale {font-size:9pt}
+  .statement .plot {grid-template-columns:1fr 116px;margin:8px 0 12px 40px}
+  .graph svg {height:140px}
+  .bars svg {height:60px}
+  .statement section:not(.plots) {margin-top:12px;padding-top:12px}
+  .statement :is(th,td) {padding:3px 4px}
+  .plots,.fund,.notes,tr {break-inside:avoid}
+  .statement .appendix {break-before:page;border:0}
+}

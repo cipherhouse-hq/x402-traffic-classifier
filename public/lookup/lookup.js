@@ -1,5 +1,9 @@
 import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js";
 
+import { updateOffer } from "/seller-step.js";
+const attribution = new URLSearchParams(location.search);
+const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";
+
 const CLASS_META = {
   operator_test: { label: "Operator test", colorVar: "var(--optest)", inkVar: "var(--optest-ink)" },
   script: { label: "Script", colorVar: "var(--script)", inkVar: "var(--script)" },
@@ -156,7 +160,7 @@ function hideAllStates() {
 
 function recordLookupMetric() {
   try {
-    fetch("/api/lookup-event", { method: "POST", keepalive: true }).catch(() => {});
+    fetch("/api/lookup-event?src=" + encodeURIComponent(source), { method: "POST", keepalive: true }).catch(() => {});
   } catch {
     // Non-blocking
   }
@@ -493,6 +497,7 @@ async function runLookup(rawAddr) {
 
   const norm = normalizeAddress(trimmed);
   currentLookupAddress = norm;
+  updateOffer(norm).catch(() => {});
   const targetPath = `/lookup/${norm}/`;
   if (window.location.pathname !== targetPath || window.location.search) {
     window.history.replaceState(null, "", targetPath);

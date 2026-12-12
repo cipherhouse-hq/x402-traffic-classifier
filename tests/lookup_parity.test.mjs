@@ -332,7 +332,10 @@ test("lookup_human and lookup_bot metrics respect bot filter, preview isolation,
   assert.equal(r1.status, 204);
   assert.equal(r2.status, 204);
   assert.equal(r3.status, 204);
-  assert.deepEqual([...store.keys()].sort(), ["lookup_bot", "lookup_human"]);
+  const events = [...store.keys()].filter(k => /^report:[a-f0-9-]{36}$/.test(k));
+  assert.equal(events.length, 2);
+  assert.ok(events.every(k => store.get(k) === "1"));
+  assert.deepEqual([...store.keys()].filter(k => !events.includes(k)).sort(), ["lookup_bot", "lookup_human"]);
 
   const metricsResp = await getMetrics({
     request: new Request("https://cipherhouse-x402-classifier.pages.dev/api/metrics"),

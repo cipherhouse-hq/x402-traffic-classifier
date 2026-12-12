@@ -190,6 +190,12 @@ def main() -> int:
         if not isinstance(sellers_obj.get("sellers"), list):
             raise RuntimeError("Validation failed: sellers.json missing sellers list.")
 
+        staged_reports = stage_dir / "seller_reports.json"
+        reports = json.loads(staged_reports.read_text(encoding="utf-8"))
+        if (set(reports["reports"]) != {s["pay_to"] for s in sellers_obj["sellers"]}
+                or reports["meta"]["generated_at"] != sellers_obj["meta"]["generated_at"]):
+            raise RuntimeError("Stale seller report snapshot")
+
         generated_at_iso = str(dash_obj["meta"]["generated_at"])
         generated_at_label = format_utc_label(generated_at_iso)
 
@@ -198,6 +204,7 @@ def main() -> int:
         prev_dash = json.loads(prev_dash_path.read_text(encoding="utf-8")) if prev_dash_path.exists() else None
         check_operator_test_drop(prev_dash, dash_obj, reason=args.allow_operator_test_drop_reason)
 
+        atomic_copy(staged_reports, ROOT / "data" / "seller_reports.json")
         atomic_copy(staged_dash, live_data_dir / "dashboard.json")
         atomic_copy(staged_payers, live_data_dir / "payers.json")
         atomic_copy(staged_sellers, live_data_dir / "sellers.json")

@@ -1,3 +1,4 @@
+import { funnel } from "../../src/report-metrics.mjs";
 import { isPreviewHost } from "../_middleware.js";
 
 export async function onRequestGet(context) {
@@ -86,6 +87,7 @@ export async function onRequestGet(context) {
   ]);
 
   const body = {
+    seller_report_utc: await funnel(kv),
     service: "cipherhouse-x402-classifier",
     visits_human: visitsHuman,
     visits_bot: visitsBot,

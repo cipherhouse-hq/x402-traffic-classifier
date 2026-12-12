@@ -1,3 +1,4 @@
+import { track } from "../../src/report-metrics.mjs";
 import { classifyTraffic, incrementCounter, isPreviewHost } from "../_middleware.js";
 
 export async function onRequestPost(context) {
@@ -7,7 +8,7 @@ export async function onRequestPost(context) {
   if (!isPreviewHost(request) && env && env.METRICS_KV) {
     const { isBot } = classifyTraffic(request);
     const key = isBot ? "lookup_bot" : "lookup_human";
-    const op = incrementCounter(env.METRICS_KV, key);
+    const op = Promise.all([incrementCounter(env.METRICS_KV, key), track(context, "lookup")]);
     if (typeof context.waitUntil === "function") {
       context.waitUntil(op);
     } else {

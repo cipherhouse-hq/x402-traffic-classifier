@@ -983,6 +983,7 @@ def resolve_operator_test_links(
     )
     return {
         "matches": matches,
+        "incoming": payer_funders_map,
         "scope_sellers": len(qualifying_sellers),
         "scope_payers": len(scope_payers),
         "excluded_high_nonce": high_nonce_count,
