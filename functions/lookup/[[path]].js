@@ -183,7 +183,8 @@ function renderNotFoundHtml(rawSegment) {
 
 function replaceById(html, id, replacementInnerHtml) {
   const re = new RegExp(`(<([a-z0-9]+)\\b[^>]*\\bid="${id}"[^>]*>)([\\s\\S]*?)(</\\2>)`, "i");
-  return html.replace(re, `$1${replacementInnerHtml}$4`);
+  // A dollar amount in a replacement string would be interpreted as a capture.
+  return html.replace(re, (_, open, tag, content, close) => open + replacementInnerHtml + close);
 }
 
 function unhideById(html, id) {

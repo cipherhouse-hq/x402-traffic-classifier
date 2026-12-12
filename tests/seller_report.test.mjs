@@ -65,3 +65,29 @@ test("source, UTC zero days, separate traffic, no request identifiers",async()=>
     assert.deepEqual(rows.at(-1)[k],{bot:1,human:1});
   assert.doesNotMatch(JSON.stringify(keys),/Mozilla|Chrome|192\.0|agent|address/i);
 });
+
+test("format sample dollars literally during server rendering", async () => {
+  const { buildLookupHtml } = await import("../functions/lookup/[[path]].js");
+  const html = buildLookupHtml('<span id="sampledKpiUsdc"></span>', {
+    payTo: address, origin: base, sellersPayload: {meta:{}, sellers:[{pay_to:address, usdc_volume:4.86}]}
+  });
+  assert.equal(html, '<span id="sampledKpiUsdc">$4.86</span>');
+});
+
+test("isolated preview endpoints count the funnel and never write production", async () => {
+  const {onRequestPost:lookup} = await import("../functions/api/lookup-event.js");
+  const {onRequestGet:metrics} = await import("../functions/api/metrics.js");
+  const keys = [], pending = [];
+  const env = {
+    METRICS_KV:{get:async()=>null,put:()=>assert.fail("production write")},
+    REPORT_PREVIEW_KV:{put:(name,v,{metadata})=>keys.push({name,metadata}),list:()=>({keys,list_complete:true})}
+  };
+  const context = event => ({request:new Request(base+"/api/seller-report?src=preview&address="+address+"&event="+event),
+    env,waitUntil:p=>pending.push(p)});
+  await lookup(context("lookup"));
+  for (const e of ["view","start","simulate&fail=1","simulate"]) await onRequestPost(context(e));
+  await Promise.all(pending);
+  const body = await (await metrics(context("metrics"))).json();
+  const row = body.seller_report_utc.filter(r=>r.src==="preview").at(-1);
+  assert.deepEqual([row.lookup.bot,row.report_view.bot,row.pay_started.bot,row.paid.bot],[1,1,1,1]);
+});

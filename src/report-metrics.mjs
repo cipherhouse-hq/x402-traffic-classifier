@@ -11,8 +11,8 @@ export function source(url) {
 
 export async function track(ctx, stage) {
   const {request, env} = ctx;
-  const kv = env.METRICS_KV;
-  if (!kv || isPreviewHost(request) || !stages.includes(stage)) return;
+  const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : env.METRICS_KV;
+  if (!kv || !stages.includes(stage)) return;
   const kind = classifyTraffic(request).isBot ? "bot" : "human";
   // Unique keys tolerate simultaneous events. Metadata keeps reads to one list per page.
   const metadata = {date: day(Date.now()), src: source(request.url), stage, kind};

@@ -87,7 +87,7 @@ export async function onRequestGet(context) {
   ]);
 
   const body = {
-    seller_report_utc: await funnel(kv),
+    seller_report_utc: await funnel(preview ? env?.REPORT_PREVIEW_KV : kv),
     service: "cipherhouse-x402-classifier",
     visits_human: visitsHuman,
     visits_bot: visitsBot,

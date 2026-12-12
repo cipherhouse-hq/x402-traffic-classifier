@@ -5,7 +5,9 @@ export async function onRequestPost(context) {
   const { request, env } = context;
 
   // Never store looked-up addresses; count only human vs bot lookup requests on production.
-  if (!isPreviewHost(request) && env && env.METRICS_KV) {
+  if (isPreviewHost(request) && env?.REPORT_PREVIEW_KV) {
+    await track(context, "lookup");
+  } else if (!isPreviewHost(request) && env && env.METRICS_KV) {
     const { isBot } = classifyTraffic(request);
     const key = isBot ? "lookup_bot" : "lookup_human";
     const op = Promise.all([incrementCounter(env.METRICS_KV, key), track(context, "lookup")]);

@@ -19,7 +19,7 @@ export async function onRequestPost(ctx) {
   if (event === "start") {
     ctx.waitUntil(track(ctx, "pay_started"));
     headers["PAYMENT-REQUIRED"] = btoa(JSON.stringify({
-      x402Version: 2, resource: {url: url.origin + "/report?address=" + address}, accepts: [terms], preview: true
+      x402Version: 2, resource: {url: url.origin + "/report?address=" + address}, accepts: [{...terms, scheme: "mock-exact"}], preview: true
     }));
     return reply(offer(report, "waiting"), 402);
   }
