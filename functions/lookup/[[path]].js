@@ -258,7 +258,11 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
     html = replaceById(html, "sampledKpiPayersSub", esc(`${fmtInt(seller.classified_payers)} classified`));
     html = replaceById(html, "sampledKpiSettlements", esc(fmtInt(seller.settlements)));
     html = replaceById(html, "sampledKpiUsdc", esc(fmtUsd(seller.usdc_volume)));
-    html = replaceById(html, "sampledKpiTopShare", esc(fmtPct(seller.top_payer_share)));
+    const topShareText =
+      Number(seller.settlements || 0) > 0 && seller.top_payer_settlements != null
+        ? formatShareRoundHalfUp(seller.top_payer_settlements, seller.settlements)
+        : fmtPct(seller.top_payer_share);
+    html = replaceById(html, "sampledKpiTopShare", esc(topShareText));
 
     if (seller.top_payer) {
       html = replaceById(

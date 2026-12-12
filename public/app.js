@@ -24,6 +24,12 @@
 
   const fmtInt = (n) => Number(n || 0).toLocaleString("en-US");
   const fmtPct = (v, digits = 1) => `${(Number(v || 0) * 100).toFixed(digits)}%`;
+  const fmtShareRoundHalfUp = (count, total) => {
+    const c = Math.max(0, Math.trunc(Number(count || 0)));
+    const t = Math.max(0, Math.trunc(Number(total || 0)));
+    if (t <= 0) return "0.0%";
+    return `${(Math.floor((c * 1000 + Math.floor(t / 2)) / t) / 10).toFixed(1)}%`;
+  };
   const fmtUsd = (n) => {
     const v = Number(n || 0);
     if (v >= 1000) return `$${v.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
@@ -904,8 +910,12 @@
           const topPayerShare = Number(
             seller && seller.top_payer_share != null ? seller.top_payer_share : r.top_payer_share ?? 0
           );
+          const topPayerPctStr =
+            seller && Number(seller.settlements || 0) > 0 && seller.top_payer_settlements != null
+              ? fmtShareRoundHalfUp(seller.top_payer_settlements, seller.settlements)
+              : fmtPct(topPayerShare);
           const topPayerHtml = topPayerAddr
-            ? `<div class="top-payer-pct">${fmtPct(topPayerShare)}</div>
+            ? `<div class="top-payer-pct">${topPayerPctStr}</div>
                <div class="top-payer-addr mono"><a href="https://basescan.org/address/${esc(topPayerAddr)}" target="_blank" rel="noopener noreferrer" aria-label="View top payer ${esc(topPayerAddr)} on BaseScan" title="${esc(topPayerAddr)}">${shortAddr(topPayerAddr)}</a></div>`
             : "—";
           return `<tr>

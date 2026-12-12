@@ -282,7 +282,12 @@ function renderSampledFromSeller(normAddr, sellersIdx) {
   if (sampledKpiPayersSub) sampledKpiPayersSub.textContent = `${fmtInt(seller.classified_payers)} classified`;
   if (sampledKpiSettlements) sampledKpiSettlements.textContent = fmtInt(seller.settlements);
   if (sampledKpiUsdc) sampledKpiUsdc.textContent = fmtUsd(seller.usdc_volume);
-  if (sampledKpiTopShare) sampledKpiTopShare.textContent = fmtPct(seller.top_payer_share);
+  if (sampledKpiTopShare) {
+    sampledKpiTopShare.textContent =
+      Number(seller.settlements || 0) > 0 && seller.top_payer_settlements != null
+        ? formatShareRoundHalfUp(seller.top_payer_settlements, seller.settlements)
+        : fmtPct(seller.top_payer_share);
+  }
   if (sampledKpiTopPayer) {
     if (seller.top_payer) {
       sampledKpiTopPayer.innerHTML = `<a href="https://basescan.org/address/${esc(seller.top_payer)}" target="_blank" rel="noopener noreferrer" class="mono">${esc(shortAddr(seller.top_payer))}</a> (${esc(fmtInt(seller.top_payer_settlements))} txs)`;
@@ -341,7 +346,10 @@ function seedLoadingFromRanking(normAddr, sellersIdx) {
     partialLblPayers.textContent = "Sampled payers";
     partialPayers.textContent = fmtInt(seller.distinct_payers);
     partialSubPayers.textContent = `from the ${dateLabel} ranking`;
-    partialTopShare.textContent = fmtPct(seller.top_payer_share);
+    partialTopShare.textContent =
+      Number(seller.settlements || 0) > 0 && seller.top_payer_settlements != null
+        ? formatShareRoundHalfUp(seller.top_payer_settlements, seller.settlements)
+        : fmtPct(seller.top_payer_share);
     partialSubTop.textContent = seller.top_payer ? `${shortAddr(seller.top_payer)} (ranking)` : `from the ${dateLabel} ranking`;
   } else {
     rankingSeedBar.hidden = true;
@@ -376,7 +384,10 @@ function renderResults(res) {
   kpiUsdc.textContent = fmtUsd(res.usdc_total);
   kpiPayers.textContent = fmtInt(res.unique_payers);
   kpiPayersSub.textContent = `${fmtInt(res.classified_payers)} classified`;
-  kpiTopShare.textContent = fmtPct(res.top_payer_share);
+  kpiTopShare.textContent =
+    Number(res.settlements_count || 0) > 0 && res.top_payer_settlements != null
+      ? formatShareRoundHalfUp(res.top_payer_settlements, res.settlements_count)
+      : fmtPct(res.top_payer_share);
 
   if (res.top_payer) {
     const shortTop = shortAddr(res.top_payer);

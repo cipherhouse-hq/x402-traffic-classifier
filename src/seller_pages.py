@@ -718,6 +718,12 @@ def render_seller_page_html(
     returning_share = float(seller.get("returning_payers_share") or 0.0)
     settlements = int(seller.get("settlements") or 0)
     classified_settlements = int(seller.get("classified_settlements") or 0)
+    top_payer_settlements = int(seller.get("top_payer_settlements") or 0)
+    top_payer_sub = (
+        f' · top payer <span id="sellerTopPayerShare">{fmt_pct_round_half_up(top_payer_settlements, settlements, 1)}</span>'
+        if seller.get("top_payer") and settlements > 0
+        else ""
+    )
     usdc_volume = float(seller.get("usdc_volume") or 0.0)
     facilitators = ", ".join(seller.get("facilitators") or []) or "Registered x402 facilitators"
     first_seen = str(seller.get("first_seen") or "")[:10]
@@ -896,7 +902,7 @@ def render_seller_page_html(
         <div class="stat-cell">
           <div class="stat-label">Settlements in window</div>
           <div class="stat-line"><span class="stat-value">{fmt_int(settlements)}</span></div>
-          <div class="stat-sub">{fmt_int(classified_settlements)} classified</div>
+          <div class="stat-sub">{fmt_int(classified_settlements)} classified{top_payer_sub}</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">USDC volume</div>

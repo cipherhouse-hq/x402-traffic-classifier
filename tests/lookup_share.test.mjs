@@ -356,3 +356,76 @@ test("every class share on /seller/<payTo>/ page table and bar equals the share 
     }
   }
 });
+
+test("top-payer share on /lookup/<payTo>/ 30-day sample equals top_payer_settlements / settlements (round half up) for all 25 sellers", async () => {
+  const sellersPayload = JSON.parse(fs.readFileSync(path.join(root, "public", "data", "sellers.json"), "utf8"));
+  const sellers = sellersPayload.sellers || [];
+  assert.equal(sellers.length, 25);
+  const assets = createMockAssets();
+
+  for (const s of sellers) {
+    const payTo = String(s.pay_to || "").toLowerCase();
+    const total = Number(s.settlements || 0);
+    const top = Number(s.top_payer_settlements || 0);
+    const tenths = total > 0 ? Math.floor((top * 1000 + Math.floor(total / 2)) / total) : 0;
+    const expected = `${(tenths / 10).toFixed(1)}%`;
+
+    const resp = await lookupRoute({
+      request: new Request(`https://preview-lookup-share.cipherhouse-x402-classifier.pages.dev/lookup/${payTo}/`),
+      env: { ASSETS: assets },
+      params: { path: [payTo] },
+      next: async () => new Response("fallback"),
+    });
+    assert.equal(resp.status, 200);
+    const html = await resp.text();
+    const m = html.match(/id="sampledKpiTopShare">([^<]+)</);
+    assert.ok(m, `sampledKpiTopShare missing for ${payTo}`);
+    assert.equal(m[1], expected, `${payTo} top_payer_share: ${m[1]} !== ${expected} (${top}/${total})`);
+  }
+});
+
+function loadInlineShareFormatter(file) {
+  const src = fs.readFileSync(path.join(root, "public", file), "utf8");
+  const m = src.match(/const fmtShareRoundHalfUp = (\([^)]*\) => \{[\s\S]*?\n  \});/);
+  assert.ok(m, `fmtShareRoundHalfUp not found in ${file}`);
+  return new Function(`return ${m[1]};`)();
+}
+
+test("top-payer share is identical on /sellers/, homepage, /seller/<payTo>/ and /lookup/<payTo>/ for all 25 sellers", async () => {
+  const sellersPayload = JSON.parse(fs.readFileSync(path.join(root, "public", "data", "sellers.json"), "utf8"));
+  const sellers = sellersPayload.sellers || [];
+  assert.equal(sellers.length, 25);
+  const assets = createMockAssets();
+  const sellersFmt = loadInlineShareFormatter("sellers.js");
+  const appFmt = loadInlineShareFormatter("app.js");
+
+  const sellersJs = fs.readFileSync(path.join(root, "public", "sellers.js"), "utf8");
+  assert.match(sellersJs, /fmtShareRoundHalfUp\(topPayerSettlements, Number\(s\.settlements \|\| 0\), 1\)/);
+  const appJs = fs.readFileSync(path.join(root, "public", "app.js"), "utf8");
+  assert.match(appJs, /fmtShareRoundHalfUp\(seller\.top_payer_settlements, seller\.settlements\)/);
+
+  for (const s of sellers) {
+    const payTo = String(s.pay_to || "").toLowerCase();
+    const total = Number(s.settlements || 0);
+    const top = Number(s.top_payer_settlements || 0);
+    const tenths = Math.floor((top * 1000 + Math.floor(total / 2)) / total);
+    const expected = `${(tenths / 10).toFixed(1)}%`;
+
+    assert.equal(sellersFmt(top, total, 1), expected, `/sellers/ ${payTo}`);
+    assert.equal(appFmt(top, total), expected, `homepage ${payTo}`);
+
+    const sellerHtml = fs.readFileSync(path.join(root, "public", "seller", payTo, "index.html"), "utf8");
+    const sm = sellerHtml.match(/id="sellerTopPayerShare">([^<]+)</);
+    assert.ok(sm, `sellerTopPayerShare missing for ${payTo}`);
+    assert.equal(sm[1], expected, `/seller/ ${payTo}`);
+
+    const resp = await lookupRoute({
+      request: new Request(`https://preview-lookup-share.cipherhouse-x402-classifier.pages.dev/lookup/${payTo}/`),
+      env: { ASSETS: assets },
+      params: { path: [payTo] },
+      next: async () => new Response("fallback"),
+    });
+    const lm = (await resp.text()).match(/id="sampledKpiTopShare">([^<]+)</);
+    assert.equal(lm && lm[1], expected, `/lookup/ ${payTo}`);
+  }
+});
