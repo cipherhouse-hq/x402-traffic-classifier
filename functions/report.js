@@ -14,12 +14,45 @@ const num = n => n.toLocaleString("en-US");
 const dateLabel = date => new Date(date).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
 const heads = names => "<thead><tr>" + names.map(n => '<th scope="col">'+n+'</th>').join("") + "</tr></thead>";
 
+export function agentTrend(rows) {
+  const block = days => ({
+    n: sum(days.map(r => r.n)),
+    agents: sum(days.map(r => r.agent)),
+  });
+  const first = block(rows.slice(0, 7));
+  const last = block(rows.slice(-7));
+  // Keep the comparison periods independent and include zero-payment days.
+  if (rows.length < 14 || first.n < 10 || last.n < 10) {
+    return `Too few sampled payments to show a trend over these ${rows.length} days.`;
+  }
+  // Compare fractions before rounding, including an exact ten-point change.
+  const difference = Math.abs(last.agents * first.n - first.agents * last.n);
+  if (10 * difference < first.n * last.n) {
+    return "The agent share stayed about the same in the first and last seven days.";
+  }
+  return `The agent share went from ${pct(first.agents,first.n)} in the first seven days to ${pct(last.agents,last.n)} in the last seven days.`;
+}
+
 function finding(rows, total) {
-  const agents = r => 100*r.agent/r.n;
-  const start = agents(rows[0]), end = agents(rows.at(-1));
-  const change = Math.abs(end-start)<2 ? "The agent share changed by less than two percentage points between the first and last days." :
-    `The agent share went from ${start.toFixed(1)}% on ${dateLabel(rows[0].date)} to ${end.toFixed(1)}% on ${dateLabel(rows.at(-1).date)}.`;
-  return `Over ${rows.length} days, ${pct(sum(rows.map(r=>r.human)),total)} of ${num(total)} sampled payments came from payers that look human. ${change}`;
+  return `Of the ${num(total)} sampled payments, ${pct(sum(rows.map(r=>r.human)),total)} came from payers that look human. ${agentTrend(rows)}`;
+}
+
+function edgeLabels(last) {
+  // Anchor leaders at the final band's midpoint. Reserve vertical space for
+  // absent and narrow classes without pointing at a different class.
+  let top = 0, previous = -8;
+  const labels = classes.map(([key,name,color], index) => {
+    const height = last.n ? 100 * last[key] / last.n : 0;
+    const mid = top + height / 2;
+    top += height;
+    const y = Math.min(93 - 15 * (classes.length - index - 1), Math.max(previous + 15, mid));
+    previous = y;
+    const ink = {agent:"agent-ink",optest:"optest-ink","insuff-fill":"insuff-ink"}[color] || color;
+    const leader = height ? `<line x1="0" y1="${mid}" x2="24" y2="${y}" stroke="var(--${ink})" vector-effect="non-scaling-stroke"/>` : "";
+    const text = `<span style="top:${y}%;color:var(--${ink})"><i class="${key}" style="background-color:var(--${color})"></i>${name}</span>`;
+    return {leader,text};
+  });
+  return `<div class="labels"><svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">${labels.map(l=>l.leader).join("")}</svg>${labels.map(l=>l.text).join("")}</div>`;
 }
 
 function charts(rows) {
@@ -31,7 +64,9 @@ function charts(rows) {
   for (let i = 0; i < rows.length;) {
     if (!rows[i].n) { i++; continue; }
     const start = i;
-    while (i < rows.length && rows[i].n) i++;
+    const sparse = rows[i].n < 3;
+    while (i < rows.length && rows[i].n && (rows[i].n < 3) === sparse) i++;
+    areas += sparse ? '<g opacity="0.28">' : "<g>";
     const run = rows.slice(start, i);
     const offsets = run.map(() => 0);
     const edge = values => [
@@ -44,6 +79,7 @@ function charts(rows) {
       const fill = key === "insufficient_data" ? "url(#hatch)" : "var(--" + color + ")";
       areas += `<polygon points="${points}" fill="${fill}"/>`;
     }
+    areas += "</g>";
   }
   rows.forEach((r,i) => {
     if (!r.n) return;
@@ -51,14 +87,12 @@ function charts(rows) {
     const height = r.n*84/max;
     bars += `<rect x="${x+dx*.1}" y="${84-height}" width="${dx*.8}" height="${height}" fill="var(--human)"/>`;
   });
-  const labels = classes.map(([key,name,color]) =>
-    `<span><i class="${key}" style="background-color:var(--${color})"></i>${name}</span>`).join("");
   return `<section class="plots"><h2>Daily payer mix</h2>
-  <p>Each band shows a class’s share of that day’s payments. Gaps mark days with no sampled payments.</p>
+  <p>Bands show daily payment shares. Faded bands mark one or two sampled payments, and gaps mark none.</p>
   <div class="plot"><div class="graph"><div class="scale"><span>100%</span><span>50%</span><span>0%</span></div>
   <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix">
   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--insuff-fill)"/><path d="M0 7L7 0" stroke="var(--insuff-stripe)" stroke-width="1.5"/></pattern></defs>
-  ${areas}</svg><div class="ticks">${ticks}</div></div><div class="labels">${labels}</div></div>
+  ${areas}</svg><div class="ticks">${ticks}</div></div>${edgeLabels(rows.at(-1))}</div>
   <h2>Daily payments</h2><p>The busiest day was ${dateLabel(rows.find(r=>r.n===max).date)}, with ${num(max)} sampled payments.</p>
   <div class="plot"><div class="graph bars"><div class="scale"><span>${num(max)}</span><span>0</span></div>
   <svg viewBox="0 0 840 84" preserveAspectRatio="none" role="img" aria-label="Daily payment counts, listed in the appendix">${bars}</svg>

@@ -13,16 +13,19 @@
 .statement .metadata {padding:4px 0 16px;border-bottom:1px solid var(--hairline-strong)}
 .statement .answer {font-size:var(--t-lg);line-height:1.35;margin:20px 0 28px;max-width:78ch}
 .statement #short {display:none}
-.statement .plot {display:grid;grid-template-columns:1fr 148px;gap:16px;margin:16px 0 24px 48px}
+.statement .plot {display:grid;grid-template-columns:1fr 148px;gap:0;margin:16px 0 24px 48px}
 .graph {position:relative;min-width:0}
 .graph svg {display:block;width:100%;height:200px;border-block:1px solid var(--hairline-strong)}
 .bars svg {height:84px}
 .scale,.ticks,.labels {font-size:var(--t-xs);color:var(--ink-muted)}
-.scale,.labels {display:flex;flex-direction:column;justify-content:space-between;padding-bottom:24px}
+.scale {display:flex;flex-direction:column;justify-content:space-between;padding-bottom:24px}
 .scale {position:absolute;inset:0 calc(100% + 8px) 0 auto}
 .ticks {height:24px;position:relative}
 .ticks span {position:absolute;top:4px;white-space:nowrap}
-.labels {color:var(--ink);font-size:var(--t-sm)}
+.labels {position:relative;align-self:stretch;margin-bottom:24px;font-size:var(--t-sm)}
+.labels svg {position:absolute;inset:0;width:24px;height:100%;overflow:visible}
+.labels span {position:absolute;left:30px;transform:translateY(-50%);white-space:nowrap}
+.statement .labels i {display:none}
 .statement i {width:12px;height:12px;display:inline-block;margin-right:8px;vertical-align:-1px}
 .insufficient_data,.statement .not_traced {background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--insuff-stripe) 4px 5px)}
 .fund {display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
@@ -42,7 +45,10 @@
   .statement #short {display:inline}
   .statement .answer {font-size:18px}
   .statement .plot {display:block;margin-left:40px}
-  .labels {flex-flow:row wrap;justify-content:start;gap:8px 16px;padding:8px 0 0;margin-left:-40px}
+  .labels {display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 0 -40px}
+  .labels svg {display:none}
+  .labels span {position:static;transform:none;color:var(--ink)!important}
+  .statement .labels i {display:inline-block}
   .fund {grid-template-columns:100%;gap:12px}
   .statement .scroll {box-shadow:inset -12px 0 12px -12px var(--ink-muted)}
   .statement .scroll th:first-child {position:sticky;left:0;background:var(--bg);padding-right:12px}
@@ -60,7 +66,8 @@
   .statement h1 {font-size:17pt}
   .statement h2 {font-size:12pt}
   .statement section p,.statement .metadata,.statement table,.labels,.ticks,.scale {font-size:9pt}
-  .statement .plot {grid-template-columns:1fr 116px;margin:8px 0 12px 40px}
+  .statement .plot {grid-template-columns:1fr 136px;margin:8px 0 12px 40px}
+  .labels span {color:var(--ink)!important}
   .graph svg {height:140px}
   .bars svg {height:60px}
   .statement section:not(.plots) {margin-top:12px;padding-top:12px}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { verifyReceipt, terms, simulate, previewToken } from "../src/report-payment.mjs";
 import { track, funnel, source } from "../src/report-metrics.mjs";
 import { offer, reportId, eligible } from "../src/report-offer.mjs";
-import { statement, onRequestGet } from "../functions/report.js";
+import { agentTrend, statement, onRequestGet } from "../functions/report.js";
 import { onRequestPost } from "../functions/api/seller-report.js";
 import snapshot from "../data/seller_reports.json" with {type:"json"};
 
@@ -108,4 +108,35 @@ test("coverage uses payers, shares use payments, and the sample is explicit", ()
     assert.equal(output.includes('<table aria-label="Funding sources">'),bar);
     assert.ok(output.includes("Funding traced for " + checked + " of " + (checked+skipped)));
   }
+});
+
+function week(n, agent) {
+  return [{n,agent}, ...Array.from({length:6}, () => ({n:0,agent:0}))];
+}
+
+test("trend needs two independent weeks of at least ten payments each", () => {
+  for (const [first,last] of [[9,28],[28,9],[0,12]]) {
+    const rows = [...week(first,first), ...week(90,2), ...week(60,12), ...week(last,0)];
+    assert.equal(agentTrend(rows), "Too few sampled payments to show a trend over these 28 days.");
+  }
+  assert.match(agentTrend(week(30,25)), /Too few/);
+});
+
+test("trend compares payment-weighted shares at the ten-point boundary", () => {
+  const start = week(1,1);
+  start[6] = {n:9,agent:1};
+  assert.match(agentTrend([...start,...week(100,29)]), /stayed about the same/);
+  assert.match(agentTrend([...start,...week(100,30)]), /20\.0% in the first seven days to 30\.0%/);
+  assert.match(agentTrend([...start,...week(10,1)]), /20\.0% in the first seven days to 10\.0%/);
+});
+
+test("faded payment days keep their counts and edge leaders point only to present bands", () => {
+  const daily = Object.fromEntries([1,2,0,3].map((n,i)=>["2026-12-0"+(i+1),
+    {human:0,agent:n,script:0,operator_test:0,insufficient_data:0}]));
+  const html = statement(address,{...r,daily});
+  assert.match(html,/Faded bands mark one or two sampled payments/);
+  assert.equal((html.match(/<g opacity="0.28">/g)||[]).length,1);
+  assert.equal((html.match(/<g>/g)||[]).length,1);
+  assert.equal((html.match(/<line x1=/g)||[]).length,1);
+  assert.match(html,/2026-12-02<\/th><td>2<\/td>/);
 });
