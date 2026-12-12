@@ -1,32 +1,32 @@
 {
   "meta": {
     "brand": "CipherHouse",
-    "generated_at": "2026-12-11T03:23:23+00:00",
+    "generated_at": "2026-12-12T12:31:25+00:00",
     "network": "Base Mainnet",
     "chain_id": 8453,
     "usdc_contract": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-    "latest_block": 68840122,
+    "latest_block": 69438999,
     "observed_block_time_sec": 0.2,
     "timestamp_source": "block_header",
     "window_days": 30,
-    "start_date": "2026-11-12",
-    "end_date": "2026-12-11",
-    "windows_sampled": 58,
+    "start_date": "2026-11-13",
+    "end_date": "2026-12-12",
+    "windows_sampled": 59,
     "window_seconds": 500,
     "window_blocks": 2501,
-    "total_seconds_sampled": 29000,
-    "total_blocks_scanned": 145058,
-    "window_start_block": 56256126,
-    "window_total_blocks": 12583997,
-    "coverage_pct": 1.15,
+    "total_seconds_sampled": 29500,
+    "total_blocks_scanned": 147559,
+    "window_start_block": 56688123,
+    "window_total_blocks": 12750877,
+    "coverage_pct": 1.16,
     "sample_covered_utc_hours": 8,
     "hour_spread_threshold": 5,
     "hour_spread_formula": "distinct_utc_hours >= min(H, max(4, ceil(0.60 * H))) and payments >= 6 (where H = distinct UTC hours covered by the sample)",
-    "hour_spread_fired_payers": 863,
-    "dependent_call_fired_payers": 117,
-    "operator_test_scope": "Qualifying sellers with >= 5 distinct payers (88 sellers, 3859 payers checked)",
+    "hour_spread_fired_payers": 852,
+    "dependent_call_fired_payers": 119,
+    "operator_test_scope": "Qualifying sellers with >= 5 distinct payers (89 sellers, 3957 payers checked)",
     "min_payments_for_classification": 3,
-    "raw_auth_logs_scanned": 94630,
+    "raw_auth_logs_scanned": 101020,
     "facilitator_registry_count": 31,
     "facilitator_address_count": 129,
     "facilitator_source": "Merit-Systems/x402scan (public GitHub registry)",
@@ -35,117 +35,102 @@
     "disclaimer": "Behavioral heuristic classification derived solely from public Base onchain data. Operator-test funding traces are checked first for qualifying sellers (>= 5 payers). Remaining payers with <= 2 sampled payments are labeled insufficient_data and excluded from classified shares. Labels estimate wallet operating patterns and do NOT identify real-world entities."
   },
   "totals": {
-    "unique_payers": 4286,
-    "total_payments": 83553,
-    "total_usdc_volume": 6532.2635,
-    "classified_payers": 2661,
-    "classified_payments": 81708,
-    "classified_usdc_volume": 5858.1776,
+    "unique_payers": 4396,
+    "total_payments": 89868,
+    "total_usdc_volume": 6868.8293,
+    "classified_payers": 2771,
+    "classified_payments": 88027,
+    "classified_usdc_volume": 5968.0288,
     "classes": {
       "operator_test": {
-        "payers": 950,
-        "payers_share": 0.357,
-        "payments": 39022,
-        "payments_share": 0.4776,
-        "usdc_volume": 729.5034,
-        "volume_share": 0.1245,
+        "payers": 962,
+        "payers_share": 0.3472,
+        "payments": 43797,
+        "payments_share": 0.4975,
+        "usdc_volume": 792.6639,
+        "volume_share": 0.1328,
         "avg_confidence": 0.9
       },
       "human": {
         "payers": 16,
-        "payers_share": 0.006,
-        "payments": 78,
-        "payments_share": 0.001,
-        "usdc_volume": 614.4891,
-        "volume_share": 0.1049,
-        "avg_confidence": 0.5
+        "payers_share": 0.0058,
+        "payments": 81,
+        "payments_share": 0.0009,
+        "usdc_volume": 634.7971,
+        "volume_share": 0.1064,
+        "avg_confidence": 0.51
       },
       "agent": {
-        "payers": 393,
-        "payers_share": 0.1477,
-        "payments": 6584,
-        "payments_share": 0.0806,
-        "usdc_volume": 447.2936,
-        "volume_share": 0.0764,
-        "avg_confidence": 0.52
+        "payers": 396,
+        "payers_share": 0.1429,
+        "payments": 6776,
+        "payments_share": 0.077,
+        "usdc_volume": 442.5437,
+        "volume_share": 0.0742,
+        "avg_confidence": 0.51
       },
       "script": {
-        "payers": 1302,
-        "payers_share": 0.4893,
-        "payments": 36024,
-        "payments_share": 0.4409,
-        "usdc_volume": 4066.8915,
-        "volume_share": 0.6942,
+        "payers": 1397,
+        "payers_share": 0.5042,
+        "payments": 37373,
+        "payments_share": 0.4246,
+        "usdc_volume": 4098.024,
+        "volume_share": 0.6867,
         "avg_confidence": 0.64
       },
       "insufficient_data": {
         "payers": 1625,
-        "payers_share": 0.3791,
-        "payments": 1845,
-        "payments_share": 0.0221,
-        "usdc_volume": 674.0859,
-        "volume_share": 0.1032,
+        "payers_share": 0.3697,
+        "payments": 1841,
+        "payments_share": 0.0205,
+        "usdc_volume": 900.8006,
+        "volume_share": 0.1311,
         "avg_confidence": 0.0
       }
     }
   },
   "daily_trend": [
     {
-      "date": "2026-11-12",
-      "operator_test_payments": 43,
-      "human_payments": 2,
-      "agent_payments": 121,
-      "script_payments": 478,
-      "insufficient_data_payments": 60,
-      "operator_test_volume": 0.355,
-      "human_volume": 25.6402,
-      "agent_volume": 12.5867,
-      "script_volume": 33.357,
-      "insufficient_data_volume": 3.3823,
-      "total_payments": 704,
-      "total_volume": 75.3212
-    },
-    {
       "date": "2026-11-13",
       "operator_test_payments": 1345,
       "human_payments": 1,
       "agent_payments": 104,
-      "script_payments": 595,
-      "insufficient_data_payments": 81,
+      "script_payments": 591,
+      "insufficient_data_payments": 85,
       "operator_test_volume": 26.123,
       "human_volume": 24.2723,
-      "agent_volume": 1.985,
-      "script_volume": 35.3237,
-      "insufficient_data_volume": 6.618,
+      "agent_volume": 1.957,
+      "script_volume": 35.3197,
+      "insufficient_data_volume": 6.65,
       "total_payments": 2126,
       "total_volume": 94.322
     },
     {
       "date": "2026-11-14",
       "operator_test_payments": 1468,
-      "human_payments": 1,
-      "agent_payments": 138,
-      "script_payments": 673,
-      "insufficient_data_payments": 41,
+      "human_payments": 2,
+      "agent_payments": 145,
+      "script_payments": 664,
+      "insufficient_data_payments": 42,
       "operator_test_volume": 22.844,
-      "human_volume": 25.5895,
-      "agent_volume": 38.3958,
-      "script_volume": 97.0382,
-      "insufficient_data_volume": 11.314,
+      "human_volume": 25.5905,
+      "agent_volume": 38.4598,
+      "script_volume": 96.9443,
+      "insufficient_data_volume": 11.343,
       "total_payments": 2321,
       "total_volume": 195.1815
     },
     {
       "date": "2026-11-15",
-      "operator_test_payments": 1001,
+      "operator_test_payments": 1016,
       "human_payments": 0,
-      "agent_payments": 67,
-      "script_payments": 614,
+      "agent_payments": 71,
+      "script_payments": 595,
       "insufficient_data_payments": 37,
-      "operator_test_volume": 16.4083,
+      "operator_test_volume": 16.7083,
       "human_volume": 0.0,
-      "agent_volume": 1.1166,
-      "script_volume": 16.2181,
+      "agent_volume": 1.1496,
+      "script_volume": 15.8851,
       "insufficient_data_volume": 18.9245,
       "total_payments": 1719,
       "total_volume": 52.6675
@@ -153,60 +138,60 @@
     {
       "date": "2026-11-16",
       "operator_test_payments": 4872,
-      "human_payments": 1,
-      "agent_payments": 100,
-      "script_payments": 808,
-      "insufficient_data_payments": 43,
+      "human_payments": 0,
+      "agent_payments": 104,
+      "script_payments": 804,
+      "insufficient_data_payments": 44,
       "operator_test_volume": 96.3205,
-      "human_volume": 0.01,
-      "agent_volume": 1.9108,
-      "script_volume": 16.2936,
-      "insufficient_data_volume": 2.997,
+      "human_volume": 0.0,
+      "agent_volume": 1.9464,
+      "script_volume": 16.258,
+      "insufficient_data_volume": 3.007,
       "total_payments": 5824,
       "total_volume": 117.5319
     },
     {
       "date": "2026-11-17",
-      "operator_test_payments": 772,
+      "operator_test_payments": 777,
       "human_payments": 2,
-      "agent_payments": 100,
-      "script_payments": 753,
+      "agent_payments": 102,
+      "script_payments": 746,
       "insufficient_data_payments": 71,
-      "operator_test_volume": 14.701,
+      "operator_test_volume": 14.801,
       "human_volume": 18.108,
-      "agent_volume": 2.0879,
-      "script_volume": 22.2487,
+      "agent_volume": 2.1179,
+      "script_volume": 22.1187,
       "insufficient_data_volume": 40.201,
       "total_payments": 1698,
       "total_volume": 97.3466
     },
     {
       "date": "2026-11-18",
-      "operator_test_payments": 379,
+      "operator_test_payments": 380,
       "human_payments": 1,
-      "agent_payments": 154,
-      "script_payments": 859,
+      "agent_payments": 156,
+      "script_payments": 856,
       "insufficient_data_payments": 58,
-      "operator_test_volume": 6.8729,
+      "operator_test_volume": 6.8929,
       "human_volume": 27.2742,
       "agent_volume": 26.4373,
-      "script_volume": 26.5016,
+      "script_volume": 26.4816,
       "insufficient_data_volume": 1.693,
       "total_payments": 1451,
       "total_volume": 88.779
     },
     {
       "date": "2026-11-19",
-      "operator_test_payments": 851,
+      "operator_test_payments": 865,
       "human_payments": 3,
-      "agent_payments": 287,
-      "script_payments": 1538,
-      "insufficient_data_payments": 94,
-      "operator_test_volume": 36.6339,
+      "agent_payments": 284,
+      "script_payments": 1524,
+      "insufficient_data_payments": 97,
+      "operator_test_volume": 36.9139,
       "human_volume": 59.3987,
-      "agent_volume": 28.3968,
-      "script_volume": 44.7257,
-      "insufficient_data_volume": 34.7743,
+      "agent_volume": 28.3358,
+      "script_volume": 44.4658,
+      "insufficient_data_volume": 34.8154,
       "total_payments": 2773,
       "total_volume": 203.9293
     },
@@ -214,28 +199,28 @@
       "date": "2026-11-20",
       "operator_test_payments": 923,
       "human_payments": 6,
-      "agent_payments": 380,
-      "script_payments": 1240,
+      "agent_payments": 382,
+      "script_payments": 1238,
       "insufficient_data_payments": 77,
       "operator_test_volume": 18.5935,
       "human_volume": 51.6133,
-      "agent_volume": 64.2712,
-      "script_volume": 3130.9711,
+      "agent_volume": 64.2762,
+      "script_volume": 3130.9661,
       "insufficient_data_volume": 26.1805,
       "total_payments": 2626,
       "total_volume": 3291.6296
     },
     {
       "date": "2026-11-21",
-      "operator_test_payments": 3077,
+      "operator_test_payments": 3085,
       "human_payments": 3,
-      "agent_payments": 266,
-      "script_payments": 1192,
+      "agent_payments": 265,
+      "script_payments": 1185,
       "insufficient_data_payments": 73,
-      "operator_test_volume": 50.236,
+      "operator_test_volume": 50.396,
       "human_volume": 9.4154,
-      "agent_volume": 31.5621,
-      "script_volume": 23.046,
+      "agent_volume": 31.5221,
+      "script_volume": 22.926,
       "insufficient_data_volume": 2.24,
       "total_payments": 4611,
       "total_volume": 116.4995
@@ -244,13 +229,13 @@
       "date": "2026-11-22",
       "operator_test_payments": 1567,
       "human_payments": 2,
-      "agent_payments": 177,
-      "script_payments": 780,
+      "agent_payments": 180,
+      "script_payments": 777,
       "insufficient_data_payments": 183,
       "operator_test_volume": 32.5962,
       "human_volume": 33.8847,
-      "agent_volume": 26.0641,
-      "script_volume": 22.5604,
+      "agent_volume": 26.1141,
+      "script_volume": 22.5104,
       "insufficient_data_volume": 11.4635,
       "total_payments": 2709,
       "total_volume": 126.5689
@@ -258,15 +243,15 @@
     {
       "date": "2026-11-23",
       "operator_test_payments": 3188,
-      "human_payments": 9,
-      "agent_payments": 241,
-      "script_payments": 1045,
-      "insufficient_data_payments": 58,
+      "human_payments": 8,
+      "agent_payments": 237,
+      "script_payments": 1049,
+      "insufficient_data_payments": 59,
       "operator_test_volume": 55.4655,
-      "human_volume": 12.1459,
-      "agent_volume": 25.091,
-      "script_volume": 26.8564,
-      "insufficient_data_volume": 2.949,
+      "human_volume": 12.1409,
+      "agent_volume": 25.021,
+      "script_volume": 26.9264,
+      "insufficient_data_volume": 2.954,
       "total_payments": 4541,
       "total_volume": 122.5078
     },
@@ -274,58 +259,58 @@
       "date": "2026-11-24",
       "operator_test_payments": 674,
       "human_payments": 2,
-      "agent_payments": 289,
-      "script_payments": 1478,
+      "agent_payments": 285,
+      "script_payments": 1482,
       "insufficient_data_payments": 131,
       "operator_test_volume": 11.9775,
       "human_volume": 11.4698,
-      "agent_volume": 29.2841,
-      "script_volume": 34.4492,
+      "agent_volume": 29.1791,
+      "script_volume": 34.5542,
       "insufficient_data_volume": 21.3834,
       "total_payments": 2574,
       "total_volume": 108.564
     },
     {
       "date": "2026-11-25",
-      "operator_test_payments": 2095,
+      "operator_test_payments": 2096,
       "human_payments": 1,
-      "agent_payments": 319,
-      "script_payments": 3372,
+      "agent_payments": 320,
+      "script_payments": 3370,
       "insufficient_data_payments": 76,
-      "operator_test_volume": 34.8765,
+      "operator_test_volume": 34.8965,
       "human_volume": 17.9804,
-      "agent_volume": 27.5366,
-      "script_volume": 42.1117,
+      "agent_volume": 27.7306,
+      "script_volume": 41.8977,
       "insufficient_data_volume": 4.8193,
       "total_payments": 5863,
       "total_volume": 127.3245
     },
     {
       "date": "2026-11-26",
-      "operator_test_payments": 2115,
+      "operator_test_payments": 2123,
       "human_payments": 2,
-      "agent_payments": 426,
-      "script_payments": 1589,
-      "insufficient_data_payments": 42,
-      "operator_test_volume": 35.2532,
+      "agent_payments": 450,
+      "script_payments": 1558,
+      "insufficient_data_payments": 41,
+      "operator_test_volume": 35.4132,
       "human_volume": 28.5879,
-      "agent_volume": 7.7316,
-      "script_volume": 47.1434,
-      "insufficient_data_volume": 316.3072,
+      "agent_volume": 8.1816,
+      "script_volume": 56.5334,
+      "insufficient_data_volume": 306.3072,
       "total_payments": 4174,
       "total_volume": 435.0233
     },
     {
       "date": "2026-11-27",
-      "operator_test_payments": 2259,
+      "operator_test_payments": 2270,
       "human_payments": 1,
-      "agent_payments": 281,
-      "script_payments": 1827,
+      "agent_payments": 287,
+      "script_payments": 1810,
       "insufficient_data_payments": 53,
-      "operator_test_volume": 37.126,
+      "operator_test_volume": 37.346,
       "human_volume": 19.8972,
-      "agent_volume": 13.1697,
-      "script_volume": 43.3061,
+      "agent_volume": 13.2497,
+      "script_volume": 43.0061,
       "insufficient_data_volume": 30.59,
       "total_payments": 4421,
       "total_volume": 144.089
@@ -334,14 +319,14 @@
       "date": "2026-11-28",
       "operator_test_payments": 503,
       "human_payments": 3,
-      "agent_payments": 306,
-      "script_payments": 1091,
-      "insufficient_data_payments": 45,
+      "agent_payments": 304,
+      "script_payments": 1092,
+      "insufficient_data_payments": 46,
       "operator_test_volume": 8.9865,
       "human_volume": 15.1113,
-      "agent_volume": 14.4271,
-      "script_volume": 32.0201,
-      "insufficient_data_volume": 63.317,
+      "agent_volume": 14.3971,
+      "script_volume": 20.0501,
+      "insufficient_data_volume": 75.317,
       "total_payments": 1948,
       "total_volume": 133.8621
     },
@@ -349,13 +334,13 @@
       "date": "2026-11-29",
       "operator_test_payments": 1275,
       "human_payments": 5,
-      "agent_payments": 104,
-      "script_payments": 1328,
+      "agent_payments": 102,
+      "script_payments": 1330,
       "insufficient_data_payments": 75,
       "operator_test_volume": 23.1795,
       "human_volume": 36.0104,
-      "agent_volume": 1.7242,
-      "script_volume": 22.6489,
+      "agent_volume": 1.6942,
+      "script_volume": 22.6789,
       "insufficient_data_volume": 3.2101,
       "total_payments": 2787,
       "total_volume": 86.7731
@@ -364,13 +349,13 @@
       "date": "2026-11-30",
       "operator_test_payments": 780,
       "human_payments": 5,
-      "agent_payments": 121,
-      "script_payments": 1168,
+      "agent_payments": 125,
+      "script_payments": 1164,
       "insufficient_data_payments": 45,
       "operator_test_volume": 14.2053,
       "human_volume": 17.057,
-      "agent_volume": 1.7108,
-      "script_volume": 31.6855,
+      "agent_volume": 1.7708,
+      "script_volume": 31.6255,
       "insufficient_data_volume": 2.023,
       "total_payments": 2119,
       "total_volume": 66.6816
@@ -379,14 +364,14 @@
       "date": "2026-12-01",
       "operator_test_payments": 119,
       "human_payments": 0,
-      "agent_payments": 116,
-      "script_payments": 1163,
-      "insufficient_data_payments": 38,
+      "agent_payments": 112,
+      "script_payments": 1166,
+      "insufficient_data_payments": 39,
       "operator_test_volume": 1.5925,
       "human_volume": 0.0,
-      "agent_volume": 2.404,
-      "script_volume": 37.4693,
-      "insufficient_data_volume": 11.958,
+      "agent_volume": 2.354,
+      "script_volume": 47.4993,
+      "insufficient_data_volume": 1.978,
       "total_payments": 1436,
       "total_volume": 53.4238
     },
@@ -394,13 +379,13 @@
       "date": "2026-12-02",
       "operator_test_payments": 1005,
       "human_payments": 3,
-      "agent_payments": 250,
-      "script_payments": 2111,
+      "agent_payments": 254,
+      "script_payments": 2107,
       "insufficient_data_payments": 50,
       "operator_test_volume": 23.299,
       "human_volume": 53.1019,
-      "agent_volume": 36.4767,
-      "script_volume": 36.2535,
+      "agent_volume": 36.5522,
+      "script_volume": 36.178,
       "insufficient_data_volume": 14.1257,
       "total_payments": 3419,
       "total_volume": 163.2568
@@ -409,13 +394,13 @@
       "date": "2026-12-03",
       "operator_test_payments": 734,
       "human_payments": 3,
-      "agent_payments": 233,
-      "script_payments": 1458,
+      "agent_payments": 241,
+      "script_payments": 1450,
       "insufficient_data_payments": 12,
       "operator_test_volume": 15.4603,
       "human_volume": 28.8125,
-      "agent_volume": 6.1671,
-      "script_volume": 22.2293,
+      "agent_volume": 6.3171,
+      "script_volume": 22.0793,
       "insufficient_data_volume": 7.687,
       "total_payments": 2440,
       "total_volume": 80.3562
@@ -423,30 +408,30 @@
     {
       "date": "2026-12-04",
       "operator_test_payments": 1026,
-      "human_payments": 4,
-      "agent_payments": 297,
-      "script_payments": 1924,
-      "insufficient_data_payments": 50,
+      "human_payments": 5,
+      "agent_payments": 299,
+      "script_payments": 1920,
+      "insufficient_data_payments": 51,
       "operator_test_volume": 20.0414,
-      "human_volume": 42.9658,
-      "agent_volume": 5.4822,
-      "script_volume": 47.6896,
-      "insufficient_data_volume": 0.338,
+      "human_volume": 42.9708,
+      "agent_volume": 5.2822,
+      "script_volume": 35.4696,
+      "insufficient_data_volume": 12.753,
       "total_payments": 3301,
       "total_volume": 116.517
     },
     {
       "date": "2026-12-05",
-      "operator_test_payments": 1970,
+      "operator_test_payments": 1971,
       "human_payments": 5,
-      "agent_payments": 548,
-      "script_payments": 1526,
-      "insufficient_data_payments": 30,
-      "operator_test_volume": 35.9339,
+      "agent_payments": 542,
+      "script_payments": 1533,
+      "insufficient_data_payments": 28,
+      "operator_test_volume": 35.9359,
       "human_volume": 24.1051,
-      "agent_volume": 12.8965,
-      "script_volume": 40.7542,
-      "insufficient_data_volume": 0.1195,
+      "agent_volume": 12.8065,
+      "script_volume": 40.8452,
+      "insufficient_data_volume": 0.1165,
       "total_payments": 4079,
       "total_volume": 113.8092
     },
@@ -454,14 +439,14 @@
       "date": "2026-12-06",
       "operator_test_payments": 1071,
       "human_payments": 7,
-      "agent_payments": 318,
-      "script_payments": 1271,
-      "insufficient_data_payments": 20,
+      "agent_payments": 313,
+      "script_payments": 1277,
+      "insufficient_data_payments": 19,
       "operator_test_volume": 18.8225,
       "human_volume": 9.1271,
-      "agent_volume": 6.1276,
-      "script_volume": 19.7601,
-      "insufficient_data_volume": 11.4323,
+      "agent_volume": 6.5036,
+      "script_volume": 19.3851,
+      "insufficient_data_volume": 11.4313,
       "total_payments": 2687,
       "total_volume": 65.2697
     },
@@ -469,29 +454,29 @@
       "date": "2026-12-07",
       "operator_test_payments": 1410,
       "human_payments": 2,
-      "agent_payments": 218,
-      "script_payments": 770,
+      "agent_payments": 210,
+      "script_payments": 778,
       "insufficient_data_payments": 38,
       "operator_test_volume": 26.448,
       "human_volume": 14.1198,
-      "agent_volume": 7.207,
-      "script_volume": 21.0493,
+      "agent_volume": 7.0775,
+      "script_volume": 21.1788,
       "insufficient_data_volume": 1.028,
       "total_payments": 2438,
       "total_volume": 69.8521
     },
     {
       "date": "2026-12-08",
-      "operator_test_payments": 701,
+      "operator_test_payments": 707,
       "human_payments": 0,
-      "agent_payments": 256,
-      "script_payments": 983,
-      "insufficient_data_payments": 60,
-      "operator_test_volume": 11.7084,
+      "agent_payments": 258,
+      "script_payments": 976,
+      "insufficient_data_payments": 59,
+      "operator_test_volume": 11.8284,
       "human_volume": 0.0,
-      "agent_volume": 3.7276,
-      "script_volume": 35.9958,
-      "insufficient_data_volume": 12.337,
+      "agent_volume": 3.7576,
+      "script_volume": 35.8468,
+      "insufficient_data_volume": 12.336,
       "total_payments": 2000,
       "total_volume": 63.7688
     },
@@ -499,14 +484,14 @@
       "date": "2026-12-09",
       "operator_test_payments": 1156,
       "human_payments": 1,
-      "agent_payments": 183,
-      "script_payments": 1124,
-      "insufficient_data_payments": 76,
+      "agent_payments": 189,
+      "script_payments": 1136,
+      "insufficient_data_payments": 58,
       "operator_test_volume": 19.4054,
       "human_volume": 8.7348,
-      "agent_volume": 8.3778,
-      "script_volume": 28.7683,
-      "insufficient_data_volume": 1.099,
+      "agent_volume": 8.4678,
+      "script_volume": 28.6963,
+      "insufficient_data_volume": 1.081,
       "total_payments": 2540,
       "total_volume": 66.3852
     },
@@ -514,31 +499,46 @@
       "date": "2026-12-10",
       "operator_test_payments": 643,
       "human_payments": 3,
-      "agent_payments": 184,
-      "script_payments": 1266,
-      "insufficient_data_payments": 128,
+      "agent_payments": 174,
+      "script_payments": 1348,
+      "insufficient_data_payments": 56,
       "operator_test_volume": 14.038,
       "human_volume": 0.056,
-      "agent_volume": 2.9372,
-      "script_volume": 28.4171,
-      "insufficient_data_volume": 9.574,
+      "agent_volume": 2.7657,
+      "script_volume": 28.7346,
+      "insufficient_data_volume": 9.428,
       "total_payments": 2224,
       "total_volume": 55.0223
     },
     {
       "date": "2026-12-11",
-      "operator_test_payments": 0,
-      "human_payments": 0,
-      "agent_payments": 0,
-      "script_payments": 0,
-      "insufficient_data_payments": 0,
-      "operator_test_volume": 0.0,
-      "human_volume": 0.0,
-      "agent_volume": 0.0,
-      "script_volume": 0.0,
-      "insufficient_data_volume": 0.0,
-      "total_payments": 0,
-      "total_volume": 0.0
+      "operator_test_payments": 2096,
+      "human_payments": 2,
+      "agent_payments": 205,
+      "script_payments": 1181,
+      "insufficient_data_payments": 73,
+      "operator_test_volume": 20.4275,
+      "human_volume": 31.3919,
+      "agent_volume": 5.985,
+      "script_volume": 50.45,
+      "insufficient_data_volume": 94.838,
+      "total_payments": 3557,
+      "total_volume": 203.0924
+    },
+    {
+      "date": "2026-12-12",
+      "operator_test_payments": 2652,
+      "human_payments": 3,
+      "agent_payments": 76,
+      "script_payments": 666,
+      "insufficient_data_payments": 65,
+      "operator_test_volume": 41.706,
+      "human_volume": 14.5653,
+      "agent_volume": 1.1338,
+      "script_volume": 20.5146,
+      "insufficient_data_volume": 130.876,
+      "total_payments": 3462,
+      "total_volume": 208.7957
     }
   ],
   "monthly_trend": [
@@ -1223,95 +1223,95 @@
     {
       "month": "2026-12",
       "is_partial": true,
-      "blocks_sampled": 50020,
-      "coverage_pct": 1.14,
-      "unique_payers": 1984,
-      "classified_payers": 1164,
-      "total_payments": 26564,
-      "classified_payments": 25390,
-      "total_usdc_volume": 847.6606,
+      "blocks_sampled": 57523,
+      "coverage_pct": 1.16,
+      "unique_payers": 2156,
+      "classified_payers": 1305,
+      "total_payments": 33583,
+      "classified_payments": 32386,
+      "total_usdc_volume": 1259.5484,
       "payer_counts": {
-        "operator_test": 239,
-        "human": 3,
-        "agent": 218,
-        "script": 704,
-        "insufficient_data": 820
+        "operator_test": 250,
+        "human": 5,
+        "agent": 225,
+        "script": 825,
+        "insufficient_data": 851
       },
       "payer_shares_all": {
-        "operator_test": 0.1205,
-        "human": 0.0015,
-        "agent": 0.1099,
-        "script": 0.3548,
-        "insufficient_data": 0.4133
+        "operator_test": 0.116,
+        "human": 0.0023,
+        "agent": 0.1044,
+        "script": 0.3827,
+        "insufficient_data": 0.3947
       },
       "payer_shares_classified": {
-        "operator_test": 0.2053,
-        "human": 0.0026,
-        "agent": 0.1873,
-        "script": 0.6048
+        "operator_test": 0.1916,
+        "human": 0.0038,
+        "agent": 0.1724,
+        "script": 0.6322
       },
       "settlement_counts": {
-        "operator_test": 9835,
-        "human": 13,
-        "agent": 2510,
-        "script": 13032,
-        "insufficient_data": 1174
+        "operator_test": 14590,
+        "human": 21,
+        "agent": 2778,
+        "script": 14997,
+        "insufficient_data": 1197
       },
       "settlement_shares_all": {
-        "operator_test": 0.3702,
-        "human": 0.0005,
-        "agent": 0.0945,
-        "script": 0.4906,
-        "insufficient_data": 0.0442
+        "operator_test": 0.4344,
+        "human": 0.0006,
+        "agent": 0.0827,
+        "script": 0.4466,
+        "insufficient_data": 0.0356
       },
       "settlement_shares_classified": {
-        "operator_test": 0.3874,
-        "human": 0.0005,
-        "agent": 0.0989,
-        "script": 0.5133
+        "operator_test": 0.4505,
+        "human": 0.0006,
+        "agent": 0.0858,
+        "script": 0.4631
       },
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.0725,
-            "high": 0.1243,
-            "half_width": 0.0259,
+            "low": 0.0625,
+            "high": 0.1095,
+            "half_width": 0.0235,
             "method": "payer_cluster_bootstrap",
             "reps": 2000,
             "seed": 202612
           },
           "payer_shares_all": {
-            "low": 0.0969,
-            "high": 0.1244,
-            "half_width": 0.0138,
+            "low": 0.0922,
+            "high": 0.118,
+            "half_width": 0.0129,
             "method": "wilson"
           },
           "payer_shares_classified": {
-            "low": 0.1659,
-            "high": 0.2107,
-            "half_width": 0.0224,
+            "low": 0.1529,
+            "high": 0.1939,
+            "half_width": 0.0205,
             "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.3964,
-            "high": 0.5893,
-            "half_width": 0.0964,
+            "low": 0.3537,
+            "high": 0.5507,
+            "half_width": 0.0985,
             "method": "payer_cluster_bootstrap",
             "reps": 2000,
             "seed": 202613
           },
           "payer_shares_all": {
-            "low": 0.3341,
-            "high": 0.3762,
-            "half_width": 0.021,
+            "low": 0.3624,
+            "high": 0.4034,
+            "half_width": 0.0205,
             "method": "wilson"
           },
           "payer_shares_classified": {
-            "low": 0.5764,
-            "high": 0.6325,
-            "half_width": 0.028,
+            "low": 0.6057,
+            "high": 0.6579,
+            "half_width": 0.0261,
             "method": "wilson"
           }
         }
@@ -1329,36 +1329,36 @@
           {
             "pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "name": "AX1 Console (Q Verdict)",
-            "payer_count": 253,
+            "payer_count": 259,
             "modal_amount": 0.01,
-            "modal_amount_payers": 146,
-            "modal_amount_share": 0.5771
+            "modal_amount_payers": 144,
+            "modal_amount_share": 0.556
           },
           {
             "pay_to": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "name": "Clash of Coins",
-            "payer_count": 228,
+            "payer_count": 233,
             "modal_amount": 0.02,
-            "modal_amount_payers": 226,
-            "modal_amount_share": 0.9912
+            "modal_amount_payers": 231,
+            "modal_amount_share": 0.9914
           }
         ],
         "agent": [
           {
             "pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "name": "AX1 Console (Q Verdict)",
-            "payer_count": 161,
+            "payer_count": 165,
             "modal_amount": 0.01,
-            "modal_amount_payers": 110,
-            "modal_amount_share": 0.6832
+            "modal_amount_payers": 111,
+            "modal_amount_share": 0.6727
           },
           {
             "pay_to": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "name": "Clash of Coins",
-            "payer_count": 153,
+            "payer_count": 156,
             "modal_amount": 0.02,
-            "modal_amount_payers": 152,
-            "modal_amount_share": 0.9935
+            "modal_amount_payers": 155,
+            "modal_amount_share": 0.9936
           },
           {
             "pay_to": "0xcc1984e79726e7a0ae2b9df2ac9e79fb4983930e",
@@ -1373,72 +1373,72 @@
       "method": "MTD rolling sample, heuristic v2.0.0",
       "heuristic_version": "2.0.0",
       "timestamp_source": "block_header",
-      "seconds_sampled": 10000
+      "seconds_sampled": 11500
     }
   ],
   "facilitators": [
     {
       "name": "Coinbase CDP",
-      "payments": 76852,
-      "usdc_volume": 5260.4111,
-      "unique_payers": 3338,
-      "operator_test": 38994,
-      "human": 36,
-      "agent": 6064,
-      "script": 30125,
-      "insufficient_data": 1633
+      "payments": 83036,
+      "usdc_volume": 5395.4539,
+      "unique_payers": 3443,
+      "operator_test": 43769,
+      "human": 37,
+      "agent": 6255,
+      "script": 31347,
+      "insufficient_data": 1628
     },
     {
       "name": "FluxA",
-      "payments": 5095,
-      "usdc_volume": 305.242,
-      "unique_payers": 731,
+      "payments": 5091,
+      "usdc_volume": 303.502,
+      "unique_payers": 727,
       "operator_test": 0,
       "human": 0,
       "agent": 0,
       "script": 5028,
-      "insufficient_data": 67
+      "insufficient_data": 63
     },
     {
       "name": "PayAI",
-      "payments": 750,
-      "usdc_volume": 62.0047,
-      "unique_payers": 77,
+      "payments": 769,
+      "usdc_volume": 233.4517,
+      "unique_payers": 83,
       "operator_test": 15,
       "human": 3,
       "agent": 69,
-      "script": 629,
-      "insufficient_data": 34
+      "script": 644,
+      "insufficient_data": 38
     },
     {
       "name": "Ultravioleta DAO",
-      "payments": 637,
-      "usdc_volume": 289.625,
-      "unique_payers": 140,
+      "payments": 752,
+      "usdc_volume": 301.125,
+      "unique_payers": 145,
       "operator_test": 0,
       "human": 0,
       "agent": 407,
-      "script": 132,
-      "insufficient_data": 98
+      "script": 246,
+      "insufficient_data": 99
     },
     {
       "name": "OpenFacilitator",
-      "payments": 155,
-      "usdc_volume": 0.6306,
+      "payments": 154,
+      "usdc_volume": 0.6256,
       "unique_payers": 5,
       "operator_test": 4,
       "human": 0,
-      "agent": 44,
-      "script": 106,
+      "agent": 45,
+      "script": 104,
       "insufficient_data": 1
     },
     {
       "name": "Meridian",
-      "payments": 36,
-      "usdc_volume": 613.276,
+      "payments": 38,
+      "usdc_volume": 633.597,
       "unique_payers": 6,
       "operator_test": 0,
-      "human": 36,
+      "human": 38,
       "agent": 0,
       "script": 0,
       "insufficient_data": 0
@@ -1502,32 +1502,32 @@
   "top_pay_to": [
     {
       "pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "payments": 47947,
-      "usdc_volume": 900.6855,
-      "unique_payers": 1702,
+      "payments": 50077,
+      "usdc_volume": 940.256,
+      "unique_payers": 1695,
       "top_payer": "0x0c073e8266a02d734274fc51b3952c6ed63eb964",
-      "top_payer_settlements": 2707,
-      "top_payer_share": 0.0565,
+      "top_payer_settlements": 2627,
+      "top_payer_share": 0.0525,
       "dominant_class": "operator_test",
-      "operator_test": 27697,
+      "operator_test": 29037,
       "human": 0,
-      "agent": 3346,
-      "script": 16674,
-      "insufficient_data": 230,
+      "agent": 3484,
+      "script": 17335,
+      "insufficient_data": 221,
       "facilitators": [
         "Coinbase CDP"
       ]
     },
     {
       "pay_to": "0x589a2314a2e05f45e40c4823da3ba58d421db3d8",
-      "payments": 8653,
-      "usdc_volume": 143.215,
-      "unique_payers": 24,
-      "top_payer": "0xd88568c97b4b203e36a4bbf123e154d4507dd8c3",
-      "top_payer_settlements": 1023,
-      "top_payer_share": 0.1182,
+      "payments": 11914,
+      "usdc_volume": 179.51,
+      "unique_payers": 30,
+      "top_payer": "0xafaa928cb75854b9349eb3b24f4a5c52a0f5dc0c",
+      "top_payer_settlements": 1448,
+      "top_payer_share": 0.1215,
       "dominant_class": "operator_test",
-      "operator_test": 8631,
+      "operator_test": 11892,
       "human": 0,
       "agent": 0,
       "script": 22,
@@ -1556,36 +1556,36 @@
     },
     {
       "pay_to": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-      "payments": 3072,
-      "usdc_volume": 58.856,
-      "unique_payers": 648,
+      "payments": 3095,
+      "usdc_volume": 59.316,
+      "unique_payers": 634,
       "top_payer": "0x8b6f3db67d8ef8d2e9d2a7235c4336dad9da0af4",
       "top_payer_settlements": 113,
-      "top_payer_share": 0.0368,
+      "top_payer_share": 0.0365,
       "dominant_class": "script",
       "operator_test": 0,
       "human": 0,
-      "agent": 1224,
-      "script": 1792,
-      "insufficient_data": 56,
+      "agent": 1262,
+      "script": 1786,
+      "insufficient_data": 47,
       "facilitators": [
         "Coinbase CDP"
       ]
     },
     {
       "pay_to": "0xa9dd7cc9cbf0e05551332209289f04be36bc2315",
-      "payments": 2636,
-      "usdc_volume": 6.416,
-      "unique_payers": 35,
+      "payments": 2720,
+      "usdc_volume": 6.56,
+      "unique_payers": 36,
       "top_payer": "0x9ad25abbfeaad2cae60180a889ca107b2ac0776c",
-      "top_payer_settlements": 494,
-      "top_payer_share": 0.1874,
+      "top_payer_settlements": 452,
+      "top_payer_share": 0.1662,
       "dominant_class": "script",
       "operator_test": 10,
       "human": 0,
       "agent": 109,
-      "script": 2513,
-      "insufficient_data": 4,
+      "script": 2599,
+      "insufficient_data": 2,
       "facilitators": [
         "Coinbase CDP"
       ]
@@ -1610,17 +1610,17 @@
     },
     {
       "pay_to": "0xf732ea490c5766071785a2310523f7fa2cebb829",
-      "payments": 1258,
-      "usdc_volume": 6.29,
+      "payments": 1314,
+      "usdc_volume": 6.57,
       "unique_payers": 48,
       "top_payer": "0x036d2335e207d72011ce38c911bed20b3b88dff0",
-      "top_payer_settlements": 94,
-      "top_payer_share": 0.0747,
+      "top_payer_settlements": 101,
+      "top_payer_share": 0.0769,
       "dominant_class": "operator_test",
-      "operator_test": 1030,
+      "operator_test": 1066,
       "human": 0,
       "agent": 0,
-      "script": 221,
+      "script": 241,
       "insufficient_data": 7,
       "facilitators": [
         "Coinbase CDP"
@@ -1628,72 +1628,108 @@
     },
     {
       "pay_to": "0x44adc7d3199486730d6346f2dc2424de97124700",
-      "payments": 1163,
-      "usdc_volume": 1.568,
+      "payments": 1169,
+      "usdc_volume": 1.583,
       "unique_payers": 1,
       "top_payer": "0x52af3e6d13f7c13ec887a2e69058a1432aa5b768",
-      "top_payer_settlements": 1163,
+      "top_payer_settlements": 1169,
       "top_payer_share": 1.0,
       "dominant_class": "script",
       "operator_test": 0,
       "human": 0,
       "agent": 0,
-      "script": 1163,
+      "script": 1169,
       "insufficient_data": 0,
       "facilitators": [
         "Coinbase CDP"
       ]
     },
     {
-      "pay_to": "0xe9030014f5dae217d0a152f02a043567b16c1abf",
-      "payments": 820,
-      "usdc_volume": 36.5013,
-      "unique_payers": 53,
-      "top_payer": "0x30a6cb9170bf5dbb9e92614b1bf26a33920a641e",
-      "top_payer_settlements": 340,
-      "top_payer_share": 0.4146,
-      "dominant_class": "script",
-      "operator_test": 6,
-      "human": 7,
-      "agent": 154,
-      "script": 640,
-      "insufficient_data": 13,
-      "facilitators": [
-        "Coinbase CDP"
-      ]
-    },
-    {
       "pay_to": "0x9fb365e4e9385e2a39febad70368267e6f571d9a",
-      "payments": 792,
-      "usdc_volume": 21.035,
+      "payments": 909,
+      "usdc_volume": 22.695,
       "unique_payers": 9,
       "top_payer": "0x8000dce4a82e68053326c1f2853d00081084efeb",
-      "top_payer_settlements": 727,
-      "top_payer_share": 0.9179,
+      "top_payer_settlements": 850,
+      "top_payer_share": 0.9351,
       "dominant_class": "operator_test",
-      "operator_test": 739,
+      "operator_test": 862,
       "human": 0,
       "agent": 1,
-      "script": 51,
+      "script": 45,
       "insufficient_data": 1,
       "facilitators": [
         "Coinbase CDP"
       ]
     },
     {
+      "pay_to": "0xe9030014f5dae217d0a152f02a043567b16c1abf",
+      "payments": 830,
+      "usdc_volume": 36.9121,
+      "unique_payers": 52,
+      "top_payer": "0x30a6cb9170bf5dbb9e92614b1bf26a33920a641e",
+      "top_payer_settlements": 342,
+      "top_payer_share": 0.412,
+      "dominant_class": "script",
+      "operator_test": 6,
+      "human": 7,
+      "agent": 173,
+      "script": 632,
+      "insufficient_data": 12,
+      "facilitators": [
+        "Coinbase CDP"
+      ]
+    },
+    {
       "pay_to": "0x17cd53c04d707ef0dd615ef56c633f02915a7905",
-      "payments": 678,
-      "usdc_volume": 33.9,
-      "unique_payers": 678,
-      "top_payer": "0x00f6b1977c5b7decd6818998aea9bab189d5c132",
+      "payments": 697,
+      "usdc_volume": 34.85,
+      "unique_payers": 697,
+      "top_payer": "0x00462450c3918ecd4bb4d7e5c869761dfd092742",
       "top_payer_settlements": 1,
-      "top_payer_share": 0.0015,
+      "top_payer_share": 0.0014,
       "dominant_class": "insufficient_data",
       "operator_test": 0,
       "human": 0,
       "agent": 0,
       "script": 0,
-      "insufficient_data": 678,
+      "insufficient_data": 697,
+      "facilitators": [
+        "Coinbase CDP"
+      ]
+    },
+    {
+      "pay_to": "0x29a57013bbf3fdbe2ccd6d3612fd45fd7ef27984",
+      "payments": 533,
+      "usdc_volume": 0.533,
+      "unique_payers": 14,
+      "top_payer": "0x66fac64dd850bc5e4fad4a3c4208706417278346",
+      "top_payer_settlements": 204,
+      "top_payer_share": 0.3827,
+      "dominant_class": "script",
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 527,
+      "insufficient_data": 6,
+      "facilitators": [
+        "Coinbase CDP"
+      ]
+    },
+    {
+      "pay_to": "0x7697d53c3b8afa641794ac4cb56ed375798a0502",
+      "payments": 524,
+      "usdc_volume": 0.524,
+      "unique_payers": 144,
+      "top_payer": "0x4e87cb7047adb8c50ea0ed7acf57b12875df8d20",
+      "top_payer_settlements": 9,
+      "top_payer_share": 0.0172,
+      "dominant_class": "script",
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 457,
+      "insufficient_data": 67,
       "facilitators": [
         "Coinbase CDP"
       ]
@@ -1712,24 +1748,6 @@
       "agent": 0,
       "script": 478,
       "insufficient_data": 0,
-      "facilitators": [
-        "Coinbase CDP"
-      ]
-    },
-    {
-      "pay_to": "0x29a57013bbf3fdbe2ccd6d3612fd45fd7ef27984",
-      "payments": 461,
-      "usdc_volume": 0.461,
-      "unique_payers": 14,
-      "top_payer": "0x66fac64dd850bc5e4fad4a3c4208706417278346",
-      "top_payer_settlements": 204,
-      "top_payer_share": 0.4425,
-      "dominant_class": "script",
-      "operator_test": 0,
-      "human": 0,
-      "agent": 0,
-      "script": 455,
-      "insufficient_data": 6,
       "facilitators": [
         "Coinbase CDP"
       ]
@@ -1754,71 +1772,53 @@
     },
     {
       "pay_to": "0x325bdf6f7efab24a2210c48c1b64cab2eae1d430",
-      "payments": 382,
-      "usdc_volume": 7.424,
-      "unique_payers": 21,
+      "payments": 374,
+      "usdc_volume": 9.292,
+      "unique_payers": 22,
       "top_payer": "0xd97c63d0503b506b63cae11128cc09d7c1220093",
       "top_payer_settlements": 141,
-      "top_payer_share": 0.3691,
+      "top_payer_share": 0.377,
       "dominant_class": "script",
       "operator_test": 10,
       "human": 0,
-      "agent": 30,
-      "script": 337,
-      "insufficient_data": 5,
-      "facilitators": [
-        "Coinbase CDP"
-      ]
-    },
-    {
-      "pay_to": "0x96368628b679a459fe69815bacca5cb0232ac397",
-      "payments": 306,
-      "usdc_volume": 3.06,
-      "unique_payers": 4,
-      "top_payer": "0x30d1bbb490414c5d9ceb63575829d426796b0e25",
-      "top_payer_settlements": 265,
-      "top_payer_share": 0.866,
-      "dominant_class": "script",
-      "operator_test": 6,
-      "human": 0,
-      "agent": 0,
-      "script": 300,
-      "insufficient_data": 0,
+      "agent": 31,
+      "script": 326,
+      "insufficient_data": 7,
       "facilitators": [
         "Coinbase CDP"
       ]
     },
     {
       "pay_to": "0x6d6e695b09861467c7d462f5aaf31cf3540b9192",
-      "payments": 300,
-      "usdc_volume": 1.996,
-      "unique_payers": 17,
+      "payments": 331,
+      "usdc_volume": 2.211,
+      "unique_payers": 18,
       "top_payer": "0x000000000040f45bb6722481915df68fd8c4e5cb",
-      "top_payer_settlements": 198,
-      "top_payer_share": 0.66,
+      "top_payer_settlements": 201,
+      "top_payer_share": 0.6073,
       "dominant_class": "script",
       "operator_test": 15,
       "human": 0,
-      "agent": 27,
-      "script": 254,
+      "agent": 33,
+      "script": 279,
       "insufficient_data": 4,
       "facilitators": [
         "Coinbase CDP"
       ]
     },
     {
-      "pay_to": "0x4df66b6c140778fe0717880a7c6dde5ea53acdea",
-      "payments": 282,
-      "usdc_volume": 6.63,
-      "unique_payers": 2,
-      "top_payer": "0x9d3d9410be95fa1d230734b961997427fc61d837",
-      "top_payer_settlements": 280,
-      "top_payer_share": 0.9929,
-      "dominant_class": "agent",
-      "operator_test": 0,
+      "pay_to": "0x96368628b679a459fe69815bacca5cb0232ac397",
+      "payments": 298,
+      "usdc_volume": 2.98,
+      "unique_payers": 4,
+      "top_payer": "0x30d1bbb490414c5d9ceb63575829d426796b0e25",
+      "top_payer_settlements": 265,
+      "top_payer_share": 0.8893,
+      "dominant_class": "script",
+      "operator_test": 6,
       "human": 0,
-      "agent": 282,
-      "script": 0,
+      "agent": 0,
+      "script": 292,
       "insufficient_data": 0,
       "facilitators": [
         "Coinbase CDP"
@@ -1826,35 +1826,35 @@
     },
     {
       "pay_to": "0x2880edfff13100677bf97a3cbdf3bc34771c4e5e",
-      "payments": 279,
-      "usdc_volume": 1.0387,
-      "unique_payers": 12,
+      "payments": 286,
+      "usdc_volume": 1.0707,
+      "unique_payers": 13,
       "top_payer": "0x7406ca907cf8fd39a6ecfffa8e1be71c103fdb83",
       "top_payer_settlements": 113,
-      "top_payer_share": 0.405,
+      "top_payer_share": 0.3951,
       "dominant_class": "operator_test",
       "operator_test": 221,
       "human": 0,
       "agent": 6,
-      "script": 52,
+      "script": 59,
       "insufficient_data": 0,
       "facilitators": [
         "Coinbase CDP"
       ]
     },
     {
-      "pay_to": "0x5d07cc2a0fb4eb123a525ca0b51cf6fb485014fc",
-      "payments": 246,
-      "usdc_volume": 1.707,
+      "pay_to": "0x4df66b6c140778fe0717880a7c6dde5ea53acdea",
+      "payments": 257,
+      "usdc_volume": 5.87,
       "unique_payers": 2,
-      "top_payer": "0x72c573fd7de6a3dec3035d48db938ebf733d159b",
-      "top_payer_settlements": 238,
-      "top_payer_share": 0.9675,
-      "dominant_class": "script",
+      "top_payer": "0x9d3d9410be95fa1d230734b961997427fc61d837",
+      "top_payer_settlements": 255,
+      "top_payer_share": 0.9922,
+      "dominant_class": "agent",
       "operator_test": 0,
       "human": 0,
-      "agent": 0,
-      "script": 246,
+      "agent": 257,
+      "script": 0,
       "insufficient_data": 0,
       "facilitators": [
         "Coinbase CDP"
@@ -1879,12 +1879,12 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 10,
-      "payments": 2713,
-      "usdc_volume": 51.4295,
+      "payments": 2633,
+      "usdc_volume": 49.8295,
       "median_amount_usdc": 0.0185,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T15:00:20+00:00",
+      "first_seen": "2026-11-14T09:00:03+00:00",
       "last_seen": "2026-12-10T03:08:20+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
@@ -1892,9 +1892,9 @@
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.3376,
-      "amount_cv": 0.043,
-      "gap_cv": 11.6622,
+      "hour_concentration": 0.3479,
+      "amount_cv": 0.0426,
+      "gap_cv": 11.7717,
       "class": "script"
     },
     {
@@ -1911,12 +1911,12 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 8,
-      "payments": 2385,
-      "usdc_volume": 45.342,
+      "payments": 2379,
+      "usdc_volume": 45.222,
       "median_amount_usdc": 0.0185,
       "unique_pay_to": 1,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T15:04:28+00:00",
+      "first_seen": "2026-11-13T06:00:46+00:00",
       "last_seen": "2026-12-09T12:08:18+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
@@ -1924,10 +1924,78 @@
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.2612,
+      "hour_concentration": 0.2619,
       "amount_cv": 0.0374,
-      "gap_cv": 13.0343,
+      "gap_cv": 13.2784,
       "class": "operator_test"
+    },
+    {
+      "address": "0x1fd045513b560a5f0fdadfa5a9b7fc5fee49dd92",
+      "confidence": 0.9,
+      "scores": {
+        "operator_test": 1.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
+      },
+      "reasons": [
+        "Operator test: pays only 0x7284d4\u2026299c and shares first-hop funder 0x3dd6f3\u20261af7 funded by payTo"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 26,
+      "payments": 1787,
+      "usdc_volume": 33.364,
+      "median_amount_usdc": 0.0185,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-13T18:07:24+00:00",
+      "last_seen": "2026-12-12T09:08:19+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.2686,
+      "amount_cv": 0.0255,
+      "gap_cv": 14.0606,
+      "class": "operator_test"
+    },
+    {
+      "address": "0x740ce3394a4b3ebc9d0aeb2ecfe3646378cacafa",
+      "confidence": 0.56,
+      "scores": {
+        "human": 2.3,
+        "agent": 5.9,
+        "script": 7.8
+      },
+      "reasons": [
+        "Moderate non-x402 Base activity (nonce 9)",
+        "Rapid automated burst (median gap 9s)",
+        "Uniform micropayments (uniformity=1.00, median=$0.0185)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (1 search-then-detail burst)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 9,
+      "payments": 1573,
+      "usdc_volume": 29.8035,
+      "median_amount_usdc": 0.0185,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-13T18:00:09+00:00",
+      "last_seen": "2026-12-12T09:08:11+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 1,
+      "hour_concentration": 0.349,
+      "amount_cv": 0.0454,
+      "gap_cv": 8.4786,
+      "class": "script"
     },
     {
       "address": "0x6c571a6f88cfb3da7d639eba9906d8672959496e",
@@ -1966,43 +2034,7 @@
       "class": "script"
     },
     {
-      "address": "0x740ce3394a4b3ebc9d0aeb2ecfe3646378cacafa",
-      "confidence": 0.56,
-      "scores": {
-        "human": 2.3,
-        "agent": 5.9,
-        "script": 7.8
-      },
-      "reasons": [
-        "Moderate non-x402 Base activity (nonce 8)",
-        "Rapid automated burst (median gap 9s)",
-        "Uniform micropayments (uniformity=1.00, median=$0.0185)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (1 search-then-detail burst)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 8,
-      "payments": 1433,
-      "usdc_volume": 27.2135,
-      "median_amount_usdc": 0.0185,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-13T18:00:09+00:00",
-      "last_seen": "2026-12-10T15:07:05+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 1,
-      "hour_concentration": 0.3566,
-      "amount_cv": 0.0469,
-      "gap_cv": 8.5039,
-      "class": "script"
-    },
-    {
-      "address": "0x1fd045513b560a5f0fdadfa5a9b7fc5fee49dd92",
+      "address": "0xafaa928cb75854b9349eb3b24f4a5c52a0f5dc0c",
       "confidence": 0.9,
       "scores": {
         "operator_test": 1.0,
@@ -2011,26 +2043,26 @@
         "script": 0.0
       },
       "reasons": [
-        "Operator test: pays only 0x7284d4\u2026299c and shares first-hop funder 0x3dd6f3\u20261af7 funded by payTo"
+        "Operator test: funded directly by seller payTo 0x589a23\u2026b3d8"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 26,
-      "payments": 1359,
-      "usdc_volume": 25.446,
-      "median_amount_usdc": 0.0185,
+      "non_x402_tx_count": 41,
+      "payments": 1448,
+      "usdc_volume": 7.24,
+      "median_amount_usdc": 0.005,
       "unique_pay_to": 1,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-13T18:07:24+00:00",
-      "last_seen": "2026-12-05T00:08:20+00:00",
+      "distinct_utc_hours": 1,
+      "first_seen": "2026-12-12T09:01:32+00:00",
+      "last_seen": "2026-12-12T09:05:46+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "top_pay_to": "0x589a2314a2e05f45e40c4823da3ba58d421db3d8",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.2443,
-      "amount_cv": 0.0286,
-      "gap_cv": 11.6281,
+      "hour_concentration": 1.0,
+      "amount_cv": 0.0,
+      "gap_cv": 2.2978,
       "class": "operator_test"
     },
     {
@@ -2083,23 +2115,87 @@
       ],
       "wallet_type": "eip7702",
       "non_x402_tx_count": 16,
-      "payments": 1214,
-      "usdc_volume": 1.7,
+      "payments": 1221,
+      "usdc_volume": 1.698,
       "median_amount_usdc": 0.001,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:00:47+00:00",
-      "last_seen": "2026-12-10T03:00:45+00:00",
+      "first_seen": "2026-11-13T06:00:28+00:00",
+      "last_seen": "2026-12-12T09:07:29+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x44adc7d3199486730d6346f2dc2424de97124700",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.168,
-      "amount_cv": 1.325,
-      "gap_cv": 5.2669,
+      "hour_concentration": 0.1728,
+      "amount_cv": 1.3188,
+      "gap_cv": 5.1619,
       "class": "script"
+    },
+    {
+      "address": "0xb195e5a5f2e72f0967f933fb1566a5e26d6c436f",
+      "confidence": 0.9,
+      "scores": {
+        "operator_test": 1.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
+      },
+      "reasons": [
+        "Operator test: funded directly by seller payTo 0x589a23\u2026b3d8"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 81,
+      "payments": 1216,
+      "usdc_volume": 6.08,
+      "median_amount_usdc": 0.005,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 1,
+      "first_seen": "2026-12-11T18:00:01+00:00",
+      "last_seen": "2026-12-11T18:02:46+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x589a2314a2e05f45e40c4823da3ba58d421db3d8",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 1.0,
+      "amount_cv": 0.0,
+      "gap_cv": 2.5226,
+      "class": "operator_test"
+    },
+    {
+      "address": "0x40af1feefdcd083e83aa62b2435b595f87130176",
+      "confidence": 0.9,
+      "scores": {
+        "operator_test": 1.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
+      },
+      "reasons": [
+        "Operator test: pays only 0x7284d4\u2026299c and shares first-hop funder 0x3dd6f3\u20261af7 funded by payTo"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 7,
+      "payments": 1177,
+      "usdc_volume": 21.797,
+      "median_amount_usdc": 0.0185,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 5,
+      "first_seen": "2026-11-23T12:07:53+00:00",
+      "last_seen": "2026-12-12T09:08:19+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.3398,
+      "amount_cv": 0.0091,
+      "gap_cv": 22.9743,
+      "class": "operator_test"
     },
     {
       "address": "0xe0570e113cdd11ae1b682d8c346431fd4a89c070",
@@ -2118,22 +2214,22 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 7,
-      "payments": 1040,
-      "usdc_volume": 19.46,
+      "payments": 1147,
+      "usdc_volume": 21.4395,
       "median_amount_usdc": 0.0185,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
       "first_seen": "2026-11-13T06:07:40+00:00",
-      "last_seen": "2026-12-05T00:08:20+00:00",
+      "last_seen": "2026-12-11T18:08:19+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.2548,
-      "amount_cv": 0.0441,
-      "gap_cv": 9.508,
+      "hour_concentration": 0.231,
+      "amount_cv": 0.0422,
+      "gap_cv": 11.0403,
       "class": "script"
     },
     {
@@ -2297,39 +2393,70 @@
       "class": "operator_test"
     },
     {
-      "address": "0x72c573fd7de6a3dec3035d48db938ebf733d159b",
-      "confidence": 0.51,
+      "address": "0x8000dce4a82e68053326c1f2853d00081084efeb",
+      "confidence": 0.9,
       "scores": {
-        "human": 1.0,
-        "agent": 8.8,
-        "script": 10.3
+        "operator_test": 1.0,
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
       },
       "reasons": [
-        "Zero non-x402 Base nonce (dedicated x402 wallet)",
-        "Rapid automated burst (median gap 2s)",
-        "Uniform micropayments (uniformity=0.99, median=$0.0100)",
-        "Multi-endpoint API consumer (21 unique payTo)",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Varied amounts & endpoint/dependent calls (amount CV=0.41, 21 payTo)"
+        "Operator test: funded directly by seller payTo 0x9fb365\u20261d9a"
       ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 858,
-      "usdc_volume": 7.045,
-      "median_amount_usdc": 0.01,
-      "unique_pay_to": 21,
+      "wallet_type": "eip7702",
+      "non_x402_tx_count": 7788,
+      "payments": 850,
+      "usdc_volume": 22.4,
+      "median_amount_usdc": 0.002,
+      "unique_pay_to": 1,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T15:00:01+00:00",
-      "last_seen": "2026-12-10T15:07:28+00:00",
+      "first_seen": "2026-11-14T21:00:29+00:00",
+      "last_seen": "2026-12-11T18:08:18+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
-      "top_pay_to": "0x88a4cdea106f18e919613a4eaed8efdb2183e9ea",
+      "top_pay_to": "0x9fb365e4e9385e2a39febad70368267e6f571d9a",
+      "dependent_call_bursts": 31,
+      "hour_concentration": 0.1965,
+      "amount_cv": 3.2361,
+      "gap_cv": 8.9386,
+      "class": "operator_test"
+    },
+    {
+      "address": "0x924de597776123a55300ec54466d64ff609a9c80",
+      "confidence": 0.66,
+      "scores": {
+        "human": 2.3,
+        "agent": 4.5,
+        "script": 7.8
+      },
+      "reasons": [
+        "Moderate non-x402 Base activity (nonce 7)",
+        "Rapid automated burst (median gap 12s)",
+        "Uniform micropayments (uniformity=1.00, median=$0.0185)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 7,
+      "payments": 829,
+      "usdc_volume": 15.5945,
+      "median_amount_usdc": 0.0185,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-14T09:05:42+00:00",
+      "last_seen": "2026-12-12T09:08:15+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.3462,
-      "amount_cv": 0.409,
-      "gap_cv": 8.5572,
+      "hour_concentration": 0.1532,
+      "amount_cv": 0.0438,
+      "gap_cv": 7.1703,
       "class": "script"
     },
     {
@@ -2365,6 +2492,43 @@
       "class": "operator_test"
     },
     {
+      "address": "0x72c573fd7de6a3dec3035d48db938ebf733d159b",
+      "confidence": 0.51,
+      "scores": {
+        "human": 1.0,
+        "agent": 8.8,
+        "script": 10.3
+      },
+      "reasons": [
+        "Zero non-x402 Base nonce (dedicated x402 wallet)",
+        "Rapid automated burst (median gap 1s)",
+        "Uniform micropayments (uniformity=0.99, median=$0.0100)",
+        "Multi-endpoint API consumer (21 unique payTo)",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Varied amounts & endpoint/dependent calls (amount CV=3.00, 21 payTo)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 748,
+      "usdc_volume": 7.806,
+      "median_amount_usdc": 0.01,
+      "unique_pay_to": 21,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-13T18:01:47+00:00",
+      "last_seen": "2026-12-12T09:06:35+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP",
+        "PayAI"
+      ],
+      "top_pay_to": "0x88a4cdea106f18e919613a4eaed8efdb2183e9ea",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.3971,
+      "amount_cv": 2.9955,
+      "gap_cv": 7.8276,
+      "class": "script"
+    },
+    {
       "address": "0x2d7b982fa74cb79e2a09ef1f303546ec62d4d94d",
       "confidence": 0.9,
       "scores": {
@@ -2395,73 +2559,6 @@
       "amount_cv": 19.8524,
       "gap_cv": 2.9286,
       "class": "operator_test"
-    },
-    {
-      "address": "0x8000dce4a82e68053326c1f2853d00081084efeb",
-      "confidence": 0.9,
-      "scores": {
-        "operator_test": 1.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
-      },
-      "reasons": [
-        "Operator test: funded directly by seller payTo 0x9fb365\u20261d9a"
-      ],
-      "wallet_type": "eip7702",
-      "non_x402_tx_count": 7772,
-      "payments": 727,
-      "usdc_volume": 20.685,
-      "median_amount_usdc": 0.002,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 7,
-      "first_seen": "2026-11-14T21:00:29+00:00",
-      "last_seen": "2026-12-10T15:08:14+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x9fb365e4e9385e2a39febad70368267e6f571d9a",
-      "dependent_call_bursts": 25,
-      "hour_concentration": 0.2228,
-      "amount_cv": 3.1308,
-      "gap_cv": 8.5828,
-      "class": "operator_test"
-    },
-    {
-      "address": "0x924de597776123a55300ec54466d64ff609a9c80",
-      "confidence": 0.66,
-      "scores": {
-        "human": 2.3,
-        "agent": 4.5,
-        "script": 7.8
-      },
-      "reasons": [
-        "Moderate non-x402 Base activity (nonce 7)",
-        "Rapid automated burst (median gap 12s)",
-        "Uniform micropayments (uniformity=1.00, median=$0.0185)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 7,
-      "payments": 719,
-      "usdc_volume": 13.5595,
-      "median_amount_usdc": 0.0185,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-14T09:05:42+00:00",
-      "last_seen": "2026-12-10T15:08:12+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.1766,
-      "amount_cv": 0.0464,
-      "gap_cv": 7.0468,
-      "class": "script"
     },
     {
       "address": "0x7323999e964645d0ed2af39b647272ab9582038f",
@@ -2496,6 +2593,42 @@
       "class": "operator_test"
     },
     {
+      "address": "0x8ca837b7b8c246cf0de992b0f535263e6a1addc3",
+      "confidence": 0.53,
+      "scores": {
+        "human": 1.0,
+        "agent": 7.0,
+        "script": 8.6
+      },
+      "reasons": [
+        "Minimal non-x402 activity (nonce 2)",
+        "Rapid automated burst (median gap 12s)",
+        "Uniform micropayments (uniformity=1.00, median=$0.0185)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (3 search-then-detail bursts)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 2,
+      "payments": 713,
+      "usdc_volume": 13.619,
+      "median_amount_usdc": 0.0185,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-13T06:06:41+00:00",
+      "last_seen": "2026-12-12T09:07:14+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 3,
+      "hour_concentration": 0.1851,
+      "amount_cv": 0.0712,
+      "gap_cv": 5.6561,
+      "class": "script"
+    },
+    {
       "address": "0xea630b6261a45de9b15fc78c6e62f7768503eabf",
       "confidence": 0.9,
       "scores": {
@@ -2528,42 +2661,6 @@
       "class": "operator_test"
     },
     {
-      "address": "0x8ca837b7b8c246cf0de992b0f535263e6a1addc3",
-      "confidence": 0.53,
-      "scores": {
-        "human": 1.0,
-        "agent": 7.0,
-        "script": 8.6
-      },
-      "reasons": [
-        "Minimal non-x402 activity (nonce 2)",
-        "Rapid automated burst (median gap 12s)",
-        "Uniform micropayments (uniformity=1.00, median=$0.0185)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (2 search-then-detail bursts)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 2,
-      "payments": 696,
-      "usdc_volume": 13.3255,
-      "median_amount_usdc": 0.0185,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-13T06:06:41+00:00",
-      "last_seen": "2026-12-10T15:07:52+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 2,
-      "hour_concentration": 0.1897,
-      "amount_cv": 0.0646,
-      "gap_cv": 5.874,
-      "class": "script"
-    },
-    {
       "address": "0xa9b3f11649593eb62b15a740841be5ee9bad0686",
       "confidence": 0.9,
       "scores": {
@@ -2577,22 +2674,22 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 1,
-      "payments": 676,
-      "usdc_volume": 13.2245,
+      "payments": 682,
+      "usdc_volume": 13.3355,
       "median_amount_usdc": 0.02,
       "unique_pay_to": 1,
       "distinct_utc_hours": 8,
       "first_seen": "2026-11-13T06:00:06+00:00",
-      "last_seen": "2026-12-10T15:07:37+00:00",
+      "last_seen": "2026-12-11T18:06:57+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.358,
-      "amount_cv": 0.0348,
-      "gap_cv": 8.9643,
+      "hour_concentration": 0.3607,
+      "amount_cv": 0.0351,
+      "gap_cv": 8.6755,
       "class": "operator_test"
     },
     {
@@ -2824,41 +2921,6 @@
       "class": "operator_test"
     },
     {
-      "address": "0x9ad25abbfeaad2cae60180a889ca107b2ac0776c",
-      "confidence": 0.78,
-      "scores": {
-        "human": 1.0,
-        "agent": 4.9,
-        "script": 12.4
-      },
-      "reasons": [
-        "Zero non-x402 Base nonce (dedicated x402 wallet)",
-        "Rapid automated burst (median gap 0s)",
-        "Uniform micropayments (uniformity=1.00, median=$0.0020)",
-        "Single-endpoint loop (494 txs to 1 payTo)",
-        "24/7 operation (8/8 sampled UTC hours, 100%)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 494,
-      "usdc_volume": 0.988,
-      "median_amount_usdc": 0.002,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:02:54+00:00",
-      "last_seen": "2026-11-21T18:06:13+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0xa9dd7cc9cbf0e05551332209289f04be36bc2315",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.2591,
-      "amount_cv": 0.0,
-      "gap_cv": 6.7086,
-      "class": "script"
-    },
-    {
       "address": "0x25f0e2a862cc70d5b4475aa613e8f6c21612484e",
       "confidence": 0.71,
       "scores": {
@@ -2870,16 +2932,16 @@
         "Rapid automated burst (median gap 5s)",
         "Uniform micropayments (uniformity=0.99, median=$0.0190)",
         "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)"
+        "24/7 operation (7/8 sampled UTC hours, 88%)"
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 4,
-      "payments": 485,
-      "usdc_volume": 9.1405,
+      "payments": 483,
+      "usdc_volume": 9.1105,
       "median_amount_usdc": 0.019,
       "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:06:48+00:00",
+      "distinct_utc_hours": 7,
+      "first_seen": "2026-11-15T12:03:29+00:00",
       "last_seen": "2026-12-08T09:08:18+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
@@ -2887,46 +2949,10 @@
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.5897,
-      "amount_cv": 0.0558,
-      "gap_cv": 8.2761,
+      "hour_concentration": 0.5921,
+      "amount_cv": 0.0515,
+      "gap_cv": 8.9242,
       "class": "script"
-    },
-    {
-      "address": "0x9d3d9410be95fa1d230734b961997427fc61d837",
-      "confidence": 0.47,
-      "scores": {
-        "human": 1.0,
-        "agent": 10.1,
-        "script": 9.3
-      },
-      "reasons": [
-        "Zero non-x402 Base nonce (dedicated x402 wallet)",
-        "Rapid automated burst (median gap 15s)",
-        "Uniform micropayments (uniformity=0.98, median=$0.0200)",
-        "Multi-endpoint API consumer (88 unique payTo)",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (5 search-then-detail bursts)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 478,
-      "usdc_volume": 10.9095,
-      "median_amount_usdc": 0.02,
-      "unique_pay_to": 88,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:00:17+00:00",
-      "last_seen": "2026-12-10T15:08:05+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x4df66b6c140778fe0717880a7c6dde5ea53acdea",
-      "dependent_call_bursts": 5,
-      "hour_concentration": 0.2071,
-      "amount_cv": 0.897,
-      "gap_cv": 2.8338,
-      "class": "agent"
     },
     {
       "address": "0x213660b76c97a2d45d6c6409cdf4c67e3aacdcad",
@@ -2993,68 +3019,75 @@
       "class": "operator_test"
     },
     {
-      "address": "0x8bb74f266459241067320e0301794d7dfe2fe0d4",
-      "confidence": 0.9,
+      "address": "0x9d3d9410be95fa1d230734b961997427fc61d837",
+      "confidence": 0.47,
       "scores": {
-        "operator_test": 1.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
+        "human": 1.0,
+        "agent": 10.1,
+        "script": 9.3
       },
       "reasons": [
-        "Operator test: pays only 0x7284d4\u2026299c and shares first-hop funder 0x3dd6f3\u20261af7 funded by payTo"
+        "Zero non-x402 Base nonce (dedicated x402 wallet)",
+        "Rapid automated burst (median gap 20s)",
+        "Uniform micropayments (uniformity=0.98, median=$0.0200)",
+        "Multi-endpoint API consumer (89 unique payTo)",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (3 search-then-detail bursts)"
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 0,
       "payments": 461,
-      "usdc_volume": 8.938,
+      "usdc_volume": 10.2259,
       "median_amount_usdc": 0.02,
-      "unique_pay_to": 1,
+      "unique_pay_to": 89,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-14T21:00:10+00:00",
-      "last_seen": "2026-12-02T15:08:14+00:00",
+      "first_seen": "2026-11-13T06:00:21+00:00",
+      "last_seen": "2026-12-12T09:03:09+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.1931,
-      "amount_cv": 0.038,
-      "gap_cv": 7.7503,
-      "class": "operator_test"
+      "top_pay_to": "0x4df66b6c140778fe0717880a7c6dde5ea53acdea",
+      "dependent_call_bursts": 3,
+      "hour_concentration": 0.1909,
+      "amount_cv": 0.923,
+      "gap_cv": 2.7476,
+      "class": "agent"
     },
     {
-      "address": "0xead97b1a11215fd99d6a91e5b43a8b5fbc543dfb",
-      "confidence": 0.9,
+      "address": "0x9ad25abbfeaad2cae60180a889ca107b2ac0776c",
+      "confidence": 0.78,
       "scores": {
-        "operator_test": 1.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
+        "human": 1.0,
+        "agent": 4.9,
+        "script": 12.4
       },
       "reasons": [
-        "Operator test: pays only 0x7284d4\u2026299c and shares first-hop funder 0x3dd6f3\u20261af7 funded by payTo"
+        "Zero non-x402 Base nonce (dedicated x402 wallet)",
+        "Rapid automated burst (median gap 0s)",
+        "Uniform micropayments (uniformity=1.00, median=$0.0020)",
+        "Single-endpoint loop (452 txs to 1 payTo)",
+        "24/7 operation (8/8 sampled UTC hours, 100%)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1,
-      "payments": 441,
-      "usdc_volume": 8.4975,
-      "median_amount_usdc": 0.02,
+      "non_x402_tx_count": 0,
+      "payments": 452,
+      "usdc_volume": 0.904,
+      "median_amount_usdc": 0.002,
       "unique_pay_to": 1,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-16T03:00:07+00:00",
-      "last_seen": "2026-12-04T21:08:18+00:00",
+      "first_seen": "2026-11-13T06:06:10+00:00",
+      "last_seen": "2026-11-21T18:06:13+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "top_pay_to": "0xa9dd7cc9cbf0e05551332209289f04be36bc2315",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.2721,
-      "amount_cv": 0.0389,
-      "gap_cv": 9.3573,
-      "class": "operator_test"
+      "hour_concentration": 0.2832,
+      "amount_cv": 0.0,
+      "gap_cv": 6.7127,
+      "class": "script"
     },
     {
       "address": "0x43ccd4fcd022da0b55235f088cd3e9b85060e572",
@@ -3090,38 +3123,6 @@
       "amount_cv": 0.0752,
       "gap_cv": 8.7901,
       "class": "script"
-    },
-    {
-      "address": "0x382ea5a5b69d1f0106662a9dcb35748863a3bb30",
-      "confidence": 0.9,
-      "scores": {
-        "operator_test": 1.0,
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
-      },
-      "reasons": [
-        "Operator test: pays only 0x7284d4\u2026299c and shares first-hop funder 0x3dd6f3\u20261af7 funded by payTo"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 5,
-      "payments": 410,
-      "usdc_volume": 8.2,
-      "median_amount_usdc": 0.02,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 6,
-      "first_seen": "2026-11-14T21:01:14+00:00",
-      "last_seen": "2026-11-17T18:08:17+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.2,
-      "amount_cv": 0.0,
-      "gap_cv": 10.2225,
-      "class": "operator_test"
     },
     {
       "address": "0xbe25df63b4dfb0857c667b789fdd72d377e51d89",
@@ -3167,31 +3168,31 @@
         "script": 8.7
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 12511)",
-        "Rapid automated burst (median gap 7s)",
-        "Single-endpoint loop (340 txs to 1 payTo)",
+        "High non-x402 Base activity (nonce 12528)",
+        "Rapid automated burst (median gap 8s)",
+        "Single-endpoint loop (342 txs to 1 payTo)",
         "24/7 operation (8/8 sampled UTC hours, 100%)",
         "Dependent-call proxy (44 search-then-detail bursts)",
-        "Varied amounts & endpoint/dependent calls (amount CV=4.08, 1 payTo)"
+        "Varied amounts & endpoint/dependent calls (amount CV=4.09, 1 payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 12511,
-      "payments": 340,
-      "usdc_volume": 21.699415,
-      "median_amount_usdc": 0.002757,
+      "non_x402_tx_count": 12528,
+      "payments": 342,
+      "usdc_volume": 21.703839,
+      "median_amount_usdc": 0.002711,
       "unique_pay_to": 1,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:00:06+00:00",
-      "last_seen": "2026-12-10T15:08:15+00:00",
+      "first_seen": "2026-11-13T06:00:08+00:00",
+      "last_seen": "2026-12-12T09:05:46+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0xe9030014f5dae217d0a152f02a043567b16c1abf",
       "dependent_call_bursts": 44,
-      "hour_concentration": 0.2676,
-      "amount_cv": 4.083,
-      "gap_cv": 3.1246,
+      "hour_concentration": 0.2544,
+      "amount_cv": 4.0948,
+      "gap_cv": 3.0856,
       "class": "script"
     },
     {
@@ -3245,23 +3246,23 @@
         "Dependent-call proxy (1 search-then-detail burst)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 3,
-      "payments": 308,
-      "usdc_volume": 5.8045,
+      "non_x402_tx_count": 4,
+      "payments": 310,
+      "usdc_volume": 5.8505,
       "median_amount_usdc": 0.019,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:01:54+00:00",
-      "last_seen": "2026-12-10T15:07:55+00:00",
+      "first_seen": "2026-11-19T00:02:14+00:00",
+      "last_seen": "2026-12-11T18:08:08+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 1,
-      "hour_concentration": 0.2597,
-      "amount_cv": 0.1051,
-      "gap_cv": 4.8278,
+      "hour_concentration": 0.2581,
+      "amount_cv": 0.1011,
+      "gap_cv": 3.1524,
       "class": "script"
     },
     {
@@ -3276,27 +3277,27 @@
         "Minimal non-x402 activity (nonce 1)",
         "Rapid automated burst (median gap 0s)",
         "Uniform micropayments (uniformity=1.00, median=$0.0020)",
-        "Single-endpoint loop (283 txs to 1 payTo)",
+        "Single-endpoint loop (286 txs to 1 payTo)",
         "24/7 operation (8/8 sampled UTC hours, 100%)"
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 1,
-      "payments": 283,
-      "usdc_volume": 0.566,
+      "payments": 286,
+      "usdc_volume": 0.572,
       "median_amount_usdc": 0.002,
       "unique_pay_to": 1,
       "distinct_utc_hours": 8,
       "first_seen": "2026-12-03T06:03:29+00:00",
-      "last_seen": "2026-12-10T15:01:52+00:00",
+      "last_seen": "2026-12-12T09:02:21+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0xa9dd7cc9cbf0e05551332209289f04be36bc2315",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.4947,
+      "hour_concentration": 0.493,
       "amount_cv": 0.0,
-      "gap_cv": 4.8444,
+      "gap_cv": 4.3223,
       "class": "script"
     },
     {
@@ -3308,7 +3309,7 @@
         "script": 7.8
       },
       "reasons": [
-        "Moderate non-x402 Base activity (nonce 5)",
+        "Moderate non-x402 Base activity (nonce 6)",
         "Rapid automated burst (median gap 17s)",
         "Uniform micropayments (uniformity=0.99, median=$0.0200)",
         "Pays across 2 distinct endpoints",
@@ -3316,7 +3317,7 @@
         "Dependent-call proxy (1 search-then-detail burst)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 5,
+      "non_x402_tx_count": 6,
       "payments": 267,
       "usdc_volume": 5.142,
       "median_amount_usdc": 0.02,
@@ -3334,6 +3335,41 @@
       "amount_cv": 0.0863,
       "gap_cv": 3.7041,
       "class": "script"
+    },
+    {
+      "address": "0x0690a1669f51f17869d5982efbf1464a0a0252a3",
+      "confidence": 0.52,
+      "scores": {
+        "human": 1.0,
+        "agent": 7.6,
+        "script": 6.3
+      },
+      "reasons": [
+        "Task-paced cadence (median gap 91s)",
+        "Uniform micropayments (uniformity=0.99, median=$0.0185)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (3 search-then-detail bursts)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 4,
+      "payments": 265,
+      "usdc_volume": 4.846,
+      "median_amount_usdc": 0.0185,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-18T21:00:06+00:00",
+      "last_seen": "2026-12-12T09:07:12+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 3,
+      "hour_concentration": 0.2792,
+      "amount_cv": 0.1309,
+      "gap_cv": 2.4667,
+      "class": "agent"
     },
     {
       "address": "0x30d1bbb490414c5d9ceb63575829d426796b0e25",
@@ -3371,6 +3407,75 @@
       "class": "script"
     },
     {
+      "address": "0xef1b51afb15a8b5957edfdcef91dfdc89918544b",
+      "confidence": 0.48,
+      "scores": {
+        "human": 1.0,
+        "agent": 5.6,
+        "script": 6.3
+      },
+      "reasons": [
+        "Task-paced cadence (median gap 94s)",
+        "Uniform micropayments (uniformity=0.99, median=$0.0185)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 3,
+      "payments": 236,
+      "usdc_volume": 4.4145,
+      "median_amount_usdc": 0.0185,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-16T03:00:24+00:00",
+      "last_seen": "2026-12-12T09:07:57+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.1949,
+      "amount_cv": 0.0698,
+      "gap_cv": 2.5406,
+      "class": "script"
+    },
+    {
+      "address": "0xd9db1f3f2ecbdbf0484cf68b098cfc901991fdf0",
+      "confidence": 0.66,
+      "scores": {
+        "human": 2.3,
+        "agent": 4.5,
+        "script": 7.8
+      },
+      "reasons": [
+        "Moderate non-x402 Base activity (nonce 12)",
+        "Rapid automated burst (median gap 35s)",
+        "Uniform micropayments (uniformity=0.99, median=$0.0200)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 12,
+      "payments": 235,
+      "usdc_volume": 4.487,
+      "median_amount_usdc": 0.02,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-14T09:06:54+00:00",
+      "last_seen": "2026-12-12T09:08:08+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.2638,
+      "amount_cv": 0.0907,
+      "gap_cv": 3.6178,
+      "class": "script"
+    },
+    {
       "address": "0xf565a4e66fc9d76d4ab42ef447b3176d1fd1488b",
       "confidence": 0.56,
       "scores": {
@@ -3387,22 +3492,22 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 4,
-      "payments": 231,
-      "usdc_volume": 4.2535,
+      "payments": 232,
+      "usdc_volume": 4.272,
       "median_amount_usdc": 0.0185,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
       "first_seen": "2026-11-17T06:00:44+00:00",
-      "last_seen": "2026-12-10T15:07:55+00:00",
+      "last_seen": "2026-12-11T18:03:34+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 3,
-      "hour_concentration": 0.1905,
-      "amount_cv": 0.1216,
-      "gap_cv": 2.8484,
+      "hour_concentration": 0.1897,
+      "amount_cv": 0.1213,
+      "gap_cv": 2.7961,
       "class": "script"
     },
     {
@@ -3422,22 +3527,22 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 0,
-      "payments": 227,
-      "usdc_volume": 1.634,
+      "payments": 230,
+      "usdc_volume": 1.655,
       "median_amount_usdc": 0.007,
       "unique_pay_to": 4,
       "distinct_utc_hours": 8,
       "first_seen": "2026-11-13T06:00:01+00:00",
-      "last_seen": "2026-12-10T15:01:59+00:00",
+      "last_seen": "2026-12-12T09:01:40+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x6d6e695b09861467c7d462f5aaf31cf3540b9192",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.2687,
-      "amount_cv": 0.2464,
-      "gap_cv": 5.3335,
+      "hour_concentration": 0.2652,
+      "amount_cv": 0.2449,
+      "gap_cv": 5.0802,
       "class": "script"
     },
     {
@@ -3457,92 +3562,22 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 0,
-      "payments": 223,
-      "usdc_volume": 4.156,
+      "payments": 227,
+      "usdc_volume": 4.232,
       "median_amount_usdc": 0.0185,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
       "first_seen": "2026-11-18T21:01:55+00:00",
-      "last_seen": "2026-12-10T15:07:26+00:00",
+      "last_seen": "2026-12-11T06:07:15+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.4843,
-      "amount_cv": 0.0834,
-      "gap_cv": 4.3768,
-      "class": "script"
-    },
-    {
-      "address": "0x220f462e25363b898344e82b656450fe935e834f",
-      "confidence": 0.78,
-      "scores": {
-        "human": 1.0,
-        "agent": 4.6,
-        "script": 11.5
-      },
-      "reasons": [
-        "Zero non-x402 Base nonce (dedicated x402 wallet)",
-        "Rapid automated burst (median gap 0s)",
-        "Uniform micropayments (uniformity=1.00, median=$0.0020)",
-        "Single-endpoint loop (220 txs to 1 payTo)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 220,
-      "usdc_volume": 0.44,
-      "median_amount_usdc": 0.002,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 4,
-      "first_seen": "2026-12-07T18:05:54+00:00",
-      "last_seen": "2026-12-10T15:05:14+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0xa9dd7cc9cbf0e05551332209289f04be36bc2315",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.3864,
-      "amount_cv": 0.0,
-      "gap_cv": 8.7076,
-      "class": "script"
-    },
-    {
-      "address": "0x179c94e8cb6e30f2f74e1dd467502aa92d21298e",
-      "confidence": 0.56,
-      "scores": {
-        "human": 2.3,
-        "agent": 5.9,
-        "script": 7.8
-      },
-      "reasons": [
-        "Moderate non-x402 Base activity (nonce 5)",
-        "Rapid automated burst (median gap 67s)",
-        "Uniform micropayments (uniformity=0.99, median=$0.0190)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (1 search-then-detail burst)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 5,
-      "payments": 212,
-      "usdc_volume": 3.9415,
-      "median_amount_usdc": 0.019,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-20T03:01:21+00:00",
-      "last_seen": "2026-12-10T15:08:05+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 1,
-      "hour_concentration": 0.2075,
-      "amount_cv": 0.1075,
-      "gap_cv": 2.4496,
+      "hour_concentration": 0.4758,
+      "amount_cv": 0.0827,
+      "gap_cv": 4.3086,
       "class": "script"
     },
     {
@@ -3555,101 +3590,66 @@
       },
       "reasons": [
         "Moderate non-x402 Base activity (nonce 16)",
-        "Rapid automated burst (median gap 32s)",
-        "Uniform micropayments (uniformity=0.99, median=$0.0200)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (1 search-then-detail burst)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 16,
-      "payments": 211,
-      "usdc_volume": 3.9925,
-      "median_amount_usdc": 0.02,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-14T09:07:40+00:00",
-      "last_seen": "2026-12-10T15:07:05+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 1,
-      "hour_concentration": 0.1991,
-      "amount_cv": 0.1242,
-      "gap_cv": 3.0079,
-      "class": "script"
-    },
-    {
-      "address": "0x0690a1669f51f17869d5982efbf1464a0a0252a3",
-      "confidence": 0.52,
-      "scores": {
-        "human": 1.0,
-        "agent": 7.6,
-        "script": 6.3
-      },
-      "reasons": [
-        "Task-paced cadence (median gap 93s)",
-        "Uniform micropayments (uniformity=0.99, median=$0.0185)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (3 search-then-detail bursts)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 4,
-      "payments": 210,
-      "usdc_volume": 3.8495,
-      "median_amount_usdc": 0.0185,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-18T21:00:06+00:00",
-      "last_seen": "2026-12-10T15:08:05+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 3,
-      "hour_concentration": 0.1714,
-      "amount_cv": 0.1358,
-      "gap_cv": 2.2577,
-      "class": "agent"
-    },
-    {
-      "address": "0x319bd8e5f99ed3328cca132f463c87db94ea9f43",
-      "confidence": 0.47,
-      "scores": {
-        "human": 3.6,
-        "agent": 7.0,
-        "script": 6.3
-      },
-      "reasons": [
-        "High non-x402 Base activity (nonce 50)",
-        "Task-paced cadence (median gap 91s)",
+        "Rapid automated burst (median gap 34s)",
         "Uniform micropayments (uniformity=0.99, median=$0.0190)",
         "Pays across 2 distinct endpoints",
         "24/7 operation (8/8 sampled UTC hours, 100%)",
         "Dependent-call proxy (1 search-then-detail burst)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 50,
-      "payments": 174,
-      "usdc_volume": 3.241,
+      "non_x402_tx_count": 16,
+      "payments": 221,
+      "usdc_volume": 4.1825,
       "median_amount_usdc": 0.019,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-18T21:02:25+00:00",
-      "last_seen": "2026-12-10T15:07:31+00:00",
+      "first_seen": "2026-11-14T09:07:40+00:00",
+      "last_seen": "2026-12-11T18:08:08+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 1,
-      "hour_concentration": 0.2701,
-      "amount_cv": 0.1445,
-      "gap_cv": 2.8803,
+      "hour_concentration": 0.19,
+      "amount_cv": 0.1213,
+      "gap_cv": 2.9772,
+      "class": "script"
+    },
+    {
+      "address": "0x319bd8e5f99ed3328cca132f463c87db94ea9f43",
+      "confidence": 0.51,
+      "scores": {
+        "human": 3.6,
+        "agent": 7.6,
+        "script": 6.3
+      },
+      "reasons": [
+        "High non-x402 Base activity (nonce 51)",
+        "Task-paced cadence (median gap 91s)",
+        "Uniform micropayments (uniformity=0.99, median=$0.0190)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (3 search-then-detail bursts)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 51,
+      "payments": 189,
+      "usdc_volume": 3.511,
+      "median_amount_usdc": 0.019,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-18T21:02:25+00:00",
+      "last_seen": "2026-12-12T09:08:19+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 3,
+      "hour_concentration": 0.2804,
+      "amount_cv": 0.1474,
+      "gap_cv": 2.8286,
       "class": "agent"
     },
     {
@@ -3698,7 +3698,7 @@
       },
       "reasons": [
         "Moderate non-x402 Base activity (nonce 8)",
-        "Task-paced cadence (median gap 118s)",
+        "Task-paced cadence (median gap 123s)",
         "Uniform micropayments (uniformity=0.98, median=$0.0190)",
         "Pays across 2 distinct endpoints",
         "24/7 operation (8/8 sampled UTC hours, 100%)",
@@ -3706,22 +3706,58 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 8,
-      "payments": 112,
-      "usdc_volume": 2.096,
+      "payments": 116,
+      "usdc_volume": 2.172,
       "median_amount_usdc": 0.019,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
       "first_seen": "2026-11-17T06:02:52+00:00",
-      "last_seen": "2026-12-10T15:07:53+00:00",
+      "last_seen": "2026-12-11T18:06:57+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 1,
-      "hour_concentration": 0.2054,
-      "amount_cv": 0.1316,
-      "gap_cv": 2.4016,
+      "hour_concentration": 0.2241,
+      "amount_cv": 0.1292,
+      "gap_cv": 2.3462,
+      "class": "agent"
+    },
+    {
+      "address": "0xbf958288e4d97262ea99a7fdc52d239d81b8c8e9",
+      "confidence": 0.5,
+      "scores": {
+        "human": 1.0,
+        "agent": 9.0,
+        "script": 7.8
+      },
+      "reasons": [
+        "Zero non-x402 Base nonce (dedicated x402 wallet)",
+        "Task-paced cadence (median gap 124s)",
+        "Uniform micropayments (uniformity=0.97, median=$0.0190)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (4 search-then-detail bursts)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 103,
+      "usdc_volume": 1.9055,
+      "median_amount_usdc": 0.019,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-22T09:01:54+00:00",
+      "last_seen": "2026-12-12T09:07:18+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 4,
+      "hour_concentration": 0.2136,
+      "amount_cv": 0.1438,
+      "gap_cv": 3.7286,
       "class": "agent"
     },
     {
@@ -3735,29 +3771,29 @@
       "reasons": [
         "Zero non-x402 Base nonce (dedicated x402 wallet)",
         "Rapid automated burst (median gap 2s)",
-        "Varied payment amounts (uniformity=0.47)",
-        "Single-endpoint loop (90 txs to 1 payTo)",
+        "Varied payment amounts (uniformity=0.46)",
+        "Single-endpoint loop (85 txs to 1 payTo)",
         "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (17 search-then-detail bursts)"
+        "Dependent-call proxy (16 search-then-detail bursts)"
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 0,
-      "payments": 90,
-      "usdc_volume": 98.223,
+      "payments": 85,
+      "usdc_volume": 93.697716,
       "median_amount_usdc": 0.9,
       "unique_pay_to": 1,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:00:02+00:00",
+      "first_seen": "2026-11-18T09:00:02+00:00",
       "last_seen": "2026-11-25T18:00:06+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x85b47b40455ab2bd7921f76dce841b48c82d627c",
-      "dependent_call_bursts": 17,
-      "hour_concentration": 0.1778,
-      "amount_cv": 0.7425,
-      "gap_cv": 4.4313,
+      "dependent_call_bursts": 16,
+      "hour_concentration": 0.1529,
+      "amount_cv": 0.7462,
+      "gap_cv": 2.2697,
       "class": "agent"
     },
     {
@@ -3797,42 +3833,6 @@
       "class": "agent"
     },
     {
-      "address": "0xca0aa070354ebbb91ee2c29c69e299a496652d7a",
-      "confidence": 0.42,
-      "scores": {
-        "human": 1.5,
-        "agent": 9.2,
-        "script": 9.2
-      },
-      "reasons": [
-        "Zero non-x402 Base nonce (dedicated x402 wallet)",
-        "Rapid automated burst (median gap 1s)",
-        "Varied payment amounts (uniformity=0.48)",
-        "Single-endpoint loop (82 txs to 1 payTo)",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (17 search-then-detail bursts)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 82,
-      "usdc_volume": 94.483248,
-      "median_amount_usdc": 0.9,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:00:10+00:00",
-      "last_seen": "2026-11-26T09:00:03+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x85b47b40455ab2bd7921f76dce841b48c82d627c",
-      "dependent_call_bursts": 17,
-      "hour_concentration": 0.1829,
-      "amount_cv": 0.6495,
-      "gap_cv": 4.0406,
-      "class": "agent"
-    },
-    {
       "address": "0xe6f1d86daf6b6c4b2d42eadde3de18d192f0a7c1",
       "confidence": 0.48,
       "scores": {
@@ -3868,50 +3868,15 @@
       "class": "agent"
     },
     {
-      "address": "0xbf958288e4d97262ea99a7fdc52d239d81b8c8e9",
-      "confidence": 0.5,
-      "scores": {
-        "human": 1.0,
-        "agent": 9.0,
-        "script": 7.8
-      },
-      "reasons": [
-        "Zero non-x402 Base nonce (dedicated x402 wallet)",
-        "Task-paced cadence (median gap 125s)",
-        "Uniform micropayments (uniformity=0.96, median=$0.0190)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (2 search-then-detail bursts)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 78,
-      "usdc_volume": 1.4545,
-      "median_amount_usdc": 0.019,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-22T09:01:54+00:00",
-      "last_seen": "2026-12-10T15:07:34+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 2,
-      "hour_concentration": 0.2308,
-      "amount_cv": 0.1356,
-      "gap_cv": 3.5035,
-      "class": "agent"
-    },
-    {
       "address": "0x9b64260b12ad2ff9ba64ea51ccf11e174012f3b6",
-      "confidence": 0.52,
+      "confidence": 0.54,
       "scores": {
-        "human": 1.0,
-        "agent": 7.6,
+        "human": 2.3,
+        "agent": 8.1,
         "script": 6.3
       },
       "reasons": [
+        "Moderate non-x402 Base activity (nonce 6)",
         "Task-paced cadence (median gap 94s)",
         "Uniform micropayments (uniformity=0.97, median=$0.0195)",
         "Pays across 2 distinct endpoints",
@@ -3919,23 +3884,59 @@
         "Dependent-call proxy (2 search-then-detail bursts)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 4,
-      "payments": 72,
-      "usdc_volume": 1.2555,
+      "non_x402_tx_count": 6,
+      "payments": 77,
+      "usdc_volume": 1.3355,
       "median_amount_usdc": 0.0195,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T03:02:42+00:00",
-      "last_seen": "2026-12-10T15:04:41+00:00",
+      "first_seen": "2026-11-13T18:05:41+00:00",
+      "last_seen": "2026-12-12T09:07:54+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 2,
-      "hour_concentration": 0.2361,
-      "amount_cv": 0.2375,
-      "gap_cv": 2.6867,
+      "hour_concentration": 0.2208,
+      "amount_cv": 0.2427,
+      "gap_cv": 2.7514,
+      "class": "agent"
+    },
+    {
+      "address": "0xca0aa070354ebbb91ee2c29c69e299a496652d7a",
+      "confidence": 0.42,
+      "scores": {
+        "human": 1.5,
+        "agent": 9.2,
+        "script": 9.2
+      },
+      "reasons": [
+        "Zero non-x402 Base nonce (dedicated x402 wallet)",
+        "Rapid automated burst (median gap 1s)",
+        "Varied payment amounts (uniformity=0.49)",
+        "Single-endpoint loop (76 txs to 1 payTo)",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (16 search-then-detail bursts)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 76,
+      "usdc_volume": 88.696872,
+      "median_amount_usdc": 0.9,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-18T09:00:16+00:00",
+      "last_seen": "2026-11-26T09:00:03+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x85b47b40455ab2bd7921f76dce841b48c82d627c",
+      "dependent_call_bursts": 16,
+      "hour_concentration": 0.1579,
+      "amount_cv": 0.6479,
+      "gap_cv": 2.0313,
       "class": "agent"
     },
     {
@@ -3949,29 +3950,29 @@
       "reasons": [
         "Minimal non-x402 activity (nonce 1)",
         "Task-paced cadence (median gap 98s)",
-        "Uniform micropayments (uniformity=0.97, median=$0.0195)",
+        "Uniform micropayments (uniformity=0.97, median=$0.0190)",
         "Pays across 2 distinct endpoints",
         "24/7 operation (8/8 sampled UTC hours, 100%)",
         "Dependent-call proxy (1 search-then-detail burst)"
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 1,
-      "payments": 64,
-      "usdc_volume": 1.221,
-      "median_amount_usdc": 0.0195,
+      "payments": 72,
+      "usdc_volume": 1.349,
+      "median_amount_usdc": 0.019,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
       "first_seen": "2026-11-18T21:00:06+00:00",
-      "last_seen": "2026-12-10T15:05:31+00:00",
+      "last_seen": "2026-12-12T09:04:08+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 1,
-      "hour_concentration": 0.25,
-      "amount_cv": 0.1086,
-      "gap_cv": 2.4539,
+      "hour_concentration": 0.2222,
+      "amount_cv": 0.1429,
+      "gap_cv": 2.4312,
       "class": "agent"
     },
     {
@@ -4011,6 +4012,42 @@
       "class": "agent"
     },
     {
+      "address": "0x9b7749a4c30ed5a5cf79fb09933a098074a4f7a2",
+      "confidence": 0.46,
+      "scores": {
+        "human": 1.0,
+        "agent": 8.4,
+        "script": 7.8
+      },
+      "reasons": [
+        "Zero non-x402 Base nonce (dedicated x402 wallet)",
+        "Task-paced cadence (median gap 94s)",
+        "Uniform micropayments (uniformity=0.95, median=$0.0195)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (1 search-then-detail burst)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 59,
+      "usdc_volume": 1.065,
+      "median_amount_usdc": 0.0195,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-12-01T00:01:58+00:00",
+      "last_seen": "2026-12-12T09:07:14+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 1,
+      "hour_concentration": 0.2034,
+      "amount_cv": 0.1903,
+      "gap_cv": 2.9823,
+      "class": "agent"
+    },
+    {
       "address": "0x11eb10655b0ee99362f6c225899c36681d5f45c6",
       "confidence": 0.49,
       "scores": {
@@ -4044,6 +4081,42 @@
       "hour_concentration": 0.3396,
       "amount_cv": 0.0956,
       "gap_cv": 2.7908,
+      "class": "agent"
+    },
+    {
+      "address": "0x2f96a865d524ae12359036665b6feb6aa1af6a0e",
+      "confidence": 0.51,
+      "scores": {
+        "human": 2.3,
+        "agent": 7.5,
+        "script": 6.3
+      },
+      "reasons": [
+        "Moderate non-x402 Base activity (nonce 14)",
+        "Task-paced cadence (median gap 100s)",
+        "Uniform micropayments (uniformity=0.94, median=$0.0195)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (1 search-then-detail burst)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 14,
+      "payments": 53,
+      "usdc_volume": 0.926,
+      "median_amount_usdc": 0.0195,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-19T00:01:07+00:00",
+      "last_seen": "2026-12-12T09:04:25+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 1,
+      "hour_concentration": 0.1887,
+      "amount_cv": 0.2325,
+      "gap_cv": 2.4363,
       "class": "agent"
     },
     {
@@ -4092,7 +4165,7 @@
       },
       "reasons": [
         "Moderate non-x402 Base activity (nonce 11)",
-        "Task-paced cadence (median gap 179s)",
+        "Task-paced cadence (median gap 180s)",
         "Uniform micropayments (uniformity=0.96, median=$0.0195)",
         "Pays across 2 distinct endpoints",
         "24/7 operation (8/8 sampled UTC hours, 100%)",
@@ -4100,93 +4173,22 @@
       ],
       "wallet_type": "eoa",
       "non_x402_tx_count": 11,
-      "payments": 50,
-      "usdc_volume": 0.906,
+      "payments": 51,
+      "usdc_volume": 0.9255,
       "median_amount_usdc": 0.0195,
       "unique_pay_to": 2,
       "distinct_utc_hours": 8,
       "first_seen": "2026-11-17T18:04:51+00:00",
-      "last_seen": "2026-12-10T15:04:52+00:00",
+      "last_seen": "2026-12-11T18:00:26+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"
       ],
       "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
       "dependent_call_bursts": 1,
-      "hour_concentration": 0.18,
-      "amount_cv": 0.1959,
-      "gap_cv": 2.0158,
-      "class": "agent"
-    },
-    {
-      "address": "0x101324cbde8745ca62dcc595b17f95e582c36bd2",
-      "confidence": 0.49,
-      "scores": {
-        "human": 1.0,
-        "agent": 7.1,
-        "script": 6.3
-      },
-      "reasons": [
-        "Task-paced cadence (median gap 293s)",
-        "Uniform micropayments (uniformity=0.98, median=$0.0200)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Varied amounts & endpoint/dependent calls (amount CV=0.25, 2 payTo)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 3,
-      "payments": 50,
-      "usdc_volume": 0.87,
-      "median_amount_usdc": 0.02,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-13T18:00:47+00:00",
-      "last_seen": "2026-12-10T15:06:18+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.18,
-      "amount_cv": 0.2521,
-      "gap_cv": 1.7616,
-      "class": "agent"
-    },
-    {
-      "address": "0x2f96a865d524ae12359036665b6feb6aa1af6a0e",
-      "confidence": 0.51,
-      "scores": {
-        "human": 2.3,
-        "agent": 7.5,
-        "script": 6.3
-      },
-      "reasons": [
-        "Moderate non-x402 Base activity (nonce 14)",
-        "Task-paced cadence (median gap 100s)",
-        "Uniform micropayments (uniformity=0.94, median=$0.0195)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (8/8 sampled UTC hours, 100%)",
-        "Dependent-call proxy (1 search-then-detail burst)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 14,
-      "payments": 49,
-      "usdc_volume": 0.866,
-      "median_amount_usdc": 0.0195,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 8,
-      "first_seen": "2026-11-12T15:04:41+00:00",
-      "last_seen": "2026-12-10T15:01:01+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 1,
-      "hour_concentration": 0.1837,
-      "amount_cv": 0.2211,
-      "gap_cv": 2.4263,
+      "hour_concentration": 0.1961,
+      "amount_cv": 0.194,
+      "gap_cv": 1.9505,
       "class": "agent"
     },
     {
@@ -4293,42 +4295,6 @@
       "hour_concentration": 0.5106,
       "amount_cv": 1.0061,
       "gap_cv": 3.7275,
-      "class": "agent"
-    },
-    {
-      "address": "0x9b7749a4c30ed5a5cf79fb09933a098074a4f7a2",
-      "confidence": 0.46,
-      "scores": {
-        "human": 1.0,
-        "agent": 8.4,
-        "script": 7.8
-      },
-      "reasons": [
-        "Zero non-x402 Base nonce (dedicated x402 wallet)",
-        "Task-paced cadence (median gap 94s)",
-        "Uniform micropayments (uniformity=0.93, median=$0.0195)",
-        "Pays across 2 distinct endpoints",
-        "24/7 operation (6/8 sampled UTC hours, 75%)",
-        "Dependent-call proxy (1 search-then-detail burst)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 46,
-      "usdc_volume": 0.842,
-      "median_amount_usdc": 0.0195,
-      "unique_pay_to": 2,
-      "distinct_utc_hours": 6,
-      "first_seen": "2026-12-01T00:01:58+00:00",
-      "last_seen": "2026-12-10T15:07:37+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 1,
-      "hour_concentration": 0.2609,
-      "amount_cv": 0.1767,
-      "gap_cv": 3.037,
       "class": "agent"
     },
     {
@@ -4440,6 +4406,76 @@
       "class": "agent"
     },
     {
+      "address": "0xeeaa9f014caa7c3ada5cc2c1665b49e8927a62ee",
+      "confidence": 0.57,
+      "scores": {
+        "human": 1.0,
+        "agent": 8.5,
+        "script": 6.3
+      },
+      "reasons": [
+        "Task-paced cadence (median gap 123s)",
+        "Uniform micropayments (uniformity=0.93, median=$0.0195)",
+        "Pays across 2 distinct endpoints",
+        "24/7 operation (8/8 sampled UTC hours, 100%)",
+        "Dependent-call proxy (1 search-then-detail burst)",
+        "Varied amounts & endpoint/dependent calls (amount CV=0.27, 2 payTo)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 3,
+      "payments": 43,
+      "usdc_volume": 0.7205,
+      "median_amount_usdc": 0.0195,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 8,
+      "first_seen": "2026-11-19T12:01:52+00:00",
+      "last_seen": "2026-12-07T18:07:47+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
+      "dependent_call_bursts": 1,
+      "hour_concentration": 0.2558,
+      "amount_cv": 0.2662,
+      "gap_cv": 2.4793,
+      "class": "agent"
+    },
+    {
+      "address": "0x371dcbe398eedf7d8663b150c1b9dc0e8c6ead4b",
+      "confidence": 0.51,
+      "scores": {
+        "human": 5.4,
+        "agent": 4.0,
+        "script": 4.4
+      },
+      "reasons": [
+        "High non-x402 Base activity (nonce 54)",
+        "Varied payment amounts (uniformity=0.00)",
+        "Higher ticket size (median $15.59)",
+        "Single-endpoint loop (10 txs to 1 payTo)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 54,
+      "payments": 10,
+      "usdc_volume": 162.075479,
+      "median_amount_usdc": 15.589086,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 4,
+      "first_seen": "2026-11-18T09:01:26+00:00",
+      "last_seen": "2026-12-12T09:07:47+00:00",
+      "facilitator": "Meridian",
+      "facilitators": [
+        "Meridian"
+      ],
+      "top_pay_to": "0x8e7769d440b3460b92159dd9c6d17302b036e2d6",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.5,
+      "amount_cv": 0.326,
+      "gap_cv": 0.5883,
+      "class": "human"
+    },
+    {
       "address": "0xa6a90366a307080bccb859642d3378121fe8809d",
       "confidence": 0.41,
       "scores": {
@@ -4448,20 +4484,20 @@
         "script": 5.3
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 197)",
+        "High non-x402 Base activity (nonce 198)",
         "Varied payment amounts (uniformity=0.00)",
-        "Higher ticket size (median $18.77)",
-        "Single-endpoint loop (10 txs to 1 payTo)",
-        "24/7 operation (7/8 sampled UTC hours, 88%)"
+        "Higher ticket size (median $17.64)",
+        "Single-endpoint loop (9 txs to 1 payTo)",
+        "24/7 operation (6/8 sampled UTC hours, 75%)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 197,
-      "payments": 10,
-      "usdc_volume": 181.821316,
-      "median_amount_usdc": 18.770533,
+      "non_x402_tx_count": 198,
+      "payments": 9,
+      "usdc_volume": 156.191113,
+      "median_amount_usdc": 17.643857,
       "unique_pay_to": 1,
-      "distinct_utc_hours": 7,
-      "first_seen": "2026-11-12T15:04:57+00:00",
+      "distinct_utc_hours": 6,
+      "first_seen": "2026-11-13T18:05:50+00:00",
       "last_seen": "2026-12-05T00:04:36+00:00",
       "facilitator": "Meridian",
       "facilitators": [
@@ -4469,43 +4505,9 @@
       ],
       "top_pay_to": "0x8e7769d440b3460b92159dd9c6d17302b036e2d6",
       "dependent_call_bursts": 0,
-      "hour_concentration": 0.3,
-      "amount_cv": 0.3038,
-      "gap_cv": 0.6752,
-      "class": "human"
-    },
-    {
-      "address": "0x371dcbe398eedf7d8663b150c1b9dc0e8c6ead4b",
-      "confidence": 0.59,
-      "scores": {
-        "human": 5.4,
-        "agent": 3.1,
-        "script": 3.7
-      },
-      "reasons": [
-        "High non-x402 Base activity (nonce 52)",
-        "Varied payment amounts (uniformity=0.00)",
-        "Higher ticket size (median $16.62)",
-        "Single-endpoint loop (7 txs to 1 payTo)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 52,
-      "payments": 7,
-      "usdc_volume": 116.124262,
-      "median_amount_usdc": 16.618883,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 4,
-      "first_seen": "2026-11-18T09:01:26+00:00",
-      "last_seen": "2026-12-06T15:06:46+00:00",
-      "facilitator": "Meridian",
-      "facilitators": [
-        "Meridian"
-      ],
-      "top_pay_to": "0x8e7769d440b3460b92159dd9c6d17302b036e2d6",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.5714,
-      "amount_cv": 0.3692,
-      "gap_cv": 0.3947,
+      "hour_concentration": 0.3333,
+      "amount_cv": 0.2997,
+      "gap_cv": 0.6422,
       "class": "human"
     },
     {
@@ -4517,11 +4519,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 5281689)",
+        "High non-x402 Base activity (nonce 5281769)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 5281689,
+      "non_x402_tx_count": 5281769,
       "payments": 7,
       "usdc_volume": 0.31,
       "median_amount_usdc": 0.05,
@@ -4549,11 +4551,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1949201)",
+        "High non-x402 Base activity (nonce 1949385)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1949201,
+      "non_x402_tx_count": 1949385,
       "payments": 7,
       "usdc_volume": 0.27,
       "median_amount_usdc": 0.05,
@@ -4614,13 +4616,13 @@
         "script": 3.7
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 51)",
+        "High non-x402 Base activity (nonce 52)",
         "Varied payment amounts (uniformity=0.00)",
         "Higher ticket size (median $15.82)",
         "Single-endpoint loop (6 txs to 1 payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 51,
+      "non_x402_tx_count": 52,
       "payments": 6,
       "usdc_volume": 99.190861,
       "median_amount_usdc": 15.824314,
@@ -4648,12 +4650,12 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 51)",
+        "High non-x402 Base activity (nonce 53)",
         "Varied payment amounts (uniformity=0.00)",
         "Higher ticket size (median $15.06)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 51,
+      "non_x402_tx_count": 53,
       "payments": 5,
       "usdc_volume": 89.506495,
       "median_amount_usdc": 15.056294,
@@ -4681,12 +4683,12 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 207)",
+        "High non-x402 Base activity (nonce 209)",
         "Varied payment amounts (uniformity=0.00)",
         "Higher ticket size (median $15.40)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 207,
+      "non_x402_tx_count": 209,
       "payments": 4,
       "usdc_volume": 65.171775,
       "median_amount_usdc": 15.395228,
@@ -4714,12 +4716,12 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 174)",
+        "High non-x402 Base activity (nonce 176)",
         "Varied payment amounts (uniformity=0.00)",
         "Higher ticket size (median $15.58)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 174,
+      "non_x402_tx_count": 176,
       "payments": 4,
       "usdc_volume": 61.461317,
       "median_amount_usdc": 15.584822,
@@ -4736,6 +4738,39 @@
       "hour_concentration": 0.5,
       "amount_cv": 0.1527,
       "gap_cv": 0.3224,
+      "class": "human"
+    },
+    {
+      "address": "0xdd95200278b69f413d6f95ec2fb3d6f56dea59bb",
+      "confidence": 0.49,
+      "scores": {
+        "human": 5.5,
+        "agent": 4.3,
+        "script": 2.0
+      },
+      "reasons": [
+        "EIP-7702 delegated EOA",
+        "High non-x402 Base activity (nonce 4136)",
+        "Varied payment amounts (uniformity=0.67)"
+      ],
+      "wallet_type": "eip7702",
+      "non_x402_tx_count": 4136,
+      "payments": 4,
+      "usdc_volume": 0.012,
+      "median_amount_usdc": 0.003,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 2,
+      "first_seen": "2026-11-14T21:00:06+00:00",
+      "last_seen": "2026-12-12T09:04:55+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x40a8cdd6a10ec1a8cb3dfb2834675e7a2cf4ad8b",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.75,
+      "amount_cv": 0.6667,
+      "gap_cv": 0.873,
       "class": "human"
     },
     {
@@ -4802,38 +4837,6 @@
       "class": "human"
     },
     {
-      "address": "0x647c7f451dd59d0162d70b67dcfea9aaf49075c1",
-      "confidence": 0.37,
-      "scores": {
-        "human": 4.1,
-        "agent": 3.8,
-        "script": 2.6
-      },
-      "reasons": [
-        "High non-x402 Base activity (nonce 2459)",
-        "Varied payment amounts (uniformity=0.50)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 2459,
-      "payments": 3,
-      "usdc_volume": 0.025,
-      "median_amount_usdc": 0.01,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 3,
-      "first_seen": "2026-11-12T03:06:57+00:00",
-      "last_seen": "2026-11-23T12:03:03+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x40a8cdd6a10ec1a8cb3dfb2834675e7a2cf4ad8b",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.3333,
-      "amount_cv": 0.2828,
-      "gap_cv": 0.2093,
-      "class": "human"
-    },
-    {
       "address": "0x23a2820ecd9b86e476fc4095c2bfb7f65e2c84ff",
       "confidence": 0.43,
       "scores": {
@@ -4842,11 +4845,11 @@
         "script": 2.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 2948)",
+        "High non-x402 Base activity (nonce 2950)",
         "Varied payment amounts (uniformity=0.50)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 2948,
+      "non_x402_tx_count": 2950,
       "payments": 3,
       "usdc_volume": 0.021,
       "median_amount_usdc": 0.01,
@@ -4874,10 +4877,10 @@
         "script": 2.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 3632)"
+        "High non-x402 Base activity (nonce 3634)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 3632,
+      "non_x402_tx_count": 3634,
       "payments": 3,
       "usdc_volume": 0.015,
       "median_amount_usdc": 0.005,
@@ -4905,10 +4908,10 @@
         "script": 2.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 49)"
+        "High non-x402 Base activity (nonce 50)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 49,
+      "non_x402_tx_count": 50,
       "payments": 3,
       "usdc_volume": 0.015,
       "median_amount_usdc": 0.005,
@@ -4936,11 +4939,11 @@
         "script": 2.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 4188)",
+        "High non-x402 Base activity (nonce 4193)",
         "Varied payment amounts (uniformity=0.50)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 4188,
+      "non_x402_tx_count": 4193,
       "payments": 3,
       "usdc_volume": 0.007,
       "median_amount_usdc": 0.001,
@@ -4958,6 +4961,68 @@
       "amount_cv": 0.8081,
       "gap_cv": 0.2498,
       "class": "human"
+    },
+    {
+      "address": "0x0d8588eb47df9ca9885e102fd544d93628036f6b",
+      "confidence": 0.0,
+      "scores": {
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
+      },
+      "reasons": [
+        "Insufficient sample (2 payments <= 2; minimum 3 required)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 2,
+      "usdc_volume": 79.98,
+      "median_amount_usdc": 39.99,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 1,
+      "first_seen": "2026-12-12T09:03:33+00:00",
+      "last_seen": "2026-12-12T09:03:43+00:00",
+      "facilitator": "PayAI",
+      "facilitators": [
+        "PayAI"
+      ],
+      "top_pay_to": "0x32bc36ac43ac5545d0eb29960290b85f8f219008",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 1.0,
+      "amount_cv": 0.0,
+      "gap_cv": null,
+      "class": "insufficient_data"
+    },
+    {
+      "address": "0xf2f20f346a61c31d7744105accef0a3cee668528",
+      "confidence": 0.0,
+      "scores": {
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
+      },
+      "reasons": [
+        "Insufficient sample (2 payments <= 2; minimum 3 required)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 2,
+      "usdc_volume": 24.0,
+      "median_amount_usdc": 12.0,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 2,
+      "first_seen": "2026-11-28T15:04:25+00:00",
+      "last_seen": "2026-12-04T21:00:48+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x47d3394c7234714e4b9e9b74827c12be847f9dda",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.5,
+      "amount_cv": 0.0,
+      "gap_cv": null,
+      "class": "insufficient_data"
     },
     {
       "address": "0x17eb4c3f777c4c175393023cd717260707bb22be",
@@ -5018,37 +5083,6 @@
       "dependent_call_bursts": 0,
       "hour_concentration": 0.5,
       "amount_cv": 0.5,
-      "gap_cv": null,
-      "class": "insufficient_data"
-    },
-    {
-      "address": "0x957fdc7c7e6aba1623e0901459d3fd57999820a0",
-      "confidence": 0.0,
-      "scores": {
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
-      },
-      "reasons": [
-        "Insufficient sample (2 payments <= 2; minimum 3 required)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 2,
-      "usdc_volume": 20.0,
-      "median_amount_usdc": 10.0,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 2,
-      "first_seen": "2026-11-26T09:03:38+00:00",
-      "last_seen": "2026-12-01T12:05:36+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x47d3394c7234714e4b9e9b74827c12be847f9dda",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 0.5,
-      "amount_cv": 0.0,
       "gap_cv": null,
       "class": "insufficient_data"
     },
@@ -5239,6 +5273,37 @@
       "class": "insufficient_data"
     },
     {
+      "address": "0x0351bba551fbcb3461ea076c823ecb1c2b000cf5",
+      "confidence": 0.0,
+      "scores": {
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
+      },
+      "reasons": [
+        "Insufficient sample (2 payments <= 2; minimum 3 required)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 2,
+      "usdc_volume": 0.84,
+      "median_amount_usdc": 0.42,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 1,
+      "first_seen": "2026-12-11T18:02:56+00:00",
+      "last_seen": "2026-12-11T18:05:04+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0x43b85ae58f0a2505c710bc715d6f3eb16b1f63de",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 1.0,
+      "amount_cv": 0.1905,
+      "gap_cv": null,
+      "class": "insufficient_data"
+    },
+    {
       "address": "0xc084cd10577e59f5ce5634ca09a5c50063d3b017",
       "confidence": 0.0,
       "scores": {
@@ -5327,6 +5392,68 @@
       "top_pay_to": "0xa733875f2f7e8a2817040b5c60b63ae07d58a1d6",
       "dependent_call_bursts": 0,
       "hour_concentration": 0.5,
+      "amount_cv": 0.0,
+      "gap_cv": null,
+      "class": "insufficient_data"
+    },
+    {
+      "address": "0xdeafcd44c2509ac1ac6ea431a8b8701b337cb943",
+      "confidence": 0.0,
+      "scores": {
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
+      },
+      "reasons": [
+        "Insufficient sample (2 payments <= 2; minimum 3 required)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 2,
+      "usdc_volume": 0.431,
+      "median_amount_usdc": 0.2155,
+      "unique_pay_to": 2,
+      "distinct_utc_hours": 2,
+      "first_seen": "2026-11-19T00:08:08+00:00",
+      "last_seen": "2026-12-04T09:06:49+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0xe9030014f5dae217d0a152f02a043567b16c1abf",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 0.5,
+      "amount_cv": 0.949,
+      "gap_cv": null,
+      "class": "insufficient_data"
+    },
+    {
+      "address": "0x2dc343e99b63897d705470cf86dcdb5bd8b21152",
+      "confidence": 0.0,
+      "scores": {
+        "human": 0.0,
+        "agent": 0.0,
+        "script": 0.0
+      },
+      "reasons": [
+        "Insufficient sample (2 payments <= 2; minimum 3 required)"
+      ],
+      "wallet_type": "eoa",
+      "non_x402_tx_count": 0,
+      "payments": 2,
+      "usdc_volume": 0.1,
+      "median_amount_usdc": 0.05,
+      "unique_pay_to": 1,
+      "distinct_utc_hours": 1,
+      "first_seen": "2026-12-11T18:07:22+00:00",
+      "last_seen": "2026-12-11T18:07:44+00:00",
+      "facilitator": "Coinbase CDP",
+      "facilitators": [
+        "Coinbase CDP"
+      ],
+      "top_pay_to": "0xf72c2869e08f7cd85dea9563ac8de88a7bf975be",
+      "dependent_call_bursts": 0,
+      "hour_concentration": 1.0,
       "amount_cv": 0.0,
       "gap_cv": null,
       "class": "insufficient_data"
@@ -5599,130 +5726,6 @@
       "distinct_utc_hours": 1,
       "first_seen": "2026-11-21T18:02:46+00:00",
       "last_seen": "2026-11-21T18:05:50+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 1.0,
-      "amount_cv": 0.0,
-      "gap_cv": null,
-      "class": "insufficient_data"
-    },
-    {
-      "address": "0x3cf508459cbd30224e3f1a69dc7afbfe69ec4962",
-      "confidence": 0.0,
-      "scores": {
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
-      },
-      "reasons": [
-        "Insufficient sample (2 payments <= 2; minimum 3 required)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 2,
-      "usdc_volume": 0.04,
-      "median_amount_usdc": 0.02,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 1,
-      "first_seen": "2026-11-19T00:03:23+00:00",
-      "last_seen": "2026-11-19T00:06:22+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 1.0,
-      "amount_cv": 0.0,
-      "gap_cv": null,
-      "class": "insufficient_data"
-    },
-    {
-      "address": "0x5b86c3086a1ea47456fa74c3f4bf7e147c5704ae",
-      "confidence": 0.0,
-      "scores": {
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
-      },
-      "reasons": [
-        "Insufficient sample (2 payments <= 2; minimum 3 required)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 2,
-      "usdc_volume": 0.04,
-      "median_amount_usdc": 0.02,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 1,
-      "first_seen": "2026-11-21T18:02:46+00:00",
-      "last_seen": "2026-11-21T18:05:50+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 1.0,
-      "amount_cv": 0.0,
-      "gap_cv": null,
-      "class": "insufficient_data"
-    },
-    {
-      "address": "0x5bfedfd5ab7f0a0cb2b5eb24388ad10ba5c77a99",
-      "confidence": 0.0,
-      "scores": {
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
-      },
-      "reasons": [
-        "Insufficient sample (2 payments <= 2; minimum 3 required)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 2,
-      "usdc_volume": 0.04,
-      "median_amount_usdc": 0.02,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 1,
-      "first_seen": "2026-11-20T03:02:20+00:00",
-      "last_seen": "2026-11-20T03:05:25+00:00",
-      "facilitator": "Coinbase CDP",
-      "facilitators": [
-        "Coinbase CDP"
-      ],
-      "top_pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-      "dependent_call_bursts": 0,
-      "hour_concentration": 1.0,
-      "amount_cv": 0.0,
-      "gap_cv": null,
-      "class": "insufficient_data"
-    },
-    {
-      "address": "0x5edbd375deda3118e9ff84602a0d8eff9c271621",
-      "confidence": 0.0,
-      "scores": {
-        "human": 0.0,
-        "agent": 0.0,
-        "script": 0.0
-      },
-      "reasons": [
-        "Insufficient sample (2 payments <= 2; minimum 3 required)"
-      ],
-      "wallet_type": "eoa",
-      "non_x402_tx_count": 0,
-      "payments": 2,
-      "usdc_volume": 0.04,
-      "median_amount_usdc": 0.02,
-      "unique_pay_to": 1,
-      "distinct_utc_hours": 1,
-      "first_seen": "2026-11-19T00:04:27+00:00",
-      "last_seen": "2026-11-19T00:06:20+00:00",
       "facilitator": "Coinbase CDP",
       "facilitators": [
         "Coinbase CDP"

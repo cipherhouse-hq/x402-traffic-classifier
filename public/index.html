@@ -56,7 +56,7 @@
         "creator": {
           "@id": "https://cipherhouse-x402-classifier.pages.dev/#organization"
         },
-        "dateModified": "2026-12-11T03:23:23+00:00",
+        "dateModified": "2026-12-12T12:31:25+00:00",
         "isAccessibleForFree": true,
         "license": "https://github.com/cipherhouse-hq/x402-traffic-classifier/blob/main/LICENSE",
         "distribution": [
@@ -102,7 +102,7 @@
         </nav>
       </div>
       <div class="topbar-right">
-        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-11 03:23:23 UTC</div>
+        <div class="meta-badge" id="dataAsOfBadge">Data as of 2026-12-12 12:31:25 UTC</div>
         <a class="btn-primary" href="/sellers">Top sellers</a>
       </div>
     </div>
@@ -112,7 +112,7 @@
     <div class="context-bar">
       <div class="context-title">
         <h1>Base x402 payer traffic</h1>
-        <p class="context-summary" id="contextSummary">48.9% of classified payer addresses (1,302 / 2,661) behave like scripts &middot; 1.15% sample of 145,058 blocks</p>
+        <p class="context-summary" id="contextSummary">50.4% of classified payer addresses (1,397 / 2,771) behave like scripts &middot; 1.16% sample of 147,559 blocks</p>
       </div>
       <div class="segmented" id="trendToggle" role="group" aria-label="Chart metric">
         <button type="button" class="active" data-metric="payments">Settlements</button>
@@ -147,42 +147,42 @@
         <div class="stat-cell">
           <div class="stat-label">Script payer addresses</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiScriptShare">48.9%</span>
+            <span class="stat-value" id="kpiScriptShare">50.4%</span>
             <span class="stat-spark" id="sparkScript"></span>
           </div>
-          <div class="stat-sub" id="kpiScriptSub">1,302 of 2,661 classified</div>
+          <div class="stat-sub" id="kpiScriptSub">1,397 of 2,771 classified</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Unique payer addresses</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiPayers">4,286</span>
+            <span class="stat-value" id="kpiPayers">4,396</span>
             <span class="stat-spark" id="sparkPayers"></span>
           </div>
-          <div class="stat-sub" id="kpiPayersSub">2,661 classified &middot; 1,625 &le; 2 txs</div>
+          <div class="stat-sub" id="kpiPayersSub">2,771 classified &middot; 1,625 &le; 2 txs</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Settlements (30d)</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiPayments">83,553</span>
+            <span class="stat-value" id="kpiPayments">89,868</span>
             <span class="stat-spark" id="sparkPayments"></span>
           </div>
-          <div class="stat-sub" id="kpiPaymentsSub">81,708 classified &middot; 1,845 &le; 2 txs</div>
+          <div class="stat-sub" id="kpiPaymentsSub">88,027 classified &middot; 1,841 &le; 2 txs</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Sampled USDC</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiVolume">$6,532.26</span>
+            <span class="stat-value" id="kpiVolume">$6,868.83</span>
             <span class="stat-spark" id="sparkVolume"></span>
           </div>
-          <div class="stat-sub" id="kpiVolumeSub">Avg $0.0782 per tx</div>
+          <div class="stat-sub" id="kpiVolumeSub">Avg $0.0764 per tx</div>
         </div>
         <div class="stat-cell">
           <div class="stat-label">Agent share of payments</div>
           <div class="stat-line">
-            <span class="stat-value" id="kpiAgentShare">7.9%</span>
+            <span class="stat-value" id="kpiAgentShare">7.5%</span>
             <span class="stat-spark" id="sparkAgent"></span>
           </div>
-          <div class="stat-sub" id="kpiAgentSub">payer addresses: 393 agent &middot; 950 operator test &middot; 16 human</div>
+          <div class="stat-sub" id="kpiAgentSub">payer addresses: 396 agent &middot; 962 operator test &middot; 16 human</div>
         </div>
       </div>
 
@@ -193,7 +193,7 @@
       </div>
     </section>
 
-    <p class="chart-footnote" id="chartFootnote">1.15% sample of 145,058 blocks (2,661 classified of 4,286 payer addresses); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
+    <p class="chart-footnote" id="chartFootnote">1.16% sample of 147,559 blocks (2,771 classified of 4,396 payer addresses); strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a></p>
 
     <section class="data-section" id="monthlyTrendSection" aria-label="Monthly share trend">
       <div class="section-head">
