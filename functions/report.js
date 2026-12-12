@@ -114,6 +114,15 @@ function fundingSection(report, total) {
   <table aria-label="Funding sources">${heads(["Source","Payments","Share"])}<tbody>${sources.map(s=>`<tr><th scope="row"><i class="${s.key}" style="background-color:var(--${s.color})"></i>${s.name}</th><td>${num(s.n)}</td><td>${pct(s.n,total)}</td></tr>`).join("")}</tbody></table></section>`;
 }
 
+function compactDay(row) {
+  const count = row.n ? num(row.n) + (row.n === 1 ? " payment" : " payments") : "—";
+  const shares = classes.filter(([key]) => row[key] > 0)
+    .sort(([a],[b]) => row[b] - row[a])
+    .map(([key,name]) => `<span>${name} ${pct(row[key], row.n)}</span>`);
+  return `<div><dt>${row.date}</dt><dd>${count}</dd>${shares.length
+    ? `<dd class="day-shares">${shares.join(" · ")}</dd>` : ""}</div>`;
+}
+
 export function statement(address, report) {
   const rows = Object.entries(report.daily).map(([date,counts]) => ({date,...counts,n:sum(classes.map(([k])=>counts[k]))}));
   const total = sum(rows.map(r=>r.n));
@@ -134,7 +143,8 @@ export function statement(address, report) {
   <section class="appendix"><h2>Appendix</h2><p>Daily payments and class shares in UTC. A dash means there were no sampled payments.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Daily data"><table>${heads(["Date","Payments",...classes.map(c=>c[1])])}<tbody>
   ${rows.map(r=>`<tr><th scope="row">${r.date}</th><td>${num(r.n)}</td>${classes.map(([k])=>`<td>${pct(r[k],r.n)}</td>`).join("")}</tr>`).join("")}
-  </tbody></table></div></section></main>
+  </tbody></table></div>
+  <dl class="compact-days">${rows.map(compactDay).join("")}</dl></section></main>
   <script>
   document.querySelector("#print").onclick = () => window.print();
   document.querySelector("#copy").onclick = async function(){

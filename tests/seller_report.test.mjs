@@ -140,3 +140,15 @@ test("faded payment days keep their counts and edge leaders point only to presen
   assert.equal((html.match(/<line x1=/g)||[]).length,1);
   assert.match(html,/2026-12-02<\/th><td>2<\/td>/);
 });
+
+test("compact UTC days show only nonzero shares and empty days take one line", () => {
+  const daily = Object.fromEntries([0,1,9].map((n,i)=>["2026-12-0"+(i+1),
+    {human:n ? 1 : 0,agent:0,script:n===9 ? 8 : 0,operator_test:0,insufficient_data:0}]));
+  const html = statement(address,{...r,daily});
+  const compact = html.split('<dl class="compact-days">')[1].split('</dl>')[0];
+  assert.match(compact, /<dt>2026-12-01<\/dt><dd>—<\/dd><\/div>/);
+  assert.match(compact, /1 payment<\/dd><dd class="day-shares"><span>Human 100.0%/);
+  assert.match(compact, /9 payments<\/dd><dd class="day-shares"><span>Script 88.9%<\/span> · <span>Human 11.1%/);
+  assert.doesNotMatch(compact, /Agent|Operator test|Insufficient data/);
+  assert.match(html, /<th scope="col">Operator test<\/th>/);
+});

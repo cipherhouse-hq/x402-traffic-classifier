@@ -35,6 +35,7 @@
 .statement th:first-child {text-align:left;padding-left:0}
 .statement thead {color:var(--ink-muted)}
 .statement .scroll {overflow-x:auto}
+.compact-days {display:none}
 @media(hover:hover) {
   .statement tbody tr:hover,.statement tbody tr:hover th,#sellerStep button:hover,.statement button:hover {background:var(--surface-hover)}
 }
@@ -50,8 +51,14 @@
   .labels span {position:static;transform:none;color:var(--ink)!important}
   .statement .labels i {display:inline-block}
   .fund {grid-template-columns:100%;gap:12px}
-  .statement .scroll {box-shadow:inset -12px 0 12px -12px var(--ink-muted)}
-  .statement .scroll th:first-child {position:sticky;left:0;background:var(--bg);padding-right:12px}
+  .statement .scroll {display:none}
+  .compact-days {display:block;margin:0;font-variant-numeric:tabular-nums}
+  .compact-days > div {display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid var(--hairline)}
+  .compact-days dd {margin:0;text-align:right}
+  .compact-days .day-shares {grid-column:1/-1;text-align:left;font-size:var(--t-sm);color:var(--ink-muted)}
+  .day-shares span {white-space:nowrap}
+  .statement .fund table {white-space:normal}
+  .statement .fund td {white-space:nowrap}
   .statement :is(th,td) {padding-inline:4px}
 }
 @page {margin:18mm 12mm 12mm}
