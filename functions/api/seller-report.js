@@ -30,4 +30,3 @@ export async function onRequestPost(ctx) {
   ctx.waitUntil(track(ctx, "paid"));
   return reply(offer(report, "paid", "/report?address=" + address + "&amp;preview=" + await previewToken(id)));
 }
-

@@ -26,15 +26,27 @@ function charts(rows) {
   const ticks = rows.map(({date},i) => i%7 ? "" :
     `<span style="left:${i*100/rows.length}%">${dateLabel(date)}</span>`).join("");
   let areas = "", bars = "";
+  // Keep unsampled days empty and terminate each run at the day boundary.
+  for (let i = 0; i < rows.length;) {
+    if (!rows[i].n) { i++; continue; }
+    const start = i;
+    while (i < rows.length && rows[i].n) i++;
+    const run = rows.slice(start, i);
+    const offsets = run.map(() => 0);
+    const edge = values => [
+      [start*dx,values[0]], ...values.map((y,j)=>[(start+j+.5)*dx,y]), [i*dx,values.at(-1)]
+    ];
+    for (const [key,,color] of classes) {
+      const upper = edge(offsets);
+      run.forEach((r,j) => offsets[j] += 200*r[key]/r.n);
+      const points = upper.concat(edge(offsets).reverse()).join(" ");
+      const fill = key === "insufficient_data" ? "url(#hatch)" : "var(--" + color + ")";
+      areas += `<polygon points="${points}" fill="${fill}"/>`;
+    }
+  }
   rows.forEach((r,i) => {
     if (!r.n) return;
     const x = dx*i;
-    let y = 0;
-    for (const [key,,color] of classes) {
-      const h = 200*r[key]/r.n;
-      if (h) areas += `<rect x="${x}" y="${y}" width="${dx}" height="${h}" fill="${key==="insufficient_data"?"url(#hatch)":"var(--"+color+")"}"/>`;
-      y += h;
-    }
     const height = r.n*84/max;
     bars += `<rect x="${x+dx*.1}" y="${84-height}" width="${dx*.8}" height="${height}" fill="var(--human)"/>`;
   });
@@ -43,7 +55,7 @@ function charts(rows) {
   return `<section class="plots"><h2>Daily payer mix</h2>
   <p>Each band shows a class’s share of that day’s payments. Gaps mark days with no sampled payments.</p>
   <div class="plot"><div class="graph"><div class="scale"><span>100%</span><span>50%</span><span>0%</span></div>
-  <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix" shape-rendering="crispEdges">
+  <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix">
   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--insuff-fill)"/><path d="M0 7L7 0" stroke="var(--insuff-stripe)" stroke-width="1.5"/></pattern></defs>
   ${areas}</svg><div class="ticks">${ticks}</div></div><div class="labels">${labels}</div></div>
   <h2>Daily payments</h2><p>The busiest day was ${dateLabel(rows.find(r=>r.n===max).date)}, with ${num(max)} sampled payments.</p>
@@ -60,14 +72,14 @@ export function statement(address, report) {
   const method = `<a href="/#methodology">Method v${meta.heuristic_version}</a>`;
   const sources = funding.map(([key,name,color])=>({name,color,n:report.funding[key]}));
   return `<main class="statement">
-  <div class="repeated">${address} &nbsp; / &nbsp; ${label} UTC</div>
+  <style>@page { @top-left {content: "${address}    /    ${label} UTC";font:9pt monospace;color:#171714} }</style>
   <div class="line"><h1>Seller report</h1><button id="print">Print report</button></div>
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
   <div class="line metadata"><span>${label} UTC</span><span>Generated ${generated} UTC</span>${method}</div>
   <p class="answer">${finding(rows,total)}</p>${charts(rows)}
   <section class="fund"><div><h2>Funding sources</h2>
-  <p>The bar groups payments by the payer’s observed first-hop USDC funding. Mixed and unrecognised sources fall under Other.</p>
+  <p>The bar groups payments by the payer’s observed first-hop USDC funding. Only direct seller funding and a limited set of known exchange and bridge addresses are identified. Other includes mixed and unknown sources.</p>
   <div class="strip" role="img" aria-label="Funding shares by payment count">${sources.map(s=>`<div style="width:${100*s.n/total}%;background:var(--${s.color})"></div>`).join("")}</div></div>
   <table aria-label="Funding sources">${heads(["Source","Payments","Share"])}<tbody>${sources.map(s=>`<tr><th scope="row"><i style="background:var(--${s.color})"></i>${s.name}</th><td>${num(s.n)}</td><td>${pct(s.n,total)}</td></tr>`).join("")}</tbody></table></section>
   <section class="notes"><h2>Notes</h2><p>The index sampled ${meta.coverage_pct}% of Base blocks. This window runs from the first to the last sampled payment. Classes are inferred from on-chain behaviour and are not proof of identity. ${method}</p>

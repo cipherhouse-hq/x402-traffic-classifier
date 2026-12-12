@@ -18,7 +18,7 @@ export function windowLabel(report) {
 export function offer(report, state = "default", href = "") {
   if (!report) return "";
   const label = windowLabel(report);
-  if (!eligible(report)) return `<p>Only ${label} in the sample. A full report needs at least 7 days.</p>`;
+  if (!eligible(report)) return `<p>The sample covers ${label}. A full report needs at least 7 days.</p>`;
   const actions = {
     default: '<button>Get the full report (1 USDC)</button>',
     waiting: '<p>Waiting for the payment to confirm...</p><div class="progress" role="progressbar" aria-label="Waiting for confirmation"></div>',

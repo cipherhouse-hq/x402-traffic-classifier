@@ -12,7 +12,7 @@
 .statement #copy {border:none;text-decoration:underline;padding:0}
 .statement .metadata {padding:4px 0 16px;border-bottom:1px solid var(--hairline-strong)}
 .statement .answer {font-size:var(--t-lg);line-height:1.35;margin:20px 0 28px;max-width:78ch}
-.statement #short,.repeated {display:none}
+.statement #short {display:none}
 .statement .plot {display:grid;grid-template-columns:1fr 148px;gap:16px;margin:16px 0 24px 48px}
 .graph {position:relative;min-width:0}
 .graph svg {display:block;width:100%;height:200px;border-block:1px solid var(--hairline-strong)}
@@ -55,7 +55,6 @@
   html,body,.statement,.statement .scroll {overflow:visible;print-color-adjust:exact}
   .site-header,.statement button {display:none}
   .statement {padding:0;font-size:10pt}
-  .repeated {display:block;position:fixed;top:-11mm;font:9pt var(--font-mono);border-bottom:1px solid;width:100%;padding-bottom:4px}
   .statement .answer {margin:12px 0;font-size:14pt}
   .statement .metadata {padding-bottom:8px}
   .statement h1 {font-size:17pt}
