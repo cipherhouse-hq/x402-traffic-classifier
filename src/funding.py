@@ -36,6 +36,9 @@ MAX_SELLERS_PER_SHARED_FUNDER = 3
 MAX_UNRELATED_FUNDER_FANOUT = 20
 MAX_PAYTO_OUTGOING_RECIPIENTS = 500
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 15.0
+# Chunks that still fail after the RPC client's own retries are re-run in bounded rounds with
+# backoff (fewer workers each round) before the trace is declared partial.
+DEFAULT_RETRY_BACKOFF_SECONDS: tuple[float, ...] = (5.0, 15.0, 30.0)
 
 
 def _pad_addr(addr: str) -> str:
@@ -308,6 +311,81 @@ def _run_bounded_pool(
     return results, hit_deadline
 
 
+def _run_pool_with_retries(
+    fn: Any,
+    items: list[Any],
+    workers: int,
+    deadline: float,
+    backoff: tuple[float, ...] = DEFAULT_RETRY_BACKOFF_SECONDS,
+) -> tuple[list[Any], list[Any], bool, int]:
+    """Run `fn` over `items`, then retry failed items in bounded rounds with backoff.
+
+    `fn(item)` returns a tuple whose last element is a `completed` bool. Returns
+    `(ok_results, still_failed_items, hit_deadline, retried_jobs)`. `hit_deadline` is True only
+    when the overall deadline (not an RPC error) left work unfinished, so callers can tell a real
+    timeout apart from chunks that kept failing after every retry.
+    """
+    ok: list[Any] = []
+    pending = list(items)
+    retried = 0
+    hit_deadline = False
+    for attempt in range(len(backoff) + 1):
+        if not pending:
+            break
+        if attempt > 0:
+            wait_s = float(backoff[attempt - 1])
+            if time.monotonic() + wait_s >= deadline:
+                break
+            time.sleep(wait_s)
+            retried += len(pending)
+        round_workers = workers if attempt == 0 else max(1, workers // 2)
+        results, hit_deadline = _run_bounded_pool(fn, pending, round_workers, deadline)
+        done_idx: set[int] = set()
+        for idx, res in results:
+            if res is not None and res[-1]:
+                ok.append(res)
+                done_idx.add(idx)
+        pending = [it for i, it in enumerate(pending) if i not in done_idx]
+        if hit_deadline:
+            break
+    if pending and time.monotonic() >= deadline:
+        hit_deadline = True
+    return ok, pending, hit_deadline, retried
+
+
+def _call_with_retries(
+    fn: Any,
+    deadline: float,
+    backoff: tuple[float, ...] = DEFAULT_RETRY_BACKOFF_SECONDS,
+) -> tuple[Any, bool]:
+    """Call `fn()` with bounded backoff retries on RuntimeError. Returns `(result, ok)`."""
+    for attempt in range(len(backoff) + 1):
+        if attempt > 0:
+            wait_s = float(backoff[attempt - 1])
+            if time.monotonic() + wait_s >= deadline:
+                break
+            time.sleep(wait_s)
+        if time.monotonic() >= deadline:
+            break
+        try:
+            return fn(), True
+        except RuntimeError:
+            continue
+    return None, False
+
+
+def funding_partial_reason(result: dict[str, Any], max_seconds: float | None = None) -> str | None:
+    """Explain why a funding trace result is partial (timeout vs failed chunks), or None if complete."""
+    reasons: list[str] = []
+    if result.get("timed_out"):
+        limit = f" (FUNDING_MAX_SECONDS={max_seconds:g})" if max_seconds is not None else ""
+        reasons.append(f"timed out{limit}")
+    failed = int(result.get("failed_chunks") or 0)
+    if failed:
+        reasons.append(f"left {failed} RPC chunk(s) failed after retries")
+    return " and ".join(reasons) or None
+
+
 def resolve_operator_test_links(
     rpc: Any,
     settlements: Iterable[Any],
@@ -320,17 +398,37 @@ def resolve_operator_test_links(
     max_seconds: float = 150.0,
     payer_nonces: dict[str, int] | None = None,
     request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    retry_backoff: tuple[float, ...] = DEFAULT_RETRY_BACKOFF_SECONDS,
 ) -> dict[str, Any]:
     """Trace USDC funding links for qualifying sellers (`>= min_seller_payers` distinct payers).
 
     Timeboxed by `max_seconds` across all scan phases and backed by incremental
     `.cache/funder_cache.json` so daily GitHub Actions runs stay well within free-tier runtime
     even at 5 blocks/s (200 ms Base blocks).
+
+    The result is `partial` when any work is left unfinished. Two distinct causes are reported:
+    `timed_out` (the `max_seconds` deadline was reached) and `failed_chunks` (RPC calls that
+    kept failing after bounded backoff retries, while time remained).
     """
     started = time.monotonic()
     deadline = started + max_seconds
     workers = min(6, max(1, int(workers)))
     timed_out = False
+    failed_chunks = 0
+    retried_jobs = 0
+
+    def _note_incomplete(count: int, hit_deadline: bool) -> None:
+        """Record unfinished work as a deadline timeout or as RPC failures that survived retries."""
+        nonlocal timed_out, failed_chunks
+        if count <= 0 and not hit_deadline:
+            return
+        if hit_deadline or time.monotonic() >= deadline:
+            timed_out = True
+        else:
+            failed_chunks += max(1, count)
+
+    def _partial() -> bool:
+        return timed_out or failed_chunks > 0
     by_seller_payers: dict[str, set[str]] = defaultdict(set)
     by_payer_sellers: dict[str, set[str]] = defaultdict(set)
     x402_tx_hashes: set[str] = set()
@@ -373,25 +471,28 @@ def resolve_operator_test_links(
         if time.monotonic() >= deadline:
             timed_out = True
         else:
-            try:
+
+            def _batch_payer_nonces() -> list[Any]:
                 if getattr(rpc, "supports_request_options", False):
-                    res_pnonces = rpc.batch(
+                    return rpc.batch(
                         [("eth_getTransactionCount", [a, "latest"]) for a in uncached_payer_nonces],
                         chunk_size=20,
                         workers=workers,
                         timeout=request_timeout,
                         deadline=deadline,
                     )
-                else:
-                    res_pnonces = rpc.batch(
-                        [("eth_getTransactionCount", [a, "latest"]) for a in uncached_payer_nonces],
-                        chunk_size=20,
-                        workers=workers,
-                    )
+                return rpc.batch(
+                    [("eth_getTransactionCount", [a, "latest"]) for a in uncached_payer_nonces],
+                    chunk_size=20,
+                    workers=workers,
+                )
+
+            res_pnonces, ok_pn = _call_with_retries(_batch_payer_nonces, deadline, retry_backoff)
+            if ok_pn:
                 for a, nhex in zip(uncached_payer_nonces, res_pnonces):
                     nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
-            except RuntimeError:
-                timed_out = True
+            else:
+                _note_incomplete(1, False)
     scan_payers = [p for p in scope_payers if nonce_cache.get(p, 0) < HIGH_NONCE_FUNDER_CUTOFF]
     excluded_high_nonce_payers = len(scope_payers) - len(scan_payers)
 
@@ -439,17 +540,18 @@ def resolve_operator_test_links(
             return (cs, ce), pts, found, True
 
         payto_jobs = [(chunk, sorted(pts)) for chunk, pts in sorted(payto_missing_chunks.items())]
-        payto_results, hit_dl = _run_bounded_pool(_fetch_payto_out, payto_jobs, workers, deadline)
-        if hit_dl or len(payto_results) < len(payto_jobs):
-            timed_out = True
-        for _, res_item in payto_results:
-            if res_item is None:
-                timed_out = True
-                continue
-            (cs, ce), pts, found, completed = res_item
-            if not completed:
-                timed_out = True
-                continue
+        payto_ok, payto_failed, payto_dl, payto_retried = _run_pool_with_retries(
+            _fetch_payto_out, payto_jobs, workers, deadline, retry_backoff
+        )
+        retried_jobs += payto_retried
+        _note_incomplete(len(payto_failed), payto_dl)
+        if payto_failed or payto_retried:
+            print(
+                f"[funding] Outgoing scan: retried_jobs={payto_retried}, failed_chunks={len(payto_failed)}"
+                f"{' (deadline reached)' if payto_dl else ''}.",
+                flush=True,
+            )
+        for (cs, ce), pts, found, _completed in payto_ok:
             for pt in pts:
                 rec = payto_out_cache.setdefault(pt, {"ranges": [], "recipients": []})
                 merged_rec = set(rec.get("recipients", [])) | found.get(pt, set())
@@ -505,20 +607,13 @@ def resolve_operator_test_links(
 
         in_started = time.monotonic()
         pre_stats = rpc.get_stats() if hasattr(rpc, "get_stats") else {"retries": 0, "errors": 0, "sleep_seconds": 0.0}
-        in_results, in_hit_dl = _run_bounded_pool(_fetch_payer_in, jobs, workers, deadline)
-        in_failed_chunks = len(jobs) - len(in_results)
-        if in_hit_dl or in_failed_chunks > 0:
-            timed_out = True
-        for _, res_item in in_results:
-            if res_item is None:
-                timed_out = True
-                in_failed_chunks += 1
-                continue
-            (cs, ce), prs, found, completed = res_item
-            if not completed:
-                timed_out = True
-                in_failed_chunks += 1
-                continue
+        in_ok, in_failed, in_hit_dl, in_retried = _run_pool_with_retries(
+            _fetch_payer_in, jobs, workers, deadline, retry_backoff
+        )
+        retried_jobs += in_retried
+        in_failed_chunks = len(in_failed)
+        _note_incomplete(in_failed_chunks, in_hit_dl)
+        for (cs, ce), prs, found, _completed in in_ok:
             for pr in prs:
                 rec = payer_inc_cache.setdefault(pr, {"ranges": [], "funders": []})
                 merged_f = set(rec.get("funders", [])) | found.get(pr, set())
@@ -531,7 +626,8 @@ def resolve_operator_test_links(
         in_sleep = float(post_stats.get("sleep_seconds", 0.0)) - float(pre_stats.get("sleep_seconds", 0.0))
         print(
             f"[funding] Incoming scan finished in {in_elapsed:.1f}s "
-            f"(retries={in_retries}, rpc_errors={in_errors}, failed_chunks={in_failed_chunks}, sleep={in_sleep:.1f}s).",
+            f"(retries={in_retries}, rpc_errors={in_errors}, retried_jobs={in_retried}, "
+            f"failed_chunks={in_failed_chunks}{' (deadline reached)' if in_hit_dl else ''}, sleep={in_sleep:.1f}s).",
             flush=True,
         )
 
@@ -616,20 +712,13 @@ def resolve_operator_test_links(
         f2p_started = time.monotonic()
         pre_f2p_stats = rpc.get_stats() if hasattr(rpc, "get_stats") else {"retries": 0, "errors": 0, "sleep_seconds": 0.0}
         raw_hits: list[tuple[str, str, str]] = []
-        f2p_results, f2p_hit_dl = _run_bounded_pool(_fetch_f2p, f2p_jobs, workers, deadline)
-        f2p_failed_chunks = len(f2p_jobs) - len(f2p_results)
-        if f2p_hit_dl or f2p_failed_chunks > 0:
-            timed_out = True
-        for _, res_item in f2p_results:
-            if res_item is None:
-                timed_out = True
-                f2p_failed_chunks += 1
-                continue
-            (cs, ce), fs, pts, hits, completed = res_item
-            if not completed:
-                timed_out = True
-                f2p_failed_chunks += 1
-                continue
+        f2p_ok, f2p_failed, f2p_hit_dl, f2p_retried = _run_pool_with_retries(
+            _fetch_f2p, f2p_jobs, workers, deadline, retry_backoff
+        )
+        retried_jobs += f2p_retried
+        f2p_failed_chunks = len(f2p_failed)
+        _note_incomplete(f2p_failed_chunks, f2p_hit_dl)
+        for (cs, ce), fs, pts, hits, _completed in f2p_ok:
             raw_hits.extend(hits)
             for pt in pts:
                 pt_cands = candidate_funders_by_seller.get(pt, set())
@@ -646,7 +735,8 @@ def resolve_operator_test_links(
         f2p_sleep = float(post_f2p_stats.get("sleep_seconds", 0.0)) - float(pre_f2p_stats.get("sleep_seconds", 0.0))
         print(
             f"[funding] Candidate funder check finished in {f2p_elapsed:.1f}s "
-            f"(retries={f2p_retries}, rpc_errors={f2p_errors}, failed_chunks={f2p_failed_chunks}, sleep={f2p_sleep:.1f}s).",
+            f"(retries={f2p_retries}, rpc_errors={f2p_errors}, retried_jobs={f2p_retried}, "
+            f"failed_chunks={f2p_failed_chunks}{' (deadline reached)' if f2p_hit_dl else ''}, sleep={f2p_sleep:.1f}s).",
             flush=True,
         )
 
@@ -677,25 +767,27 @@ def resolve_operator_test_links(
                     if time.monotonic() >= deadline:
                         timed_out = True
                         return {}
-                    try:
+
+                    def _batch_receipts() -> list[Any]:
                         if getattr(rpc, "supports_request_options", False):
-                            rcpts = rpc.batch(
+                            return rpc.batch(
                                 [("eth_getTransactionReceipt", [h]) for h in tx_list],
                                 chunk_size=20,
                                 workers=workers,
                                 timeout=request_timeout,
                                 deadline=deadline,
                             )
-                        else:
-                            rcpts = rpc.batch(
-                                [("eth_getTransactionReceipt", [h]) for h in tx_list],
-                                chunk_size=20,
-                                workers=workers,
-                            )
-                        return {h: r for h, r in zip(tx_list, rcpts) if isinstance(r, dict)}
-                    except RuntimeError:
-                        timed_out = True
+                        return rpc.batch(
+                            [("eth_getTransactionReceipt", [h]) for h in tx_list],
+                            chunk_size=20,
+                            workers=workers,
+                        )
+
+                    rcpts, ok_r = _call_with_retries(_batch_receipts, deadline, retry_backoff)
+                    if not ok_r:
+                        _note_incomplete(1, False)
                         return {}
+                    return {h: r for h, r in zip(tx_list, rcpts) if isinstance(r, dict)}
 
                 hits_by_pair: dict[tuple[str, str], list[str]] = defaultdict(list)
                 pair_tx_seen: dict[tuple[str, str], set[str]] = defaultdict(set)
@@ -722,7 +814,7 @@ def resolve_operator_test_links(
                         unresolved_pairs[pair] = txhs[1:]
 
                 # Wave 2: for unresolved pairs, filter out AuthorizationUsed txs via eth_getLogs if >200 txs remain
-                if unresolved_pairs and not timed_out:
+                if unresolved_pairs and not _partial():
                     rem_tx_count = sum(len(v) for v in unresolved_pairs.values())
                     auth_used_txs: set[str] = set()
                     if rem_tx_count > 200:
@@ -755,20 +847,15 @@ def resolve_operator_test_links(
                                 if lg.get("transactionHash")
                             }, True
 
-                        auth_results, auth_hit_dl = _run_bounded_pool(_fetch_auth_used, auth_jobs, workers, deadline)
-                        if auth_hit_dl or len(auth_results) < len(auth_jobs):
-                            timed_out = True
-                        for _, res_item in auth_results:
-                            if res_item is None:
-                                timed_out = True
-                                continue
-                            tx_set, completed = res_item
-                            if not completed:
-                                timed_out = True
-                                continue
+                        auth_ok, auth_failed, auth_hit_dl, auth_retried = _run_pool_with_retries(
+                            _fetch_auth_used, auth_jobs, workers, deadline, retry_backoff
+                        )
+                        retried_jobs += auth_retried
+                        _note_incomplete(len(auth_failed), auth_hit_dl)
+                        for tx_set, _completed in auth_ok:
                             auth_used_txs.update(tx_set)
 
-                    if not timed_out:
+                    if not _partial():
                         rem_txs = sorted(
                             {
                                 txh
@@ -815,25 +902,28 @@ def resolve_operator_test_links(
         if time.monotonic() >= deadline:
             timed_out = True
         else:
-            try:
+
+            def _batch_candidate_nonces() -> list[Any]:
                 if getattr(rpc, "supports_request_options", False):
-                    res_nonces = rpc.batch(
+                    return rpc.batch(
                         [("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces],
                         chunk_size=20,
                         workers=workers,
                         timeout=request_timeout,
                         deadline=deadline,
                     )
-                else:
-                    res_nonces = rpc.batch(
-                        [("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces],
-                        chunk_size=20,
-                        workers=workers,
-                    )
+                return rpc.batch(
+                    [("eth_getTransactionCount", [a, "latest"]) for a in uncached_nonces],
+                    chunk_size=20,
+                    workers=workers,
+                )
+
+            res_nonces, ok_n = _call_with_retries(_batch_candidate_nonces, deadline, retry_backoff)
+            if ok_n:
                 for a, nhex in zip(uncached_nonces, res_nonces):
                     nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
-            except RuntimeError:
-                timed_out = True
+            else:
+                _note_incomplete(1, False)
 
     # Count distinct payers funded by each funder across the cache to catch high-fan-out faucets/CEXs/bridges
     funder_total_payers: dict[str, set[str]] = defaultdict(set)
@@ -877,8 +967,16 @@ def resolve_operator_test_links(
             matches[pr] = m
 
     elapsed_sec = round(time.monotonic() - started, 2)
+    status_bits: list[str] = []
+    if timed_out:
+        status_bits.append(f"TIMED OUT at max_seconds={max_seconds:g}")
+    if failed_chunks:
+        status_bits.append(f"PARTIAL: {failed_chunks} failed chunks after retries")
+    if retried_jobs:
+        status_bits.append(f"retried_jobs={retried_jobs}")
+    status = f" ({'; '.join(status_bits)})" if status_bits else ""
     print(
-        f"[funding] Operator-test trace complete in {elapsed_sec:.1f}s{' (timeboxed)' if timed_out else ''}: "
+        f"[funding] Operator-test trace complete in {elapsed_sec:.1f}s{status}: "
         f"{len(matches)} matched payers across {len(qualifying_sellers)} qualifying sellers "
         f"({len(scope_payers)} payers checked, {high_nonce_count} high-nonce CEX/router funders excluded).",
         flush=True,
@@ -890,4 +988,7 @@ def resolve_operator_test_links(
         "excluded_high_nonce": high_nonce_count,
         "elapsed_sec": elapsed_sec,
         "timed_out": timed_out,
+        "failed_chunks": failed_chunks,
+        "retried_jobs": retried_jobs,
+        "partial": _partial(),
     }

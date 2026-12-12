@@ -39,7 +39,7 @@ from src.classifier import (
     extract_payer_features,
     hour_spread_threshold,
 )
-from src.funding import resolve_operator_test_links
+from src.funding import funding_partial_reason, resolve_operator_test_links
 from src.log_parser import (
     TOPIC_AUTHORIZATION_USED,
     USDC_BASE,
@@ -957,9 +957,10 @@ def run_index(
         max_seconds=funding_max_seconds,
         payer_nonces=payer_nonces_map,
     )
-    if op_result.get("timed_out") and not os.environ.get("ALLOW_PARTIAL_FUNDING"):
+    partial_reason = funding_partial_reason(op_result, funding_max_seconds)
+    if partial_reason and not os.environ.get("ALLOW_PARTIAL_FUNDING"):
         raise RuntimeError(
-            "Operator-test funding trace timed out; refusing to publish partial operator_test labels."
+            f"Operator-test funding trace {partial_reason}; refusing to publish partial operator_test labels."
         )
     op_matches = op_result["matches"]
 
