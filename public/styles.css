@@ -1635,7 +1635,8 @@ h2 {
   border: 0;
 }
 
-.lookup-page .context-bar {
+.lookup-page .context-bar,
+main.page-top > :first-child {
   margin-top: 32px;
 }
 
@@ -2056,5 +2057,118 @@ h2 {
     min-width: 0;
     font-size: 13px;
     line-height: 1.4;
+  }
+}
+
+/* /sellers/ leaderboard: names keep their parenthetical together */
+.name-paren {
+  white-space: nowrap;
+}
+
+/* /sellers/ leaderboard: stacked card rows on phones; desktop table unchanged */
+@media (max-width: 640px) {
+  .ranking-table,
+  .ranking-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ranking-table thead {
+    display: none;
+  }
+
+  .ranking-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 10px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--hairline-strong);
+  }
+
+  .ranking-table tbody tr:first-child {
+    border-top: 1px solid var(--hairline-strong);
+  }
+
+  .ranking-table tbody th.sticky-col,
+  .ranking-table tbody td {
+    display: block;
+    position: static;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .ranking-table tbody th.sticky-col {
+    grid-column: 1 / -1;
+    order: 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .ranking-table .seller-name {
+    font-size: var(--t-base);
+    line-height: 1.3;
+  }
+
+  .ranking-table .seller-addr {
+    margin-top: 4px;
+  }
+
+  .ranking-table td.trend-col {
+    display: none;
+  }
+
+  .ranking-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--ink-muted);
+    font-size: var(--t-xs);
+    font-weight: 400;
+  }
+
+  .ranking-table tbody td.num {
+    order: 1;
+    padding: 0;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ranking-table td.mix-col {
+    grid-column: 1 / -1;
+    order: 2;
+  }
+
+  .ranking-table td.window-col {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .ranking-table td.share-col {
+    grid-column: 1 / -1;
+    order: 4;
+  }
+
+  .ranking-table .mix-bar {
+    max-width: none;
+  }
+
+  .ranking-table .mix-meta {
+    white-space: normal;
+  }
+
+  .ranking-table .top-payer-addr {
+    text-align: left;
+  }
+
+  .ranking-table .table-actions {
+    flex-direction: row;
+    gap: 8px;
   }
 }

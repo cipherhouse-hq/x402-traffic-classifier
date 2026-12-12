@@ -259,8 +259,12 @@
         const badgeMd = buildBadgeMarkdown(s);
         const copyAddrBtn = `<button type="button" class="copy-addr-btn" data-copy-text="${esc(payToLower)}" aria-label="Copy address ${esc(payToLower)}">Copy</button>`;
 
+        const nameMatch = s.name ? String(s.name).match(/^(.*\S)\s+(\([^()]*\))$/) : null;
+        const nameInner = nameMatch
+          ? `${esc(nameMatch[1])} <span class="name-paren">${esc(nameMatch[2])}</span>`
+          : esc(s.name || "");
         const nameHtml = s.name
-          ? `<div class="seller-cell-top"><span class="seller-rank-inline">#${idx + 1}</span><a class="seller-name" href="${sellerPageHref}">${esc(s.name)}</a></div>
+          ? `<div class="seller-cell-top"><span class="seller-rank-inline">#${idx + 1}</span><a class="seller-name" href="${sellerPageHref}">${nameInner}</a></div>
              <span class="seller-addr mono"><a href="${sellerPageHref}">${shortAddr(payToLower)}</a> ${copyAddrBtn} · <a class="outbound-link" href="${esc(targetHref)}" target="_blank" rel="noopener noreferrer">site &#8599;</a></span>`
           : `<div class="seller-cell-top"><span class="seller-rank-inline">#${idx + 1}</span><a class="seller-name mono" href="${sellerPageHref}">${shortAddr(payToLower)}</a></div>
              <span class="seller-addr mono">${copyAddrBtn} · <a class="outbound-link" href="https://basescan.org/address/${esc(payToLower)}" target="_blank" rel="noopener noreferrer">BaseScan &#8599;</a></span>`;
@@ -292,11 +296,11 @@
 
         return `<tr>
           <th scope="row" class="sticky-col seller-col">${nameHtml}</th>
-          <td>${renderSparklineSvg(spark, dom)}</td>
-          <td class="num">${fmtInt(s.distinct_payers)}</td>
-          <td class="num">${fmtInt(retCount)} (${fmtShareRoundHalfUp(retCount, distinctTotal, 1)})</td>
-          <td class="num">${fmtShareRoundHalfUp(Number(payerCounts.human || 0), distinctTotal, 1)}</td>
-          <td>
+          <td class="trend-col">${renderSparklineSvg(spark, dom)}</td>
+          <td class="num" data-label="Payer addresses">${fmtInt(s.distinct_payers)}</td>
+          <td class="num" data-label="Returning">${fmtInt(retCount)} (${fmtShareRoundHalfUp(retCount, distinctTotal, 1)})</td>
+          <td class="num" data-label="Human-like">${fmtShareRoundHalfUp(Number(payerCounts.human || 0), distinctTotal, 1)}</td>
+          <td class="mix-col" data-label="${basis === "payers" ? "Payer address mix" : "Settlement mix"}">
             <div class="mix-bar">
               <span class="mix-seg-script" style="width:${sc * 100}%"></span>
               <span class="mix-seg-agent" style="width:${a * 100}%"></span>
@@ -306,10 +310,10 @@
             </div>
             <div class="mix-meta">${captionParts.join(" · ") || "—"}</div>
           </td>
-          <td class="num">${fmtInt(s.settlements)}</td>
-          <td class="num">${topPayerHtml}</td>
-          <td class="num">${fmtUsd(s.usdc_volume)}</td>
-          <td class="num">${esc(firstDay)} to ${esc(lastDay)}</td>
+          <td class="num" data-label="Settlements">${fmtInt(s.settlements)}</td>
+          <td class="num" data-label="Top payer share">${topPayerHtml}</td>
+          <td class="num" data-label="USDC">${fmtUsd(s.usdc_volume)}</td>
+          <td class="num window-col" data-label="Active window">${esc(firstDay)} to ${esc(lastDay)}</td>
           <td class="share-col">
             <div class="table-actions">
               <button type="button" class="btn-ghost btn-table-share share-btn" data-share-type="link" data-copy-text="${esc(shareUrl)}" aria-label="Copy share link for ${esc(displayLabel)}">Copy link</button>

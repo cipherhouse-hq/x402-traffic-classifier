@@ -855,7 +855,7 @@ def render_seller_page_html(
     </div>
   </header>
 
-  <main class="container">
+  <main class="container page-top">
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="/sellers">&larr; Back to seller ranking</a>
     </nav>
