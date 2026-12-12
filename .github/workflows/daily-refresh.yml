@@ -74,6 +74,7 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Commit and push updated dataset
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -86,3 +87,19 @@ jobs:
           git commit -m "chore(data): daily x402 refresh (${GENERATED_AT})"
           git pull --rebase -X theirs origin main
           git push origin HEAD:main
+          echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Static HTML (JSON-LD dateModified, /weekly/) is only live after a Pages deploy;
+      # /data/*.json is proxied from GitHub raw by functions/_middleware.js.
+      - name: Deploy data commit to Cloudflare Pages
+        if: steps.commit.outputs.sha != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets not set; static HTML not deployed for ${{ steps.commit.outputs.sha }}."
+            exit 0
+          fi
+          npx --yes wrangler@4 pages deploy public             --project-name cipherhouse-x402-classifier             --branch main             --commit-hash "${{ steps.commit.outputs.sha }}"             --commit-message "$(git log -1 --format=%s)"
