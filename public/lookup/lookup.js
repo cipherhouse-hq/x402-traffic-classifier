@@ -1,6 +1,7 @@
 import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js";
 
-import { updateOffer } from "/seller-step.js";
+import { windowLabel } from "/live-report.js";
+import { resetOffer, updateOffer } from "/seller-step.js";
 const attribution = new URLSearchParams(location.search);
 const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";
 
@@ -273,7 +274,7 @@ function renderSampledFromSeller(normAddr, sellersIdx) {
     sampledSection.hidden = true;
     sampledEmptyState.hidden = false;
     if (sampledEmptyMeta) {
-      sampledEmptyMeta.textContent = `No sampled x402 settlements found for ${shortAddr(normAddr)} (${sampledWindowText}).`;
+      sampledEmptyMeta.textContent = `No x402 settlements found for ${shortAddr(normAddr)} (${sampledWindowText}).`;
     }
     return;
   }
@@ -375,7 +376,7 @@ function renderResults(res) {
   resultsSection.hidden = false;
   if (copyShareBtn) copyShareBtn.hidden = false;
 
-  const { windowText } = formatHumanWindow(res.first_timestamp, res.last_timestamp);
+  const windowText = res.report ? windowLabel(res.report) : formatHumanWindow(res.first_timestamp, res.last_timestamp).windowText;
   windowSummary.innerHTML = `<span class="lookup-window-label">Covered window</span> <span>${esc(windowText)}</span>`;
   if (res.truncated) {
     capNote.textContent = `Latest ${fmtInt(res.settlements_count)} settlements`;
@@ -497,7 +498,7 @@ async function runLookup(rawAddr) {
 
   const norm = normalizeAddress(trimmed);
   currentLookupAddress = norm;
-  updateOffer(norm).catch(() => {});
+  resetOffer();
   const targetPath = `/lookup/${norm}/`;
   if (window.location.pathname !== targetPath || window.location.search) {
     window.history.replaceState(null, "", targetPath);
@@ -536,6 +537,7 @@ async function runLookup(rawAddr) {
         }
       },
     });
+    updateOffer(norm, res);
     if (res.settlements_count === 0) {
       hideAllStates();
       emptyState.hidden = false;
@@ -546,6 +548,7 @@ async function runLookup(rawAddr) {
     }
   } catch (err) {
     hideAllStates();
+    updateOffer(norm, null, err);
     errorState.hidden = false;
     errorMessage.textContent = err?.message || "Source rate-limited: try again later";
   } finally {

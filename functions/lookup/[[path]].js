@@ -1,4 +1,3 @@
-import { preview as reportPreview, offer, getReport } from "../../src/report-offer.mjs";
 import { isPreviewHost } from "../_middleware.js";
 import { renderNoDataLookupOgPng } from "./og-card.js";
 
@@ -396,11 +395,7 @@ export async function onRequest(context) {
   }
   const baseHtml = await baseResp.text();
   const sellersPayload = await loadSellersJson(env, url.origin, preview);
-  let html = buildLookupHtml(baseHtml, { payTo, origin: url.origin, sellersPayload });
-  const step = reportPreview(url) && offer(getReport(payTo));
-  if (step) html = html.replace('id="sellerStep" aria-live="polite" hidden></section>',
-    'id="sellerStep" aria-live="polite">' + step + '</section>');
-
+  const html = buildLookupHtml(baseHtml, { payTo, origin: url.origin, sellersPayload });
   return new Response(html, {
     status: 200,
     headers: {

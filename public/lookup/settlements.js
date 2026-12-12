@@ -1,3 +1,4 @@
+import { liveReport } from "../live-report.js";
 import {
   ALL_CLASSES,
   HIGH_NONCE_FUNDER_CUTOFF,
@@ -275,14 +276,18 @@ class RpcClient {
     this.url = url;
     this.fetchFn = fetchFn || ((...args) => globalThis.fetch(...args));
     this.requestCount = 0;
+    this.deadline = Date.now() + 300000;
   }
 
   async post(payload, retries = 3) {
     let lastErr = null;
     for (let attempt = 0; attempt <= retries; attempt += 1) {
+      const remaining = this.deadline - Date.now();
+      if (remaining <= 0) throw new LookupError("TIMEOUT", "Live scan timed out.");
       this.requestCount += 1;
       try {
         const resp = await this.fetchFn(this.url, {
+          signal: AbortSignal.timeout(Math.min(remaining, 45000)),
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -301,6 +306,7 @@ class RpcClient {
         const data = await resp.json();
         return data;
       } catch (err) {
+        if (err.name === "TimeoutError") throw new LookupError("TIMEOUT", "Live scan timed out.");
         if (err instanceof LookupError) {
           lastErr = err;
           if (attempt < retries && err.code === "RATE_LIMITED") continue;
@@ -324,10 +330,11 @@ class RpcClient {
       if (/rate|limit|429/i.test(msg)) throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
       throw new LookupError("RPC_ERROR", msg || "RPC error");
     }
-    return res?.result;
+    if (res?.result == null) throw new LookupError("INCOMPLETE", "Missing RPC result.");
+    return res.result;
   }
 
-  async batch(calls) {
+  async batch(calls, retryMissing = true) {
     if (!calls.length) return [];
     const payload = calls.map(([method, params], idx) => ({
       jsonrpc: "2.0",
@@ -345,11 +352,22 @@ class RpcClient {
       throw new LookupError("RPC_ERROR", "Expected JSON-RPC batch array");
     }
     const byId = new Map(res.map((item) => [item.id, item]));
-    return calls.map((_, idx) => {
+    const missing = [];
+    const results = calls.map(([method], idx) => {
       const item = byId.get(idx + 1);
-      if (!item || item.error) return null;
-      return item.result;
+      if (item?.error && /rate|limit|429/i.test(item.error.message)) {
+        throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+      }
+      if (item?.error || item?.result == null || (method === "eth_getLogs" && !Array.isArray(item.result)))
+        missing.push(idx);
+      return item?.result;
     });
+    if (missing.length) {
+      if (!retryMissing) throw new LookupError("INCOMPLETE", "Incomplete live scan. Try again later.");
+      const retry = await this.batch(missing.map(i => calls[i]), false);
+      missing.forEach((index,i) => { results[index] = retry[i]; });
+    }
+    return results;
   }
 }
 
@@ -404,7 +422,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   const payTo = normalizeAddress(rawAddress);
   if (!skipCache) {
     const cached = readCache(payTo);
-    if (cached) return { ...cached, from_cache: true };
+    if (cached?.report?.complete || cached?.truncated) return { ...cached, from_cache: true };
   }
 
   const t0 = Date.now();
@@ -418,6 +436,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   emit("Checking latest Base block…", 5);
   const latestHex = await rpc.single("eth_blockNumber", []);
   const latestBlock = parseInt(latestHex, 16);
+  if (!Number.isSafeInteger(latestBlock)) throw new LookupError("INCOMPLETE", "Missing block height.");
   const startBlock = Math.max(0, latestBlock - lookbackBlocks + 1);
   const payToTopic = padAddressTopic(payTo);
   const totalLookback = Math.max(1, latestBlock - startBlock + 1);
@@ -449,6 +468,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
         topics: [TOPIC_TRANSFER, null, payToTopic],
       },
     ]);
+    if (!Array.isArray(probeLogs)) throw new LookupError("INCOMPLETE", "Missing log batch.");
     scannedFromBlock = f0;
     for (const log of probeLogs || []) {
       const tr = parseTransferLog(log);
@@ -540,6 +560,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     if (b.block_number !== a.block_number) return b.block_number - a.block_number;
     return b.log_index - a.log_index;
   });
+  if (allTransfers.some(t => !t.timestamp)) throw new LookupError("INCOMPLETE", "Missing transfer timestamp.");
   const cappedTransfers = allTransfers.slice(0, maxSettlements);
 
   if (cappedTransfers.length === 0) {
@@ -760,6 +781,9 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     requestCount: rpc.requestCount,
     elapsedMs: Date.now() - t0,
   });
+  if (scannedFromBlock === startBlock && !result.truncated) {
+    result.report = liveReport(result, settlements, {operatorTestMatches, payerFundersMap, excludedFunders, payerProfiles});
+  }
   writeCache(payTo, result);
   return result;
 }

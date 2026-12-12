@@ -1,24 +1,40 @@
-import snapshot from "../data/seller_reports.json" with {type: "json"};
+import { reportRows, trendReady, windowLabel, sources } from "../public/live-report.js";
+import { ALL_CLASSES, HEURISTIC_VERSION } from "../public/lookup/classifier.js";
+import { DEFAULT_LOOKBACK_BLOCKS, MAX_SETTLEMENTS } from "../public/lookup/settlements.js";
 
-export const meta = snapshot.meta;
-export const getReport = address => snapshot.reports[address];
-export const eligible = report => report && Object.keys(report.daily).length >= 7;
-export const reportId = address => address + "/" + meta.generated_at;
+const count = n => Number.isSafeInteger(n) && n >= 0 && n < MAX_SETTLEMENTS;
+const total = obj => Object.values(obj).reduce((a,b)=>a+b,0);
+const valid = (obj, keys) => obj && Object.keys(obj).length === keys.length && keys.every(k => count(obj[k]));
+
+// The browser supplies aggregates in this simulation. Never retain extra fields or wallet lists.
+export function validReport(r,address) {
+  if (!r || !r.complete || r.complete !== true || r.pay_to !== address || r.version !== HEURISTIC_VERSION ||
+      !count(r.payments) || !count(r.payers) || !r.payers || r.payers > r.payments ||
+      !Number.isSafeInteger(r.from) || !Number.isSafeInteger(r.to) || r.from < 0 ||
+      r.to-r.from+1 !== DEFAULT_LOOKBACK_BLOCKS ||
+      !Number.isSafeInteger(r.generated) || r.generated < 1e12 || r.generated > Date.now()+300000 ||
+      !Number.isSafeInteger(r.first) || !Number.isSafeInteger(r.last) || r.first < 1e9 ||
+      r.last < r.first || r.last > r.generated/1000 + 300 || r.last-r.first > 32*86400 ||
+      !valid(r.funding,sources) || !valid(r.funding_payers,sources) || !valid(r.payer_counts,ALL_CLASSES) ||
+      total(r.funding)!==r.payments || total(r.funding_payers)!==r.payers || total(r.payer_counts)!==r.payers ||
+      sources.some(k=>r.funding_payers[k]>r.funding[k] || !!r.funding_payers[k] !== !!r.funding[k])) return false;
+  const allowed = ["daily","funding","funding_payers","first","last","pay_to","payer_counts",
+    "payments","payers","from","to","complete","version","generated"];
+  if (Object.keys(r).some(k=>!allowed.includes(k)) || !r.daily) return false;
+  const days = Object.keys(r.daily);
+  if (days.length !== Math.floor(r.last/86400)-Math.floor(r.first/86400)+1 ||
+      days.some((d,i)=>d!==new Date((r.first+i*86400)*1000).toISOString().slice(0,10) || !valid(r.daily[d],ALL_CLASSES))) return false;
+  const rows = reportRows(r);
+  return rows[0].n>0 && rows.at(-1).n>0 && rows.reduce((n,row)=>n+row.n,0)===r.payments &&
+    ALL_CLASSES.every(k=>rows.reduce((n,row)=>n+row[k],0)>=r.payer_counts[k]) && trendReady(rows);
+}
+
 export const preview = url => /^(preview-seller-report|[a-f0-9]{8})\.cipherhouse-x402-classifier\.pages\.dev$/.test(url.hostname) ||
   ["localhost", "127.0.0.1"].includes(url.hostname);
 
-export function windowLabel(report) {
-  const dates = Object.keys(report.daily);
-  const format = d => new Date(d).toLocaleDateString("en-US", {month:"short", day:"numeric", timeZone:"UTC",
-    ...(dates[0].slice(0,4) !== dates.at(-1).slice(0,4) && {year:"numeric"})});
-  return dates.length === 1 ? format(dates[0]) + ", 1 day" :
-    format(dates[0]) + " – " + format(dates.at(-1)) + ", " + dates.length + " days";
-}
-
 export function offer(report, state = "default", href = "") {
-  if (!report) return "";
+  if (!report || !validReport(report,report.pay_to)) return "";
   const label = windowLabel(report);
-  if (!eligible(report)) return `<p>The sample covers ${label}. A full report needs at least 7 days.</p>`;
   const actions = {
     default: '<button>Get the full report (1 USDC)</button>',
     waiting: '<p>Waiting for the payment to confirm...</p><div class="progress" role="progressbar" aria-label="Waiting for confirmation"></div>',

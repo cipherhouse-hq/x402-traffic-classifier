@@ -17,6 +17,12 @@
 .graph {position:relative;min-width:0}
 .graph svg {display:block;width:100%;height:200px;border-block:1px solid var(--hairline-strong)}
 .bars svg {height:84px}
+.small-counts {position:relative;height:18px;color:var(--ink-muted);font-size:var(--t-xs)}
+.small-counts span {position:absolute;transform:translateX(-50%)}
+.statement .graph:not(.bars) .scale {padding-bottom:42px}
+.statement .labels {margin-bottom:42px}
+.statement .appendix h3 {margin:12px 0 4px;font-size:var(--t-base)}
+.statement .appendix table[aria-label="Funding sources"] {white-space:normal}
 .scale,.ticks,.labels {font-size:var(--t-xs);color:var(--ink-muted)}
 .scale {display:flex;flex-direction:column;justify-content:space-between;padding-bottom:24px}
 .scale {position:absolute;inset:0 calc(100% + 8px) 0 auto}
@@ -46,7 +52,7 @@
   .statement #short {display:inline}
   .statement .answer {font-size:18px}
   .statement .plot {display:block;margin-left:40px}
-  .labels {display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 0 -40px}
+  .statement .labels {display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 0 -40px}
   .labels svg {display:none}
   .labels span {position:static;transform:none;color:var(--ink)!important}
   .statement .labels i {display:inline-block}
@@ -75,6 +81,7 @@
   .statement section p,.statement .metadata,.statement table,.labels,.ticks,.scale {font-size:9pt}
   .statement .plot {grid-template-columns:1fr 136px;margin:8px 0 12px 40px}
   .labels span {color:var(--ink)!important}
+  .statement .appendix :is(th,td) {padding:2px 4px}
   .graph svg {height:140px}
   .bars svg {height:60px}
   .statement section:not(.plots) {margin-top:12px;padding-top:12px}
@@ -82,6 +89,6 @@
   /* Keep the unknown share solid in PDF. Chromium can stretch a repeating
      gradient into a single stripe that looks like another segment. */
   .statement .not_traced {background-image:none; background-color:#c9c9c9!important}
-  .plots,.fund,.notes,tr {break-inside:avoid}
+  .plots,.fund,.fund-low,.notes,tr {break-inside:avoid}
   .statement .appendix {break-before:page;border:0}
 }

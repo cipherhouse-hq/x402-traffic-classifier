@@ -1,22 +1,46 @@
+import { unavailable } from "./live-report.js";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 let current;
-export async function updateOffer(address) {
+export function resetOffer() {
   current?.abort();
+  step.hidden = true;
+  step.onclick = null;
+  step.replaceChildren();
+}
+
+export async function updateOffer(address, scan, error) {
+  resetOffer();
+  const reason = unavailable(scan, error);
+  if (reason) {
+    step.textContent = reason;
+    step.hidden = false;
+    return;
+  }
   const controller = current = new AbortController();
   const {signal} = controller;
   step.hidden = true;
   step.onclick = null;
   const params = new URLSearchParams({address, src: query.get("src") || query.get("utm_source") || query.get("utm") || "direct"});
   const post = (event, extra = "") => fetch("/api/seller-report?" + params + "&event=" + event + extra,
-    {method:"POST", signal});
+    {method:"POST", signal, body:JSON.stringify(scan.report), headers:{"Content-Type":"application/json"}});
   async function show(response) {
     const html = await response.text();
     if (signal.aborted || ![200,402].includes(response.status)) return;
     step.innerHTML = html;
     step.hidden = !html;
   }
-  await show(await post("offer"));
+  try {
+    const response = await post("offer");
+    if (!response.ok) throw Error();
+    await show(response);
+  } catch {
+    if (!signal.aborted) {
+      step.textContent = "Full report unavailable because the scan could not be saved.";
+      step.hidden = false;
+    }
+    return;
+  }
   if (signal.aborted || !step.querySelector("button")) return;
   const observer = new IntersectionObserver(entries => {
     if (entries.some(e => e.isIntersecting)) {

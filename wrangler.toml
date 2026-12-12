@@ -5,3 +5,10 @@ pages_build_output_dir = "public"
 [[kv_namespaces]]
 binding = "METRICS_KV"
 id = "a165950375d145b48a31e5b6fab1c0c0"
+[[env.preview.kv_namespaces]]
+binding = "SELLER_REPORTS"
+id = "2a5e413c9b54462e88d0a8930769fa41"
+
+[[env.preview.kv_namespaces]]
+binding = "METRICS_KV"
+id = "a165950375d145b48a31e5b6fab1c0c0"
