@@ -1,45 +1,92 @@
-import { RpcClient, CHUNK_BLOCKS, LOG_BATCH_CHUNKS, TX_BATCH_SIZE, MAX_SETTLEMENTS,
-  DEFAULT_LOOKBACK_BLOCKS, TOPIC_TRANSFER, padAddressTopic, parseTransferLog,
-  verifyTransfers, finishScan } from "../public/lookup/settlements.js";
-import { HEURISTIC_VERSION, USDC_BASE } from "../public/lookup/classifier.js";
+import {
+  RpcClient,
+  CHUNK_BLOCKS,
+  LOG_BATCH_CHUNKS,
+  TX_BATCH_SIZE,
+  PROFILE_BATCH_SIZE,
+  MAX_TRACE_BLOCKS,
+  MAX_SETTLEMENTS,
+  DEFAULT_LOOKBACK_BLOCKS,
+  TOPIC_TRANSFER,
+  padAddressTopic,
+  normalizeAddress,
+  parseTransferLog,
+  verifyTransfers,
+  buildScanReport,
+} from "../public/lookup/settlements.js";
+import {
+  HEURISTIC_VERSION,
+  USDC_BASE,
+  ZERO_ADDRESS,
+  HIGH_NONCE_FUNDER_CUTOFF,
+} from "../public/lookup/classifier.js";
 import { validReport } from "./report-offer.mjs";
 
-export function scanKey(address,to) {
-  return ["verified", HEURISTIC_VERSION, address, to-DEFAULT_LOOKBACK_BLOCKS+1, to].join(":");
+export function scanKey(address, to) {
+  return ["verified", HEURISTIC_VERSION, address, to - DEFAULT_LOOKBACK_BLOCKS + 1, to].join(":");
 }
 
 // Public RPC rate limits hit Cloudflare egress intermittently. A transient failure
 // keeps the last saved scan state and hands back a fresh cursor, so the client's
 // poll loop resumes the same scan instead of losing every step done so far.
 export const TRANSIENT_SCAN_ERRORS = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
-export const MAX_SCAN_RETRIES = 24;
+export const MAX_SCAN_RETRIES = 36;
+export const TRACE_STEP_CHUNKS = 2;
+const FUNDER_NONCE_BATCH_SIZE = 50;
+
+function scanProgress(to, state) {
+  if (!state.phase) {
+    return {
+      done: Math.max(0, Math.min(DEFAULT_LOOKBACK_BLOCKS, to - state.next)),
+      total: DEFAULT_LOOKBACK_BLOCKS,
+      phase: "logs",
+    };
+  }
+  const payerCount = state.payers?.length || 0;
+  const profileSteps = Math.max(1, Math.ceil(payerCount / PROFILE_BATCH_SIZE));
+  const traceSteps = Math.max(1, Math.ceil((state.traceTotalChunks || 1) / TRACE_STEP_CHUNKS));
+  const phaseTotal = profileSteps + traceSteps + 1;
+  const profilesDone = Math.min(
+    profileSteps,
+    Math.ceil(Object.keys(state.profiles || {}).length / PROFILE_BATCH_SIZE)
+  );
+  const traceDone = Math.min(
+    traceSteps,
+    Math.ceil((state.traceDoneChunks || 0) / TRACE_STEP_CHUNKS)
+  );
+  const phaseDone = Math.min(
+    phaseTotal,
+    profilesDone + traceDone + (state.phase === "funders" ? 1 : 0)
+  );
+  return {
+    done: DEFAULT_LOOKBACK_BLOCKS,
+    total: DEFAULT_LOOKBACK_BLOCKS,
+    phase: "payers",
+    phaseDone,
+    phaseTotal,
+    payers: payerCount,
+  };
+}
 
 async function saveCursor(store, state, progress) {
   const next = crypto.randomUUID();
-  await store.put("pending:"+next,JSON.stringify(state),{expirationTtl:600});
-  return progress ? {cursor:next, ...progress} : {cursor:next};
-}
-
-function scanProgress(to, state) {
-  return {
-    done: Math.max(0, Math.min(DEFAULT_LOOKBACK_BLOCKS, to - state.next)),
-    total: DEFAULT_LOOKBACK_BLOCKS,
-  };
+  await store.put("pending:" + next, JSON.stringify(state), { expirationTtl: 600 });
+  return progress ? { cursor: next, ...progress } : { cursor: next };
 }
 
 // Only opaque continuation IDs leave the server. Raw inputs expire independently
 // of the aggregate cache and cannot be read through the paid-link namespace.
 export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
-  const key = scanKey(payTo,to);
-  const startBlock = to-DEFAULT_LOOKBACK_BLOCKS+1;
+  const key = scanKey(payTo, to);
+  const startBlock = to - DEFAULT_LOOKBACK_BLOCKS + 1;
   let state;
   if (cursor) {
     if (!/^[a-f0-9-]{36}$/.test(cursor)) return null;
-    state = await store.get("pending:"+cursor,"json");
+    state = await store.get("pending:" + cursor, "json");
     if (state?.key !== key) return null;
   } else {
     if (startBlock < 0) return null;
-    state = {key,head:false,next:to,count:0,queue:[],settlements:[],funders:[],retries:0};
+    state = { key, head: false, next: to, count: 0, queue: [], settlements: [], funders: [], retries: 0 };
   }
   const snapshot = JSON.stringify(state);
   try {
@@ -56,44 +103,209 @@ export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
 async function step(store, payTo, to, startBlock, state, rpc) {
   const key = state.key;
   if (state.head === false) {
-    const head = Number(await rpc.single("eth_blockNumber",[]));
+    const head = Number(await rpc.single("eth_blockNumber", []));
     if (!Number.isSafeInteger(head) || head < to) return null;
     state.head = true;
-    state.recent = head-to<108000;
+    state.recent = head - to < 108000;
   }
-  if (!state.queue.length && state.next>=startBlock) {
-    const calls = [];
-    while (state.next>=startBlock && calls.length<LOG_BATCH_CHUNKS*2) {
-      const from = Math.max(startBlock,state.next-CHUNK_BLOCKS+1);
-      calls.push(["eth_getLogs",[{address:USDC_BASE,topics:[TOPIC_TRANSFER,null,padAddressTopic(payTo)],
-        fromBlock:"0x"+from.toString(16),toBlock:"0x"+state.next.toString(16)}]]);
-      state.next=from-1;
+
+  if (!state.phase) {
+    if (!state.queue.length && state.next >= startBlock) {
+      const calls = [];
+      while (state.next >= startBlock && calls.length < LOG_BATCH_CHUNKS * 2) {
+        const from = Math.max(startBlock, state.next - CHUNK_BLOCKS + 1);
+        calls.push([
+          "eth_getLogs",
+          [{
+            address: USDC_BASE,
+            topics: [TOPIC_TRANSFER, null, padAddressTopic(payTo)],
+            fromBlock: "0x" + from.toString(16),
+            toBlock: "0x" + state.next.toString(16),
+          }],
+        ]);
+        state.next = from - 1;
+      }
+      const batches = await Promise.all([
+        rpc.batch(calls.slice(0, LOG_BATCH_CHUNKS)),
+        rpc.batch(calls.slice(LOG_BATCH_CHUNKS)),
+      ]);
+      const funders = new Set(state.funders);
+      for (const logs of batches.flat()) {
+        for (const log of logs) {
+          const tr = parseTransferLog(log);
+          if (
+            log.removed ||
+            !tr?.timestamp ||
+            !tr.tx_hash ||
+            tr.pay_to !== payTo ||
+            ++state.count >= MAX_SETTLEMENTS
+          ) {
+            return null;
+          }
+          state.queue.push(tr);
+          funders.add(tr.payer);
+        }
+      }
+      state.funders = [...funders];
+      state.queue.sort((a, b) => b.block_number - a.block_number || b.log_index - a.log_index);
     }
-    const batches = await Promise.all([rpc.batch(calls.slice(0,LOG_BATCH_CHUNKS)),rpc.batch(calls.slice(LOG_BATCH_CHUNKS))]);
-    const funders = new Set(state.funders);
-    for (const logs of batches.flat()) for (const log of logs) {
-      const tr = parseTransferLog(log);
-      if (log.removed || !tr?.timestamp || !tr.tx_hash || tr.pay_to!==payTo ||
-          ++state.count>=MAX_SETTLEMENTS) return null;
-      state.queue.push(tr);
-      funders.add(tr.payer);
+    if (state.queue.length) {
+      // Keep every log of a transaction together for settlement deduplication.
+      const hashes = new Set(state.queue.slice(0, TX_BATCH_SIZE * 2).map((x) => x.tx_hash));
+      const group = state.queue.filter((x) => hashes.has(x.tx_hash));
+      state.queue = state.queue.filter((x) => !hashes.has(x.tx_hash));
+      state.settlements.push(...(await verifyTransfers(group, rpc)));
+      return saveCursor(store, state, scanProgress(to, state));
     }
-    state.funders = [...funders];
-    state.queue.sort((a,b)=>b.block_number-a.block_number || b.log_index-a.log_index);
+    if (state.next < startBlock) {
+      const uniquePayers = [...new Set(state.settlements.map((s) => s.payer))];
+      if (!state.settlements.length || uniquePayers.length > 300) return null;
+      const minSettlementBlock = state.settlements.reduce((m, s) => Math.min(m, s.block_number), to);
+      const maxSettlementBlock = state.settlements.reduce((m, s) => Math.max(m, s.block_number), 0);
+      const traceStart = Math.max(minSettlementBlock, maxSettlementBlock - MAX_TRACE_BLOCKS + 1);
+      state.phase = "profiles";
+      state.payers = uniquePayers;
+      state.profiles = {};
+      state.traceNext = maxSettlementBlock;
+      state.traceStart = traceStart;
+      state.traceTotalChunks = Math.max(1, Math.ceil((maxSettlementBlock - traceStart + 1) / CHUNK_BLOCKS));
+      state.traceDoneChunks = 0;
+      state.payToFunded = [];
+      state.payerFunders = {};
+      state.excludedFunders = [];
+      state.fundersChecked = 0;
+    } else {
+      return saveCursor(store, state, scanProgress(to, state));
+    }
   }
-  if (state.queue.length) {
-    // Keep every log of a transaction together for settlement deduplication.
-    const hashes = new Set(state.queue.slice(0,TX_BATCH_SIZE*2).map(x=>x.tx_hash));
-    const group = state.queue.filter(x=>hashes.has(x.tx_hash));
-    state.queue = state.queue.filter(x=>!hashes.has(x.tx_hash));
-    state.settlements.push(...await verifyTransfers(group,rpc));
-  } else if (state.next<startBlock) {
-    if (!state.settlements.length || new Set(state.settlements.map(s=>s.payer)).size>300) return null;
-    const {report} = await finishScan({payTo,settlements:state.settlements,rpc,
-      allTransfers:state.funders.map(payer=>({payer})),latestBlock:to,scannedFromBlock:startBlock,startBlock});
-    if (!validReport(report,payTo)) return null;
-    await store.put(key,JSON.stringify(report));
-    return {report,recent:state.recent};
+
+  const blockTag = "0x" + to.toString(16);
+
+  if (state.phase === "profiles") {
+    const remaining = state.payers.filter((p) => !state.profiles[p]);
+    const batch = remaining.slice(0, PROFILE_BATCH_SIZE);
+    if (batch.length) {
+      const calls = [];
+      for (const p of batch) {
+        calls.push(["eth_getCode", [p, blockTag]]);
+        calls.push(["eth_getTransactionCount", [p, blockTag]]);
+      }
+      const results = await rpc.batch(calls);
+      for (let i = 0; i < batch.length; i += 1) {
+        state.profiles[batch[i]] = {
+          code: results[i * 2] || "0x",
+          nonce: parseInt(results[i * 2 + 1] || "0x0", 16) || 0,
+        };
+      }
+    }
+    if (Object.keys(state.profiles).length >= state.payers.length) {
+      state.phase = "trace";
+    }
+    return saveCursor(store, state, scanProgress(to, state));
   }
-  return saveCursor(store, state, scanProgress(to, state));
+
+  if (state.phase === "trace") {
+    const chunks = [];
+    while (state.traceNext >= state.traceStart && chunks.length < TRACE_STEP_CHUNKS) {
+      const from = Math.max(state.traceStart, state.traceNext - CHUNK_BLOCKS + 1);
+      chunks.push([from, state.traceNext]);
+      state.traceNext = from - 1;
+    }
+    if (chunks.length) {
+      const payToTopic = padAddressTopic(payTo);
+      const payerTopics = state.payers.map(padAddressTopic);
+      const calls = [];
+      for (const [f, t] of chunks) {
+        calls.push([
+          "eth_getLogs",
+          [{
+            address: USDC_BASE,
+            fromBlock: "0x" + f.toString(16),
+            toBlock: "0x" + t.toString(16),
+            topics: [TOPIC_TRANSFER, payToTopic],
+          }],
+        ]);
+        calls.push([
+          "eth_getLogs",
+          [{
+            address: USDC_BASE,
+            fromBlock: "0x" + f.toString(16),
+            toBlock: "0x" + t.toString(16),
+            topics: [TOPIC_TRANSFER, null, payerTopics],
+          }],
+        ]);
+      }
+      const res = await rpc.batch(calls);
+      const payToFunded = new Set(state.payToFunded);
+      const payerSet = new Set(state.payers);
+      for (let g = 0; g < chunks.length; g += 1) {
+        for (const l of res[g * 2] || []) {
+          const dst = normalizeAddress(l.topics?.[2]);
+          if (dst) payToFunded.add(dst);
+        }
+        for (const l of res[g * 2 + 1] || []) {
+          const frm = normalizeAddress(l.topics?.[1]);
+          const dst = normalizeAddress(l.topics?.[2]);
+          if (frm && dst && payerSet.has(dst)) {
+            const list = state.payerFunders[dst] || (state.payerFunders[dst] = []);
+            if (!list.includes(frm)) list.push(frm);
+          }
+        }
+      }
+      state.payToFunded = [...payToFunded];
+      state.traceDoneChunks = (state.traceDoneChunks || 0) + chunks.length;
+    }
+    if (state.traceNext < state.traceStart) {
+      state.phase = "funders";
+    }
+    return saveCursor(store, state, scanProgress(to, state));
+  }
+
+  if (state.phase === "funders") {
+    const payToFunders = new Set(state.funders.filter((a) => a && a !== ZERO_ADDRESS));
+    const payToFunded = new Set(state.payToFunded);
+    const candidateSet = new Set();
+    for (const list of Object.values(state.payerFunders)) {
+      for (const f of list) {
+        if (payToFunders.has(f) || payToFunded.has(f)) candidateSet.add(f);
+      }
+    }
+    const candidates = [...candidateSet].sort();
+    if (state.fundersChecked < candidates.length) {
+      const batch = candidates.slice(state.fundersChecked, state.fundersChecked + FUNDER_NONCE_BATCH_SIZE);
+      const results = await rpc.batch(batch.map((a) => ["eth_getTransactionCount", [a, blockTag]]));
+      const excluded = new Set(state.excludedFunders);
+      for (let i = 0; i < batch.length; i += 1) {
+        const nonce = parseInt(results[i] || "0x0", 16) || 0;
+        if (nonce >= HIGH_NONCE_FUNDER_CUTOFF) excluded.add(batch[i]);
+      }
+      state.excludedFunders = [...excluded];
+      state.fundersChecked += batch.length;
+      if (state.fundersChecked < candidates.length) {
+        return saveCursor(store, state, scanProgress(to, state));
+      }
+    }
+
+    const payerProfiles = new Map(Object.entries(state.profiles));
+    const payerFundersMap = new Map(
+      state.payers.map((p) => [p, new Set(state.payerFunders[p] || [])])
+    );
+    const { report } = buildScanReport({
+      payTo,
+      settlements: state.settlements,
+      payerProfiles,
+      payToFunded,
+      payToFunders,
+      payerFundersMap,
+      excludedFunders: new Set(state.excludedFunders),
+      latestBlock: to,
+      scannedFromBlock: startBlock,
+      startBlock,
+    });
+    if (!validReport(report, payTo)) return null;
+    await store.put(key, JSON.stringify(report));
+    return { report, recent: state.recent };
+  }
+
+  return null;
 }
