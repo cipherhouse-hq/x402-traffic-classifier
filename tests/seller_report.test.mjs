@@ -1,3 +1,4 @@
+import { scanKey } from "../src/report-scan.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { verifyReceipt, terms, simulate } from "../src/report-payment.mjs";
@@ -44,9 +45,37 @@ const r = scan.report;
 const saved = new Map();
 const SELLER_REPORTS = {put:async(k,v)=>saved.set(k,v),get:async k=>JSON.parse(saved.get(k)||"null")};
 const base = "https://preview-seller-report.cipherhouse-x402-classifier.pages.dev";
-const post = (event,host=base) => onRequestPost({request:new Request(host+"/api/seller-report?address="+address+"&event="+event,
-  {method:"POST",body:JSON.stringify(r)}),env:{SELLER_REPORTS},waitUntil(){}});
+const post = (event,host=base,body) => onRequestPost({request:new Request(host+"/api/seller-report?address="+address+"&to="+r.to+"&event="+event,
+  {method:"POST",body}),env:{SELLER_REPORTS},waitUntil(){}});
+test("only complete server scans can be offered or linked, even with a valid-looking forged aggregate", async t=>{
+  const forged = structuredClone(r);
+  forged.payments++;
+  forged.daily["2026-01-01"][Object.keys(r.payer_counts).find(k=>r.payer_counts[k])]++;
+  forged.funding.not_traced++;
+  assert.ok(validReport(forged,address));
+  for (const event of ["offer","simulate","start"])
+    assert.equal((await post(event,base,JSON.stringify(forged))).status,422);
+  assert.equal(saved.size,0);
+  t.mock.method(globalThis,"fetch",rpc());
+  let response = await post("offer");
+  assert.equal(response.status,202);
+  assert.equal((await post("simulate")).status,409);
+  assert.equal((await post("offer&cursor=bogus")).status,409);
+  while (response.status===202) {
+    const cursor = await response.text();
+    assert.match(cursor,/^[a-f0-9-]{36}$/);
+    response = await post("offer&cursor="+cursor);
+  }
+  assert.equal(response.status,200);
+  const cached = await SELLER_REPORTS.get(scanKey(address,r.to));
+  assert.deepEqual(cached,{...r,generated:cached.generated});
+  assert.ok(!JSON.stringify(cached).includes(payer));
+  assert.equal((await post("simulate",base,JSON.stringify(forged))).status,422);
+  assert.deepEqual(await SELLER_REPORTS.get(scanKey(address,r.to)),cached);
+});
+
 test("offer, wait, failure, retry, paid, short window and production guard",async()=>{
+  saved.set(scanKey(address,r.to),JSON.stringify(r));
   assert.match(await (await post("offer")).text(),/Get the full report/);
   const wait = await post("start");
   assert.equal(wait.status,402);
@@ -57,6 +86,11 @@ test("offer, wait, failure, retry, paid, short window and production guard",asyn
   const link = new URL(paid.match(/href="([^"]+)"/)[1].replace("&amp;","&"),base);
   const env = {SELLER_REPORTS,ASSETS:{fetch:()=>new Response("<html><main>")}};
   const response = await onRequestGet({request:new Request(link),env});
+  const token = link.searchParams.get("preview");
+  assert.deepEqual(await SELLER_REPORTS.get("verified-link:"+token),r);
+  const legacy = "c".repeat(64);
+  saved.set("live:"+legacy,JSON.stringify(r));
+  assert.equal((await onRequestGet({request:new Request(link.href.replace(token,legacy)),env})).status,404);
   assert.equal(response.status,200);
   assert.ok((await response.text()).includes(windowLabel(r)));
   link.searchParams.set("address",payer);
@@ -119,12 +153,13 @@ test("format sample dollars literally during server rendering", async () => {
 test("isolated preview endpoints count the funnel and never write production", async () => {
   const {onRequestPost:lookup} = await import("../functions/api/lookup-event.js");
   const {onRequestGet:metrics} = await import("../functions/api/metrics.js");
+  saved.set(scanKey(address,r.to),JSON.stringify(r));
   const keys = [], pending = [];
   const env = {
     SELLER_REPORTS, METRICS_KV:{get:async()=>null,put:()=>assert.fail("production write")},
     REPORT_PREVIEW_KV:{put:(name,v,{metadata})=>keys.push({name,metadata}),list:()=>({keys,list_complete:true})}
   };
-  const context = event => ({request:new Request(base+"/api/seller-report?src=preview&address="+address+"&event="+event,{method:"POST",body:JSON.stringify(r)}),
+  const context = event => ({request:new Request(base+"/api/seller-report?src=preview&address="+address+"&to="+r.to+"&event="+event,{method:"POST"}),
     env,waitUntil:p=>pending.push(p)});
   await lookup(context("lookup"));
   for (const e of ["view","start","simulate&fail=1","simulate"]) await onRequestPost(context(e));

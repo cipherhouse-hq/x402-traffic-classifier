@@ -21,9 +21,9 @@ export async function updateOffer(address, scan, error) {
   const {signal} = controller;
   step.hidden = true;
   step.onclick = null;
-  const params = new URLSearchParams({address, src: query.get("src") || query.get("utm_source") || query.get("utm") || "direct"});
+  const params = new URLSearchParams({address, to:scan.report.to, src: query.get("src") || query.get("utm_source") || query.get("utm") || "direct"});
   const post = (event, extra = "") => fetch("/api/seller-report?" + params + "&event=" + event + extra,
-    {method:"POST", signal, body:JSON.stringify(scan.report), headers:{"Content-Type":"application/json"}});
+    {method:"POST", signal});
   async function show(response) {
     const html = await response.text();
     if (signal.aborted || ![200,402].includes(response.status)) return;
@@ -31,7 +31,12 @@ export async function updateOffer(address, scan, error) {
     step.hidden = !html;
   }
   try {
-    const response = await post("offer");
+    let response = await post("offer");
+    for (let i=0; response.status===202 && i<64; i++) {
+      const cursor = await response.text();
+      response = await post("offer","&cursor="+encodeURIComponent(cursor));
+    }
+    if (response.status===202) throw Error();
     if (!response.ok) throw Error();
     await show(response);
   } catch {

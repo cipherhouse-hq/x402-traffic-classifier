@@ -6,7 +6,7 @@ const count = n => Number.isSafeInteger(n) && n >= 0 && n < MAX_SETTLEMENTS;
 const total = obj => Object.values(obj).reduce((a,b)=>a+b,0);
 const valid = (obj, keys) => obj && Object.keys(obj).length === keys.length && keys.every(k => count(obj[k]));
 
-// The browser supplies aggregates in this simulation. Never retain extra fields or wallet lists.
+// Validate server aggregates before caching and rendering. Never retain extra fields or wallet lists.
 export function validReport(r,address) {
   if (!r || r.complete !== true || r.pay_to !== address || r.version !== HEURISTIC_VERSION ||
       !count(r.payments) || !count(r.payers) || !r.payers || r.payers > r.payments ||

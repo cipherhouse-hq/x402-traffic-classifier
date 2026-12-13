@@ -21,7 +21,7 @@ function fundingType(payer, scan, traces) {
 }
 
 // Project the very same verified settlement list and classifications as the free lookup.
-// Only this aggregate object crosses the browser/server boundary.
+// Each side computes this projection independently.
 export function liveReport(scan, settlements, traces) {
   if (scan.truncated || !scan.settlements_count || settlements.length !== scan.settlements_count) return null;
   const daily = {};

@@ -148,7 +148,7 @@ export async function onRequestGet({request,env}) {
   const headers = {"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"};
   const token = url.searchParams.get("preview");
   const report = preview(url) && /^0x[a-f0-9]{40}$/.test(address) && /^[a-f0-9]{64}$/.test(token) &&
-    await env.SELLER_REPORTS?.get("live:"+token,"json");
+    await env.SELLER_REPORTS?.get("verified-link:"+token,"json");
   if (!validReport(report,address))
     return new Response("Report unavailable", {status:404,headers});
   const base = await env.ASSETS.fetch(new Request(new URL("/lookup/index.html",url)));
