@@ -1,6 +1,16 @@
 import { classifyTraffic, isPreviewHost } from "../functions/_middleware.js";
 
-const stages = ["lookup", "report_view", "pay_started", "paid", "sample_report_views", "sample_to_lookup"];
+const stages = [
+  "lookup",
+  "report_view",
+  "pay_started",
+  "paid",
+  "sample_report_views",
+  "sample_to_lookup",
+  "not_eligible_over_cap",
+  "not_eligible_over_payers",
+  "not_eligible_inactive",
+];
 const day = time => new Date(time).toISOString().slice(0, 10);
 
 export function source(url) {

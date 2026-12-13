@@ -65,6 +65,15 @@ export function reportRows(report) {
     n:ALL_CLASSES.reduce((n,k)=>n+counts[k],0)}));
 }
 
+export function ineligibleReason(scan, error) {
+  if (error || !scan || scan.settlements_count === 0) return "";
+  if (scan.truncated) return "over_cap";
+  if (!scan.report?.complete) return "";
+  const rows = reportRows(scan.report);
+  if (rows.length < 14 || !trendReady(rows)) return "inactive";
+  return "";
+}
+
 export function unavailable(scan, error) {
   if (error?.code === "RATE_LIMITED") return "Full report unavailable because the live scan was rate-limited.";
   if (error?.code === "TIMEOUT") return "Full report unavailable because the live scan timed out.";

@@ -159,7 +159,8 @@ async function step(store, payTo, to, startBlock, state, rpc) {
     }
     if (state.next < startBlock) {
       const uniquePayers = [...new Set(state.settlements.map((s) => s.payer))];
-      if (!state.settlements.length || uniquePayers.length > 300) return null;
+      if (!state.settlements.length) return null;
+      if (uniquePayers.length > 300) return { reason: "over_payers" };
       const minSettlementBlock = state.settlements.reduce((m, s) => Math.min(m, s.block_number), to);
       const maxSettlementBlock = state.settlements.reduce((m, s) => Math.max(m, s.block_number), 0);
       const traceStart = Math.max(minSettlementBlock, maxSettlementBlock - MAX_TRACE_BLOCKS + 1);

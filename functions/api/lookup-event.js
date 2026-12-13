@@ -1,8 +1,32 @@
 import { track } from "../../src/report-metrics.mjs";
 import { classifyTraffic, incrementCounter, isPreviewHost } from "../_middleware.js";
 
+const NOT_ELIGIBLE_REASONS = {
+  over_cap: "not_eligible_over_cap",
+  inactive: "not_eligible_inactive",
+};
+
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const reason = new URL(request.url).searchParams.get("reason");
+
+  if (reason !== null) {
+    const stage = NOT_ELIGIBLE_REASONS[reason];
+    if (stage) {
+      const op = track(context, stage);
+      if (typeof context.waitUntil === "function") {
+        context.waitUntil(op);
+      } else {
+        await op;
+      }
+    }
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Cache-Control": "no-store",
+      },
+    });
+  }
 
   // Never store looked-up addresses; count only human vs bot lookup requests on production.
   if (isPreviewHost(request) && env?.REPORT_PREVIEW_KV) {

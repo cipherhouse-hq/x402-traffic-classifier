@@ -1,5 +1,5 @@
 import {signPayment} from "./report-wallet.js";
-import { unavailable } from "./live-report.js";
+import { ineligibleReason, unavailable } from "./live-report.js";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 let current;
@@ -14,6 +14,12 @@ export async function updateOffer(address, scan, error) {
   resetOffer();
   const reason = unavailable(scan, error);
   if (reason) {
+    const metricReason = ineligibleReason(scan, error);
+    if (metricReason) {
+      const src = query.get("src") || query.get("utm_source") || query.get("utm") || "direct";
+      fetch("/api/lookup-event?src=" + encodeURIComponent(src) + "&reason=" + encodeURIComponent(metricReason),
+        {method:"POST", keepalive:true}).catch(() => {});
+    }
     step.textContent = reason;
     step.hidden = false;
     return;

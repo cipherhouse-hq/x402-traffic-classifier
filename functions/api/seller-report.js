@@ -27,6 +27,10 @@ export async function onRequestPost(ctx) {
     try {
       const step = await advance(store,address,to,url.searchParams.get("cursor"));
       if (step?.cursor) return reply(step.cursor,202);
+      if (step?.reason === "over_payers") {
+        ctx.waitUntil(track(ctx, "not_eligible_over_payers"));
+        return reply("", 409);
+      }
       report = step?.report;
       if (live && report && step.recent)
         ctx.waitUntil(store.put("latest:"+address,String(to),{expirationTtl:21600}));

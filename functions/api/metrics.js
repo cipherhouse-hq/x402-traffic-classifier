@@ -131,7 +131,13 @@ export async function onRequestGet(context) {
     storage: kv ? "kv" : "unbound",
   };
 
-  for (const stage of ["sample_report_views", "sample_to_lookup"]) {
+  for (const stage of [
+    "sample_report_views",
+    "sample_to_lookup",
+    "not_eligible_over_cap",
+    "not_eligible_over_payers",
+    "not_eligible_inactive",
+  ]) {
     for (const kind of ["human", "bot"]) {
       body[stage + "_" + kind] = series.reduce((sum, row) => sum + row[stage][kind], 0);
     }
