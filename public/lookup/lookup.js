@@ -1,3 +1,4 @@
+import {formatShareRoundHalfUp} from "/share-percent.js";
 import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=7";
 
 import { windowLabel } from "/live-report.js";
@@ -132,14 +133,6 @@ function fmtUsd(n) {
 
 function fmtPct(v) {
   return `${(Number(v || 0) * 100).toFixed(1)}%`;
-}
-
-function formatShareRoundHalfUp(count, total) {
-  const c = Math.max(0, Math.trunc(Number(count || 0)));
-  const t = Math.max(0, Math.trunc(Number(total || 0)));
-  if (t <= 0) return "0.0%";
-  const tenths = Math.floor((c * 1000 + Math.floor(t / 2)) / t);
-  return `${(tenths / 10).toFixed(1)}%`;
 }
 
 function showValidation(msg) {

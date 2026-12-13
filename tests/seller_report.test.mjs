@@ -1,3 +1,4 @@
+import {formatShareRoundHalfUp} from "../public/share-percent.js";
 import { scanKey } from "../src/report-scan.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -238,8 +239,8 @@ test("trend compares payment-weighted shares at the ten-point boundary", () => {
   const start = week(1,1);
   start[6] = {n:9,agent:1};
   assert.match(agentTrend([...start,...week(100,29)]), /no clear change/);
-  assert.match(agentTrend([...start,...week(100,30)]), /20\.0% in the first week to 30\.0%/);
-  assert.match(agentTrend([...start,...week(10,1)]), /20\.0% in the first week to 10\.0%/);
+  assert.match(agentTrend([...start,...week(100,30)]), /20% in the first week to 30%/);
+  assert.match(agentTrend([...start,...week(10,1)]), /20% in the first week to 10%/);
 });
 
 test("daily columns keep empty slots, small counts, exact colors and the payment mix heading",()=>{
@@ -251,6 +252,33 @@ test("daily columns keep empty slots, small counts, exact colors and the payment
   assert.match(html,/fill="var\(--agent\)"/);
   assert.doesNotMatch(html,/opacity=|polygon/);
   assert.equal((html.split('class="small-counts">')[1].split("</div>")[0].match(/<span/g)||[]).length,2);
+});
+
+test("report shares round half up and omit trailing zeros without changing lookup precision",()=>{
+  const compact = {compact:true};
+  assert.equal(formatShareRoundHalfUp(1,1,compact),"100%");
+  assert.equal(formatShareRoundHalfUp(0,3,compact),"0%");
+  assert.equal(formatShareRoundHalfUp(67,400,compact),"16.8%");
+  assert.equal(formatShareRoundHalfUp(0,0,compact),"—");
+  assert.equal(formatShareRoundHalfUp(1,1),"100.0%");
+  const html = statement(address,{...r,payer_counts:{human:0,agent:1}});
+  assert.match(html,/none of the payers looked human/);
+  assert.match(html,/<td>0%<\/td>/);
+  assert.doesNotMatch(html,/\.0%/);
+});
+
+test("unseen classes share a muted list in class order, distinct from earlier-only classes",()=>{
+  const daily = {
+    "2026-12-01":{human:0,agent:0,script:0,operator_test:0,insufficient_data:2},
+    "2026-12-02":{human:0,agent:4,script:0,operator_test:0,insufficient_data:0}
+  };
+  const html = statement(address,{...r,daily});
+  const seen = html.split('class="labels">')[1].split('</div>')[0];
+  assert.deepEqual([...seen.matchAll(/data-class="([^"]+)"/g)].map(m=>m[1]),["agent"]);
+  assert.equal(seen.replace(/<[^>]+>/g,""),"AgentInsufficient data");
+  const absent = html.split('class="not-seen">')[1].split('</div>')[0];
+  assert.equal(absent.replace(/<[^>]+>/g,""),"Not seen: Human, Script, Operator test");
+  assert.equal(absent.match(/<i class=/g).length,3);
 });
 
 test("only classes present in the final column get leaders, including small shares", () => {
@@ -273,7 +301,7 @@ test("compact UTC days show only nonzero shares and empty days take one line", (
   const html = statement(address,{...r,daily});
   const compact = html.split('<dl class="compact-days">')[1].split('</dl>')[0];
   assert.match(compact, /<dt>2026-12-01<\/dt><dd>—<\/dd><\/div>/);
-  assert.match(compact, /1 payment<\/dd><dd class="day-shares"><span>Human 100.0%/);
+  assert.match(compact, /1 payment<\/dd><dd class="day-shares"><span>Human 100%/);
   assert.match(compact, /9 payments<\/dd><dd class="day-shares"><span>Script 88.9%<\/span> · <span>Human 11.1%/);
   assert.doesNotMatch(compact, /Agent|Operator test|Insufficient data/);
   assert.match(html, /<th scope="col">Operator test<\/th>/);
@@ -284,11 +312,13 @@ test("headline compares the dominant payment class while human share counts paye
     {script:i<7?10:8,human:i<7?0:2,agent:0,operator_test:0,insufficient_data:0}]));
   const html = statement(address,{...r,daily,payer_counts:{human:1,script:3},
     funding_payers:{other:2,not_traced:2},funding:{...r.funding,other:210,not_traced:90}});
-  assert.match(html,/Scripts made 84.7% of payments over these 30 days, going from 100.0% in the first week to 80.0% in the last week. 25.0% of payers looked human/);
-  assert.match(html,/Funding traced for 2 of 4 payers, covering 70.0% of payments/);
+  assert.match(html,/Scripts made 84.7% of payments over these 30 days, going from 100% in the first week to 80% in the last week. 25% of payers looked human/);
+  assert.match(html,/Funding traced for 2 of 4 payers, covering 70% of payments/);
   const labels = html.split('class="labels">')[1].split('</div>')[0];
   assert.equal(labels.match(/<path data-class=/g).length,2);
-  assert.match(labels,/Human.*Script.*Agent.*Operator test.*Insufficient data/);
+  assert.match(labels,/Human.*Script/);
+  assert.doesNotMatch(labels,/Agent|Operator test|Insufficient data/);
+  assert.match(html,/Not seen: .*Agent.*Operator test.*Insufficient data/);
 });
 
 test("production x402 wallet, signed settlement, confirmation, replay and paid-link isolation",async t=>{

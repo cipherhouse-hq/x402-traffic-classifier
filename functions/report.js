@@ -1,3 +1,4 @@
+import {formatShareRoundHalfUp} from "../public/share-percent.js";
 import { PROD_HOST } from "./_middleware.js";
 import { validReport, preview } from "../src/report-offer.mjs";
 import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
@@ -10,7 +11,7 @@ const funding = [["exchange","Exchange","human"],["bridge","Bridge","agent"],
   ["seller","Seller’s own wallets","optest"],["other","Other","insuff-stripe"],
   ["not_traced","Not traced","insuff-fill"]];
 const sum = values => values.reduce((n,x) => n+x,0);
-const pct = (n,t) => t ? (100*n/t).toFixed(1) + "%" : "—";
+const pct = (n,t) => formatShareRoundHalfUp(n,t,{compact:true});
 const num = n => n.toLocaleString("en-US");
 const dateLabel = date => new Date(date).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
 const heads = names => "<thead><tr>" + names.map(n => '<th scope="col">'+n+'</th>').join("") + "</tr></thead>";
@@ -34,18 +35,29 @@ function finding(rows, report) {
     operator_test:"Operator tests",insufficient_data:"Payers with insufficient data"};
   const [key,count] = classes.map(([k])=>[k,sum(rows.map(r=>r[k]))]).sort((a,b)=>b[1]-a[1])[0];
   const days = Math.max(1,Math.round((report.last-report.first)/86400));
-  return `${subjects[key]} made ${pct(count,sum(rows.map(r=>r.n)))} of payments over these ${days} days${classTrend(rows,key)}. ${pct(report.payer_counts.human,sum(Object.values(report.payer_counts)))} of payers looked human.`;
+  const human = report.payer_counts.human;
+  const share = human === 0 ? "Across the window, none of the payers"
+    : pct(human,sum(Object.values(report.payer_counts))) + " of payers";
+  return `${subjects[key]} made ${pct(count,sum(rows.map(r=>r.n)))} of payments over these ${days} days${classTrend(rows,key)}. ${share} looked human.`;
 }
 
-function edgeLabels(last) {
+function edgeLabels(rows) {
+  const last = rows.at(-1);
+  const positive = n => Number.isFinite(n) && n > 0;
+  const seen = classes.filter(([key])=>rows.some(row=>positive(row[key])));
+  const absent = classes.filter(c=>!seen.includes(c));
+  const swatch = (key,color) => `<i class="${key}" style="background-color:var(--${color})"></i>`;
+  const missing = absent.length ? `<div class="not-seen">Not seen: ${absent.map(([key,name,color])=>
+    `<span>${swatch(key,color)}${name}</span>`).join(", ")}</div>` : "";
+
   let top = 0;
-  const bands = classes.map(([key,name,color]) => {
-    const height = last.n ? 100 * last[key] / last.n : 0;
-    // Absent classes have no attachment point. Group them at the bottom.
+  const bands = seen.map(([key,name,color]) => {
+    const height = positive(last.n) && positive(last[key]) ? 100 * last[key] / last.n : 0;
+    // Seen earlier but missing on the last day: keep a swatch without a leader.
     const mid = height ? top + height / 2 : 100;
     top += height;
     const ink = {agent:"agent-ink",optest:"optest-ink","insuff-fill":"insuff-ink"}[color] || color;
-    return {key,name,color,ink,mid,present:last[key]>0};
+    return {key,name,color,ink,mid,present:height>0};
   }).sort((a,b)=>a.mid-b.mid);
   // Monotone anchor and label positions keep the short end segments disjoint.
   let previous = -7;
@@ -55,8 +67,8 @@ function edgeLabels(last) {
   });
   const leaders = bands.filter(b=>b.present).map(b=>
     `<path data-class="${b.key}" stroke="var(--${b.ink})" fill="none" d="M0 ${b.mid}h5L16 ${b.y}H24" vector-effect="non-scaling-stroke"/>`);
-  const labels = bands.map(b=>`<span${b.present ? "" : ' class="unlinked"'} style="top:${b.y}%;color:var(--${b.ink})"><i class="${b.key}" style="background-color:var(--${b.color})"></i>${b.name}</span>`);
-  return `<div class="labels"><svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">${leaders.join("")}</svg>${labels.join("")}</div>`;
+  const labels = bands.map(b=>`<span${b.present ? "" : ' class="unlinked"'} style="top:${b.y}%;color:var(--${b.ink})">${swatch(b.key,b.color)}${b.name}</span>`);
+  return `<div class="labels"><svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">${leaders.join("")}</svg>${labels.join("")}</div>${missing}`;
 }
 
 function charts(rows) {
@@ -85,11 +97,11 @@ function charts(rows) {
     bars += `<rect x="${x+dx*.055}" y="${84-height}" width="${dx*.89}" height="${height}" fill="var(--human)"/>`;
   });
   return `<section class="plots"><h2>Daily payment mix</h2>
-  <p>Each column shows the day’s payment mix. Small counts (1–4) appear underneath. A tick marks zero payments.</p>
+  <p>Each column shows the day’s payment mix. ${counts ? "Small counts (1–4) appear above the bars. " : ""}A tick marks zero payments.</p>
   <div class="plot"><div class="graph"><div class="scale"><span>100%</span><span>50%</span><span>0%</span></div>
   <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix">
   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--insuff-fill)"/><path d="M0 7L7 0" stroke="var(--insuff-stripe)" stroke-width="1.5"/></pattern></defs>
-  ${columns}</svg><div class="small-counts">${counts}</div><div class="ticks">${ticks}</div></div>${edgeLabels(rows.at(-1))}</div>
+  ${columns}</svg><div class="small-counts">${counts}</div><div class="ticks">${ticks}</div></div>${edgeLabels(rows)}</div>
   <h2>Daily payments</h2><p>The busiest day was ${dateLabel(rows.find(r=>r.n===max).date)}, with ${num(max)} payments.</p>
   <div class="plot"><div class="graph bars"><div class="scale"><span>${num(max)}</span><span>0</span></div>
   <svg viewBox="0 0 840 84" preserveAspectRatio="none" role="img" aria-label="Daily payment counts, listed in the appendix">${bars}</svg>
@@ -133,7 +145,7 @@ export function statement(address, report, sample = false) {
   ${sample ? `<p>Seller #${report.rank} ranked highest among eligible addresses in this sample. The first four had over 300 payers each. The fifth had only five days of data.</p>` : ""}
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
-  <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `${report.coverage}% of Base blocks sampled. Observed` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}</div>
+  <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `${report.coverage}% of Base blocks sampled. Observed` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}<button class="print-link">Print report</button></div>
   <p class="answer">${finding(rows,report)}</p>${charts(rows)}
   ${funds.section}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
@@ -154,7 +166,7 @@ export function statement(address, report, sample = false) {
     <p class="lookup-validation" role="alert" hidden></p>
   </section><script type="module" src="/lookup-entry.js"></script>` : ""}</main>
   <script>
-  document.querySelector("#print").onclick = () => window.print();
+  document.querySelectorAll("#print, .print-link").forEach(button => button.onclick = () => window.print());
   document.querySelector("#copy").onclick = async function(){
     try {await navigator.clipboard.writeText(document.querySelector("#full").textContent); this.textContent="Copied"}
     catch {this.textContent="Copy failed"}

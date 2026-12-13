@@ -1,3 +1,5 @@
+import {formatShareRoundHalfUp} from "../../public/share-percent.js";
+export {formatShareRoundHalfUp};
 import {track, source} from "../../src/report-metrics.mjs";
 import {offer, validReport} from "../../src/report-offer.mjs";
 import {scanKey} from "../../src/report-scan.mjs";
@@ -45,14 +47,6 @@ function fmtUsd(n) {
 
 function fmtPct(v) {
   return `${(Number(v || 0) * 100).toFixed(1)}%`;
-}
-
-export function formatShareRoundHalfUp(count, total) {
-  const c = Math.max(0, Math.trunc(Number(count || 0)));
-  const t = Math.max(0, Math.trunc(Number(total || 0)));
-  if (t <= 0) return "0.0%";
-  const tenths = Math.floor((c * 1000 + Math.floor(t / 2)) / t);
-  return `${(tenths / 10).toFixed(1)}%`;
 }
 
 export function formatHumanWindowFromTimestamps(firstTs, lastTs) {
