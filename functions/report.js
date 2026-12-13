@@ -14,41 +14,55 @@ const num = n => n.toLocaleString("en-US");
 const dateLabel = date => new Date(date).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
 const heads = names => "<thead><tr>" + names.map(n => '<th scope="col">'+n+'</th>').join("") + "</tr></thead>";
 
-export function agentTrend(rows) {
+export function classTrend(rows, key) {
+  if (!trendReady(rows)) return "";
   const block = days => ({
     n: sum(days.map(r => r.n)),
-    agents: sum(days.map(r => r.agent)),
+    count: sum(days.map(r => r[key])),
   });
   const first = block(rows.slice(0, 7));
   const last = block(rows.slice(-7));
-  if (!trendReady(rows)) return "";
-  // Compare fractions before rounding, including an exact ten-point change.
-  const difference = Math.abs(last.agents * first.n - first.agents * last.n);
-  if (10 * difference < first.n * last.n) {
-    return "There was no clear change in the agent share of payments between the first and last seven days.";
-  }
-  return `The agent share of payments went from ${pct(first.agents,first.n)} in the first seven days to ${pct(last.agents,last.n)} in the last seven days.`;
+  const difference = Math.abs(last.count * first.n - first.count * last.n);
+  if (10 * difference < first.n * last.n)
+    return ", with no clear change from the first to the last week";
+  return `, going from ${pct(first.count,first.n)} in the first week to ${pct(last.count,last.n)} in the last week`;
 }
 
 function finding(rows, report) {
-  return `${pct(report.payer_counts.human,sum(Object.values(report.payer_counts)))} of payers looked human. ${agentTrend(rows)}`;
+  const subjects = {human:"Human-like payers",agent:"Agents",script:"Scripts",
+    operator_test:"Operator tests",insufficient_data:"Payers with insufficient data"};
+  const [key,count] = classes.map(([k])=>[k,sum(rows.map(r=>r[k]))]).sort((a,b)=>b[1]-a[1])[0];
+  const days = Math.max(1,Math.round((report.last-report.first)/86400));
+  return `${subjects[key]} made ${pct(count,sum(rows.map(r=>r.n)))} of payments over these ${days} days${classTrend(rows,key)}. ${pct(report.payer_counts.human,sum(Object.values(report.payer_counts)))} of payers looked human.`;
 }
 
 function edgeLabels(last) {
-  // Zero-height bands meet at a boundary. Fan their leaders apart for legibility.
-  let top = 0, previous = -8;
-  const labels = classes.map(([key,name,color], index) => {
+  let top = 0;
+  const bands = classes.map(([key,name,color]) => {
     const height = last.n ? 100 * last[key] / last.n : 0;
-    const mid = top + height / 2;
+    // Absent classes have no attachment point. Group them at the bottom.
+    const mid = height ? top + height / 2 : 100;
     top += height;
-    const y = Math.min(93 - 15 * (classes.length - index - 1), Math.max(previous + 15, mid));
-    previous = y;
     const ink = {agent:"agent-ink",optest:"optest-ink","insuff-fill":"insuff-ink"}[color] || color;
-    const leader = `<line x1="0" y1="${mid}" x2="24" y2="${y}" stroke="var(--${ink})" vector-effect="non-scaling-stroke"/>`;
-    const text = `<span style="top:${y}%;color:var(--${ink})"><i class="${key}" style="background-color:var(--${color})"></i>${name}</span>`;
-    return {leader,text};
+    return {key,name,color,ink,mid,small:height<2};
+  }).sort((a,b)=>a.mid-b.mid);
+  // Monotone anchor and label positions keep the short end segments disjoint.
+  let previous = -7;
+  const groups = [];
+  bands.forEach((band,i)=>{
+    band.y = Math.min(93 - 14*(bands.length-i-1), Math.max(previous+14,band.mid));
+    previous = band.y;
+    if (band.small && groups.at(-1)?.[0].small) groups.at(-1).push(band);
+    else groups.push([band]);
   });
-  return `<div class="labels"><svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">${labels.map(l=>l.leader).join("")}</svg>${labels.map(l=>l.text).join("")}</div>`;
+  const leaders = groups.map(group=>{
+    const first = group[0], last = group.at(-1);
+    const anchor = (first.mid+last.mid)/2, center = (first.y+last.y)/2;
+    const color = group.length>1 ? "ink-muted" : first.ink;
+    return `<g stroke="var(--${color})" fill="none"><path d="M0 ${anchor}h5L16 ${center} M16 ${first.y}V${last.y}" vector-effect="non-scaling-stroke"/>${group.map(b=>`<line x1="16" x2="24" y1="${b.y}" y2="${b.y}" vector-effect="non-scaling-stroke"/>`).join("")}</g>`;
+  });
+  const labels = bands.map(b=>`<span style="top:${b.y}%;color:var(--${b.ink})"><i class="${b.key}" style="background-color:var(--${b.color})"></i>${b.name}</span>`);
+  return `<div class="labels"><svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">${leaders.join("")}</svg>${labels.join("")}</div>`;
 }
 
 function charts(rows) {
@@ -91,7 +105,7 @@ function charts(rows) {
 function fundingSection(report, total) {
   const payers = sum(Object.values(report.funding_payers));
   const traced = payers - (report.funding_payers.not_traced || 0);
-  const coverage = `Funding traced for ${num(traced)} of ${num(payers)} payers.`;
+  const coverage = `Funding traced for ${num(traced)} of ${num(payers)} payers, covering ${pct(total-report.funding.not_traced,total)} of payments.`;
   const low = 2*(total-report.funding.not_traced) < total;
   const sources = funding.map(([key,name,color]) => ({key,name,color,n:report.funding[key]})).sort((a,b)=>b.n-a.n);
   const table = `<table aria-label="Funding sources">${heads(["Source","Payments","Share"])}<tbody>${sources.map(s=>`<tr><th scope="row"><i class="${s.key}" style="background-color:var(--${s.color})"></i>${s.name}</th><td>${num(s.n)}</td><td>${pct(s.n,total)}</td></tr>`).join("")}</tbody></table>`;

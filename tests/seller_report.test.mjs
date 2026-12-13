@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { verifyReceipt, terms, simulate } from "../src/report-payment.mjs";
 import { track, funnel, source } from "../src/report-metrics.mjs";
 import { offer, validReport } from "../src/report-offer.mjs";
-import { agentTrend, statement, onRequestGet } from "../functions/report.js";
+import { classTrend, statement, onRequestGet } from "../functions/report.js";
 import { onRequestPost } from "../functions/api/seller-report.js";
 import { unavailable, windowLabel } from "../public/live-report.js";
 import { lookupPayToAddress, padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
@@ -218,6 +218,7 @@ test("funding table follows payment coverage and retains sorted zero rows",()=>{
   }
 });
 
+const agentTrend = rows => classTrend(rows,"agent");
 function week(n, agent) {
   return [{n,agent}, ...Array.from({length:6}, () => ({n:0,agent:0}))];
 }
@@ -234,8 +235,8 @@ test("trend compares payment-weighted shares at the ten-point boundary", () => {
   const start = week(1,1);
   start[6] = {n:9,agent:1};
   assert.match(agentTrend([...start,...week(100,29)]), /no clear change/);
-  assert.match(agentTrend([...start,...week(100,30)]), /20\.0% in the first seven days to 30\.0%/);
-  assert.match(agentTrend([...start,...week(10,1)]), /20\.0% in the first seven days to 10\.0%/);
+  assert.match(agentTrend([...start,...week(100,30)]), /20\.0% in the first week to 30\.0%/);
+  assert.match(agentTrend([...start,...week(10,1)]), /20\.0% in the first week to 10\.0%/);
 });
 
 test("daily columns keep empty slots, small counts, exact colors and five leaders",()=>{
@@ -259,4 +260,16 @@ test("compact UTC days show only nonzero shares and empty days take one line", (
   assert.match(compact, /9 payments<\/dd><dd class="day-shares"><span>Script 88.9%<\/span> · <span>Human 11.1%/);
   assert.doesNotMatch(compact, /Agent|Operator test|Insufficient data/);
   assert.match(html, /<th scope="col">Operator test<\/th>/);
+});
+
+test("headline compares the dominant payment class while human share counts payers",()=>{
+  const daily = Object.fromEntries(Object.keys(r.daily).map((d,i)=>[d,
+    {script:i<7?10:8,human:i<7?0:2,agent:0,operator_test:0,insufficient_data:0}]));
+  const html = statement(address,{...r,daily,payer_counts:{human:1,script:3},
+    funding_payers:{other:2,not_traced:2},funding:{...r.funding,other:210,not_traced:90}});
+  assert.match(html,/Scripts made 84.7% of payments over these 30 days, going from 100.0% in the first week to 80.0% in the last week. 25.0% of payers looked human/);
+  assert.match(html,/Funding traced for 2 of 4 payers, covering 70.0% of payments/);
+  const labels = html.split('class="labels">')[1].split('</div>')[0];
+  assert.equal(labels.match(/<g stroke=/g).length,3);
+  assert.match(labels,/Human.*Script.*Agent.*Operator test.*Insufficient data/);
 });
