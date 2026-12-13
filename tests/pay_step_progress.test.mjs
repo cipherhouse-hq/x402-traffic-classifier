@@ -8,6 +8,8 @@ import {
   formatProgressCopy,
   daysScanned,
   formatDaysScanned,
+  formatPhaseCount,
+  combinedProgressFraction,
   formatSummaryStatusLine,
   OFFER_ERROR_MESSAGE,
 } from "../public/seller-step-progress.js";
@@ -368,5 +370,49 @@ test("offer 202 exposes X-Scan-Done and X-Scan-Total headers and preview allowli
   assert.equal(res.status, 202);
   assert.equal(Number(res.headers.get("X-Scan-Total")), DEFAULT_LOOKBACK_BLOCKS);
   assert.ok(Number(res.headers.get("X-Scan-Done")) > 0);
+  assert.equal(res.headers.get("X-Scan-Phase"), "logs");
   assert.match(await res.text(), /^[a-f0-9-]{36}$/);
+});
+
+test("phase 2 advances the bar across 65%-100%, shows Checking N payers, and keeps ETA moving", async () => {
+  assert.equal(formatPhaseCount({ phase: "payers", payers: 132 }), "Checking 132 payers");
+  assert.equal(formatPhaseCount({ phase: "payers", payers: 1 }), "Checking 1 payer");
+  assert.ok(Math.abs(combinedProgressFraction({ phase: "logs", done: 100, total: 100 }) - 0.65) < 1e-6);
+  assert.ok(Math.abs(combinedProgressFraction({ phase: "payers", phaseDone: 9, phaseTotal: 18 }) - 0.825) < 1e-6);
+
+  let clock = 0;
+  const total = DEFAULT_LOOKBACK_BLOCKS;
+  const seq = [
+    { status: 202, headers: { "X-Scan-Done": String(Math.floor(total * 0.5)), "X-Scan-Total": String(total), "X-Scan-Phase": "logs" }, dt: 60_000 },
+    { status: 202, headers: { "X-Scan-Done": String(total), "X-Scan-Total": String(total), "X-Scan-Phase": "logs" }, dt: 60_000 },
+    { status: 202, headers: { "X-Scan-Done": String(total), "X-Scan-Total": String(total), "X-Scan-Phase": "payers", "X-Scan-Phase-Done": "4", "X-Scan-Phase-Total": "18", "X-Scan-Payers": "132" }, dt: 45_000 },
+    { status: 202, headers: { "X-Scan-Done": String(total), "X-Scan-Total": String(total), "X-Scan-Phase": "payers", "X-Scan-Phase-Done": "14", "X-Scan-Phase-Total": "18", "X-Scan-Payers": "132" }, dt: 60_000 },
+    { status: 200, headers: {}, body: PAY_STEP_HTML, dt: 10_000 },
+  ];
+  const states = [];
+  let idx = 0;
+  const outcome = await pollOffer({
+    now: () => clock,
+    showDelayMs: 0,
+    tickMs: 0,
+    onState: (s) => states.push(s),
+    post: async () => {
+      const item = seq[idx++];
+      clock += item.dt;
+      return new Response(item.body || `00000000-0000-0000-0000-00000000000${idx}`, {
+        status: item.status,
+        headers: item.headers,
+      });
+    },
+  });
+
+  assert.equal(outcome.status, "ready");
+  const scans = states.filter((s) => s.status === "scanning");
+  assert.equal(scans.length, 4);
+  assert.equal(scans[0].daysText, "15 of 30 days scanned");
+  assert.equal(scans[1].daysText, "30 of 30 days scanned");
+  assert.equal(scans[2].daysText, "Checking 132 payers");
+  assert.equal(scans[3].daysText, "Checking 132 payers");
+  assert.ok(scans[1].fraction < scans[2].fraction && scans[2].fraction < scans[3].fraction, "bar keeps advancing in phase 2");
+  assert.ok(scans[2].minutes >= scans[3].minutes && scans[3].minutes >= 1);
 });

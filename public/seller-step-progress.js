@@ -1,6 +1,7 @@
 export const DEFAULT_INITIAL_MINUTES = 5;
 export const DEFAULT_LOOKBACK_DAYS = 30;
 export const DEFAULT_TICK_MS = 15000;
+export const PHASE1_WEIGHT = 0.65;
 export const OFFER_ERROR_MESSAGE = "Full report unavailable because the scan could not be saved.";
 
 export function estimateRemainingMinutes({
@@ -171,6 +172,29 @@ export function formatDaysScanned({ done = 0, total = 0, totalDays = DEFAULT_LOO
   return `${daysScanned({ done, total, totalDays })} of ${totalDays} days scanned`;
 }
 
+export function formatPhaseCount({ phase = "", done = 0, total = 0, payers = 0, totalDays = DEFAULT_LOOKBACK_DAYS } = {}) {
+  if (phase === "payers") {
+    const n = Math.max(0, Math.round(Number(payers) || 0));
+    if (n === 1) return "Checking 1 payer";
+    if (n > 1) return `Checking ${n} payers`;
+    return "Checking payers";
+  }
+  return formatDaysScanned({ done, total, totalDays });
+}
+
+export function combinedProgressFraction({ phase = "", done = 0, total = 0, phaseDone = 0, phaseTotal = 0 } = {}) {
+  if (phase === "payers") {
+    const pFrac = phaseTotal > 0 ? Math.max(0, Math.min(1, phaseDone / phaseTotal)) : 0;
+    return PHASE1_WEIGHT + (1 - PHASE1_WEIGHT) * pFrac;
+  }
+  if (phase === "logs") {
+    if (total <= 0) return null;
+    const lFrac = Math.max(0, Math.min(1, done / total));
+    return PHASE1_WEIGHT * lFrac;
+  }
+  return total > 0 && done >= 0 ? Math.max(0, Math.min(1, done / total)) : null;
+}
+
 export function formatSummaryStatusLine(state) {
   if (!state) return null;
   if (state.status === "scanning") {
@@ -229,7 +253,7 @@ export async function pollOffer({
   showDelayMs = 800,
   tickMs = DEFAULT_TICK_MS,
   initialMinutes = DEFAULT_INITIAL_MINUTES,
-  maxPolls = 64,
+  maxPolls = 96,
   isHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden",
   waitForVisible = defaultWaitForVisible,
   maxHiddenResumes = 5,
@@ -241,7 +265,7 @@ export async function pollOffer({
   let hiddenResumes = 0;
   let shownProgress = false;
   let lastEmittedMinutes = null;
-  let lastProgress = { done: 0, total: 0 };
+  let lastProgress = { done: 0, total: 0, phase: "", phaseDone: 0, phaseTotal: 0, payers: 0 };
   let showTimer = null;
   let tickTimer = null;
 
@@ -256,18 +280,19 @@ export async function pollOffer({
     }
   };
 
-  const emitState = (minutes, { done = lastProgress.done, total = lastProgress.total } = {}) => {
+  const emitState = (minutes, prog = lastProgress) => {
     if (signal?.aborted) return;
     lastEmittedMinutes = minutes;
-    const fraction = total > 0 && done >= 0 ? Math.max(0, Math.min(1, done / total)) : null;
-    const days = daysScanned({ done, total });
+    const fraction = combinedProgressFraction(prog);
+    const days = daysScanned({ done: prog.done, total: prog.total });
     onState({
       status: "scanning",
       minutes,
       text: formatProgressCopy(minutes),
       fraction,
       days,
-      daysText: formatDaysScanned({ done, total }),
+      daysText: formatPhaseCount(prog),
+      phase: prog.phase || "logs",
     });
   };
 
@@ -283,12 +308,24 @@ export async function pollOffer({
     if (typeof tickTimer.unref === "function") tickTimer.unref();
   };
 
-  const emitScanning = ({ done = 0, total = 0 } = {}) => {
+  const emitScanning = (prog = {}) => {
     if (signal?.aborted) return;
     shownProgress = true;
-    lastProgress = { done, total };
-    const minutes = estimator.update({ done, total, now: now() });
-    emitState(minutes, { done, total });
+    const nextProg = {
+      done: prog.done || 0,
+      total: prog.total || 0,
+      phase: prog.phase || "",
+      phaseDone: prog.phaseDone || 0,
+      phaseTotal: prog.phaseTotal || 0,
+      payers: prog.payers || 0,
+    };
+    lastProgress = nextProg;
+    const combined = combinedProgressFraction(nextProg);
+    const estInput = nextProg.phase && combined != null
+      ? { done: Math.round(combined * 1000), total: 1000, now: now() }
+      : { done: nextProg.done, total: nextProg.total, now: now() };
+    const minutes = estimator.update(estInput);
+    emitState(minutes, nextProg);
     startTickTimer();
   };
 
@@ -340,7 +377,11 @@ export async function pollOffer({
         polls++;
         const done = readHeaderNumber(response, "X-Scan-Done");
         const total = readHeaderNumber(response, "X-Scan-Total");
-        emitScanning({ done, total });
+        const phase = response?.headers?.get?.("X-Scan-Phase") || "";
+        const phaseDone = readHeaderNumber(response, "X-Scan-Phase-Done");
+        const phaseTotal = readHeaderNumber(response, "X-Scan-Phase-Total");
+        const payers = readHeaderNumber(response, "X-Scan-Payers");
+        emitScanning({ done, total, phase, phaseDone, phaseTotal, payers });
         continue;
       }
 

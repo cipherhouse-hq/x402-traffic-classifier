@@ -31,6 +31,14 @@ export async function onRequestPost(ctx) {
           headers["X-Scan-Done"] = String(step.done);
           headers["X-Scan-Total"] = String(step.total);
         }
+        if (step.phase) headers["X-Scan-Phase"] = String(step.phase);
+        if (Number.isSafeInteger(step.phaseDone) && Number.isSafeInteger(step.phaseTotal) && step.phaseTotal > 0) {
+          headers["X-Scan-Phase-Done"] = String(step.phaseDone);
+          headers["X-Scan-Phase-Total"] = String(step.phaseTotal);
+        }
+        if (Number.isSafeInteger(step.payers) && step.payers > 0) {
+          headers["X-Scan-Payers"] = String(step.payers);
+        }
         return reply(step.cursor,202);
       }
       report = step?.report;
