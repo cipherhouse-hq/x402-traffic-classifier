@@ -1,3 +1,4 @@
+import { PROD_HOST } from "./_middleware.js";
 import { validReport, preview } from "../src/report-offer.mjs";
 import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
 
@@ -160,9 +161,17 @@ export function statement(address, report) {
 export async function onRequestGet({request,env}) {
   const url = new URL(request.url), address = url.searchParams.get("address");
   const headers = {"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"};
-  const token = url.searchParams.get("preview");
-  const report = preview(url) && /^0x[a-f0-9]{40}$/.test(address) && /^[a-f0-9]{64}$/.test(token) &&
-    await env.SELLER_REPORTS?.get("verified-link:"+token,"json");
+  const live = url.hostname === PROD_HOST;
+  const token = url.searchParams.get(live ? "token" : "preview");
+  let report;
+  if (/^0x[a-f0-9]{40}$/.test(address) && /^[a-f0-9]{64}$/.test(token)) {
+    if (live && env.REPORT_CLAIMS) {
+      const record = await env.REPORT_CLAIMS.prepare("SELECT snapshot FROM report_claims WHERE token=?").bind(token).first();
+      if (record) report = JSON.parse(record.snapshot);
+    } else if (preview(url) && !env.REPORT_CLAIMS) {
+      report = await env.SELLER_REPORTS?.get("verified-link:"+token,"json");
+    }
+  }
   if (!validReport(report,address))
     return new Response("Report unavailable", {status:404,headers});
   const base = await env.ASSETS.fetch(new Request(new URL("/lookup/index.html",url)));

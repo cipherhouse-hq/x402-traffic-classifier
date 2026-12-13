@@ -1,7 +1,8 @@
-import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=6";
+import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=7";
 
 import { windowLabel } from "/live-report.js";
-import { resetOffer, updateOffer } from "/seller-step.js?live=6";
+import { resetOffer, updateOffer } from "/seller-step.js?live=7";
+const cachedBlock = Number(document.getElementById("sellerStep")?.dataset.block);
 const attribution = new URLSearchParams(location.search);
 const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";
 
@@ -519,7 +520,7 @@ async function runLookup(rawAddr) {
 
   try {
     const res = await lookupPayToAddress(norm, {
-      endBlock: Number(attribution.get("to")) || undefined,
+      endBlock: Number(attribution.get("to")) || (norm === initialAddr ? cachedBlock : 0) || undefined,
       onProgress: ({ message, pct, partial }) => {
         if (message) loadingMessage.textContent = message;
         if (typeof pct === "number") {

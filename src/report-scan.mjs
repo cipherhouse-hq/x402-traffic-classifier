@@ -21,7 +21,7 @@ export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
   } else {
     const head = Number(await rpc.single("eth_blockNumber",[]));
     if (!Number.isSafeInteger(head) || head < to || startBlock < 0) return null;
-    state = {key,next:to,count:0,queue:[],settlements:[],funders:[]};
+    state = {key,recent:head-to<108000,next:to,count:0,queue:[],settlements:[],funders:[]};
   }
   if (!state.queue.length && state.next>=startBlock) {
     const calls = [];
@@ -55,7 +55,7 @@ export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
       allTransfers:state.funders.map(payer=>({payer})),latestBlock:to,scannedFromBlock:startBlock,startBlock});
     if (!validReport(report,payTo)) return null;
     await store.put(key,JSON.stringify(report));
-    return {report};
+    return {report,recent:state.recent};
   }
   const next = crypto.randomUUID();
   await store.put("pending:"+next,JSON.stringify(state),{expirationTtl:600});

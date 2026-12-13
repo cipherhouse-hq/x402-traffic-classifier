@@ -276,3 +276,78 @@ test("headline compares the dominant payment class while human share counts paye
   assert.equal(labels.match(/<g stroke=/g).length,3);
   assert.match(labels,/Human.*Script.*Agent.*Operator test.*Insufficient data/);
 });
+
+test("production x402 wallet, signed settlement, confirmation, replay and paid-link isolation",async t=>{
+  const {DatabaseSync} = await import("node:sqlite");
+  const {readFileSync} = await import("node:fs");
+  const {signPayment} = await import("../public/report-wallet.js");
+  const {confirmed} = await import("../src/report-settlement.mjs");
+  const {TOPIC_AUTHORIZATION_USED} = await import("../public/lookup/settlements.js");
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../scripts/report-claims.sql",import.meta.url),"utf8"));
+  const REPORT_CLAIMS = {prepare:sql=>({bind:(...args)=>({
+    first:()=>db.prepare(sql).get(...args),run:()=>({meta:db.prepare(sql).run(...args)})
+  })})};
+  const events=[];
+  const env = {SELLER_REPORTS,REPORT_CLAIMS,ASSETS:{fetch:()=>new Response("<html><main>")},
+    METRICS_KV:{put:async(k,v,{metadata})=>events.push(metadata.stage)}};
+  saved.set(scanKey(address,r.to),JSON.stringify(r));
+  const host="https://cipherhouse-x402-classifier.pages.dev";
+  const request = (event,headers={})=>onRequestPost({env,waitUntil(){},request:new Request(
+    host+"/api/seller-report?address="+address+"&to="+r.to+"&event="+event,{method:"POST",headers})});
+  assert.doesNotMatch(await (await request("offer&mock=paid")).text(),/simulated|Preview only/);
+  assert.equal((await request("simulate")).status,404);
+  const challenge=await request("start");
+  assert.equal(challenge.status,402);
+  const req=await challenge.json();
+  assert.deepEqual(req,JSON.parse(atob(challenge.headers.get("PAYMENT-REQUIRED"))));
+  assert.equal(req.accepts[0].amount,"1000000");
+  assert.equal(req.accepts[0].scheme,"exact");
+  assert.equal(req.accepts[0].asset,USDC_BASE);
+  assert.equal(req.accepts[0].payTo,"0x9bf9be52795b16b15984cb031ba26a8718a05737");
+  const tx="0x"+"e".repeat(64),blockHash="0x"+"a".repeat(64);
+  assert.equal((await request("start",{"PAYMENT-SIGNATURE":btoa(JSON.stringify({txHash:tx}))})).status,402);
+  let message,settlements=0;
+  const signature=await signPayment(req,{request:async ({method,params})=>{
+    if (method==="eth_requestAccounts") return [payer];
+    if (method==="eth_chainId") return "0x2105";
+    assert.equal(method,"eth_signTypedData_v4");
+    const typed=JSON.parse(params[1]);
+    assert.equal(typed.primaryType,"TransferWithAuthorization");
+    assert.equal(typed.domain.verifyingContract,USDC_BASE);
+    message=typed.message;
+    return "0x"+"1".repeat(130);
+  }});
+  const receipt={status:"0x1",transactionHash:tx,blockNumber:"0x10",blockHash,logs:[
+    {address:USDC_BASE,topics:[TOPIC_AUTHORIZATION_USED,padAddressTopic(payer),message.nonce]},
+    {address:USDC_BASE,topics:[TOPIC_TRANSFER,padAddressTopic(payer),padAddressTopic(terms.payTo)],data:"0xf4240"}
+  ]};
+  const results={eth_blockNumber:"0x12",eth_getBlockByNumber:{hash:blockHash},eth_getTransactionReceipt:receipt};
+  t.mock.method(globalThis,"fetch",async (url,opts)=>{
+    if (url.endsWith("/verify")) return Response.json({isValid:true,payer});
+    if (url.endsWith("/settle")) {
+      settlements++;
+      return Response.json({success:true,network:terms.network,transaction:tx});
+    }
+    return Response.json({result:results[JSON.parse(opts.body).method]});
+  });
+  const headers={"PAYMENT-SIGNATURE":signature,"X-Report-Recovery":crypto.randomUUID()};
+  const paid=await request("start",headers);
+  assert.equal(paid.status,200);
+  assert.equal(JSON.parse(atob(paid.headers.get("PAYMENT-RESPONSE"))).transaction,tx);
+  const link=new URL((await paid.text()).match(/href="([^"]+)"/)[1].replace("&amp;","&"),host);
+  assert.equal((await onRequestGet({request:new Request(link),env})).status,200);
+  assert.equal((await onRequestGet({request:new Request(link.href.replace("token=","preview=")),env})).status,404);
+  assert.equal((await request("start",headers)).status,402);
+  assert.equal((await request("status",{"X-Report-Recovery":headers["X-Report-Recovery"]})).status,200);
+  assert.equal(settlements,1);
+  assert.deepEqual(events,["pay_started","paid"]);
+  const order=db.prepare("SELECT * FROM report_orders").get();
+  assert.equal(order.report_id,scanKey(address,r.to));
+  for(const bad of [{eth_blockNumber:"0x11"},{eth_getBlockByNumber:{hash:tx}},
+      {eth_getTransactionReceipt:{...receipt,logs:receipt.logs.slice(1)}}]){
+    assert.equal(await confirmed(order,async m=>({...results,...bad})[m]),false);
+  }
+  assert.throws(()=>db.prepare("INSERT INTO report_claims VALUES(?,?,?,?,?)").run(tx,"different","other","another","{}"),/UNIQUE/);
+  db.close();
+});

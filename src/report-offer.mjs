@@ -32,7 +32,7 @@ export function validReport(r,address) {
 export const preview = url => /^(preview-seller-report|[a-f0-9]{8})\.cipherhouse-x402-classifier\.pages\.dev$/.test(url.hostname) ||
   ["localhost", "127.0.0.1"].includes(url.hostname);
 
-export function offer(report, state = "default", href = "") {
+export function offer(report, state = "default", href = "", mock = false) {
   if (!report || !validReport(report,report.pay_to)) return "";
   const label = windowLabel(report);
   const actions = {
@@ -44,6 +44,6 @@ export function offer(report, state = "default", href = "") {
   return `<h3>Full report for this address</h3>
     <p>Daily payer mix, daily payment counts and where payers' funds came from, for ${label}.</p>
     <p>1 USDC, paid with x402 from your wallet. You get a link that stays and a printable version.</p>
-    <p class="simulation">Preview only. Payment is simulated and your wallet stays disconnected.</p>
+    ${mock ? '<p class="simulation">Preview only. Payment is simulated and your wallet stays disconnected.</p>' : ""}
     ${actions[state]}`;
 }

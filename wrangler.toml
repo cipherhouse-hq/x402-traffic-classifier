@@ -5,6 +5,15 @@ pages_build_output_dir = "public"
 [[kv_namespaces]]
 binding = "METRICS_KV"
 id = "a165950375d145b48a31e5b6fab1c0c0"
+[[kv_namespaces]]
+binding = "SELLER_REPORTS"
+id = "909383c3f5f64fefa1d4dad3f11e026d"
+
+[[d1_databases]]
+binding = "REPORT_CLAIMS"
+database_name = "cipherhouse-seller-claims"
+database_id = "2188f459-90cd-4afe-ae5f-0844e76b56c2"
+
 [[env.preview.kv_namespaces]]
 binding = "SELLER_REPORTS"
 id = "2a5e413c9b54462e88d0a8930769fa41"
