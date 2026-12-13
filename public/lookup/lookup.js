@@ -2,7 +2,7 @@ import {formatShareRoundHalfUp} from "/share-percent.js";
 import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=7";
 
 import { windowLabel } from "/live-report.js";
-import { resetOffer, updateOffer } from "/seller-step.js?live=11";
+import { resetOffer, updateOffer } from "/seller-step.js?live=12";
 const cachedBlock = Number(document.getElementById("sellerStep")?.dataset.block);
 const attribution = new URLSearchParams(location.search);
 const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";

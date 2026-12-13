@@ -374,7 +374,14 @@ test("offer 202 exposes X-Scan-Done and X-Scan-Total headers and preview allowli
   assert.match(await res.text(), /^[a-f0-9-]{36}$/);
 });
 
-test("phase 2 advances the bar across 65%-100%, shows Checking N payers, and keeps ETA moving", async () => {
+test("phase 2 switches copy to Checking each payer, shows X of N payers checked, and keeps top status line", async () => {
+  assert.equal(formatProgressCopy(3, "payers"), "Checking each payer, about 3 minutes. You can leave this tab open.");
+  assert.equal(formatProgressCopy(1, "payers"), "Checking each payer, about 1 minute. You can leave this tab open.");
+  assert.equal(formatProgressCopy(0, "payers"), "Checking each payer, about 1 minute. You can leave this tab open.");
+  assert.equal(
+    formatPhaseCount({ phase: "payers", payers: 132, phaseDone: 40, phaseTotal: 132 }),
+    "40 of 132 payers checked"
+  );
   assert.equal(formatPhaseCount({ phase: "payers", payers: 132 }), "Checking 132 payers");
   assert.equal(formatPhaseCount({ phase: "payers", payers: 1 }), "Checking 1 payer");
   assert.ok(Math.abs(combinedProgressFraction({ phase: "logs", done: 100, total: 100 }) - 0.65) < 1e-6);
@@ -385,7 +392,7 @@ test("phase 2 advances the bar across 65%-100%, shows Checking N payers, and kee
   const seq = [
     { status: 202, headers: { "X-Scan-Done": String(Math.floor(total * 0.5)), "X-Scan-Total": String(total), "X-Scan-Phase": "logs" }, dt: 60_000 },
     { status: 202, headers: { "X-Scan-Done": String(total), "X-Scan-Total": String(total), "X-Scan-Phase": "logs" }, dt: 60_000 },
-    { status: 202, headers: { "X-Scan-Done": String(total), "X-Scan-Total": String(total), "X-Scan-Phase": "payers", "X-Scan-Phase-Done": "4", "X-Scan-Phase-Total": "18", "X-Scan-Payers": "132" }, dt: 45_000 },
+    { status: 202, headers: { "X-Scan-Done": String(total), "X-Scan-Total": String(total), "X-Scan-Phase": "payers", "X-Scan-Phase-Done": "6", "X-Scan-Phase-Total": "18", "X-Scan-Payers": "132" }, dt: 45_000 },
     { status: 202, headers: { "X-Scan-Done": String(total), "X-Scan-Total": String(total), "X-Scan-Phase": "payers", "X-Scan-Phase-Done": "14", "X-Scan-Phase-Total": "18", "X-Scan-Payers": "132" }, dt: 60_000 },
     { status: 200, headers: {}, body: PAY_STEP_HTML, dt: 10_000 },
   ];
@@ -409,10 +416,14 @@ test("phase 2 advances the bar across 65%-100%, shows Checking N payers, and kee
   assert.equal(outcome.status, "ready");
   const scans = states.filter((s) => s.status === "scanning");
   assert.equal(scans.length, 4);
+  assert.match(scans[0].text, /^Scanning 30 days of payments, about \d+ minutes?\. You can leave this tab open\.$/);
   assert.equal(scans[0].daysText, "15 of 30 days scanned");
   assert.equal(scans[1].daysText, "30 of 30 days scanned");
-  assert.equal(scans[2].daysText, "Checking 132 payers");
-  assert.equal(scans[3].daysText, "Checking 132 payers");
+  assert.match(scans[2].text, /^Checking each payer, about \d+ minutes?\. You can leave this tab open\.$/);
+  assert.match(scans[3].text, /^Checking each payer, about \d+ minutes?\. You can leave this tab open\.$/);
+  assert.equal(scans[2].daysText, "44 of 132 payers checked");
+  assert.equal(scans[3].daysText, "103 of 132 payers checked");
+  assert.match(formatSummaryStatusLine(scans[2]).prefix, /^Full report: scanning, about \d+ minutes?\. $/);
   assert.ok(scans[1].fraction < scans[2].fraction && scans[2].fraction < scans[3].fraction, "bar keeps advancing in phase 2");
   assert.ok(scans[2].minutes >= scans[3].minutes && scans[3].minutes >= 1);
 });

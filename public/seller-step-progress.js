@@ -155,9 +155,12 @@ export function createScanEstimator({
   return { update, tick };
 }
 
-export function formatProgressCopy(minutes) {
+export function formatProgressCopy(minutes, phase = "logs") {
   const n = Math.max(1, Math.round(Number(minutes) || 1));
   const unit = n === 1 ? "1 minute" : `${n} minutes`;
+  if (phase === "payers") {
+    return `Checking each payer, about ${unit}. You can leave this tab open.`;
+  }
   return `Scanning 30 days of payments, about ${unit}. You can leave this tab open.`;
 }
 
@@ -172,9 +175,23 @@ export function formatDaysScanned({ done = 0, total = 0, totalDays = DEFAULT_LOO
   return `${daysScanned({ done, total, totalDays })} of ${totalDays} days scanned`;
 }
 
-export function formatPhaseCount({ phase = "", done = 0, total = 0, payers = 0, totalDays = DEFAULT_LOOKBACK_DAYS } = {}) {
+export function formatPhaseCount({
+  phase = "",
+  done = 0,
+  total = 0,
+  phaseDone = 0,
+  phaseTotal = 0,
+  payers = 0,
+  totalDays = DEFAULT_LOOKBACK_DAYS,
+} = {}) {
   if (phase === "payers") {
     const n = Math.max(0, Math.round(Number(payers) || 0));
+    const safePhaseTotal = Number(phaseTotal) || 0;
+    const safePhaseDone = Number(phaseDone) || 0;
+    if (n > 0 && safePhaseTotal > 0) {
+      const checked = Math.max(0, Math.min(n, Math.round((safePhaseDone / safePhaseTotal) * n)));
+      return `${checked} of ${n} payers checked`;
+    }
     if (n === 1) return "Checking 1 payer";
     if (n > 1) return `Checking ${n} payers`;
     return "Checking payers";
@@ -288,7 +305,7 @@ export async function pollOffer({
     onState({
       status: "scanning",
       minutes,
-      text: formatProgressCopy(minutes),
+      text: formatProgressCopy(minutes, prog.phase || "logs"),
       fraction,
       days,
       daysText: formatPhaseCount(prog),

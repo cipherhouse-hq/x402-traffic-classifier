@@ -1,6 +1,6 @@
 import {signPayment} from "./report-wallet.js";
 import { unavailable } from "./live-report.js";
-import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?live=4";
+import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?live=5";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 const summaryStatus = document.getElementById("reportStatusLine");
