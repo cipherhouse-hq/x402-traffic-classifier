@@ -1,5 +1,6 @@
 import {signPayment} from "./report-wallet.js";
 import { unavailable } from "./live-report.js";
+import { pollOffer } from "./seller-step-progress.js?live=1";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 let current;
@@ -31,23 +32,41 @@ export async function updateOffer(address, scan, error) {
     step.innerHTML = html;
     step.hidden = !html;
   }
-  try {
-    let response = await post("offer");
-    for (let i=0; response.status===202 && i<64; i++) {
-      const cursor = await response.text();
-      response = await post("offer","&cursor="+encodeURIComponent(cursor));
+  function renderProgress({ text, fraction }) {
+    if (signal.aborted) return;
+    let statusEl = step.querySelector(".scan-status");
+    if (!statusEl) {
+      step.innerHTML =
+        '<h3>Full report for this address</h3>' +
+        '<p class="scan-status" aria-live="polite"></p>' +
+        '<div class="scan-track" aria-hidden="true"><div class="scan-fill"></div></div>';
+      statusEl = step.querySelector(".scan-status");
     }
-    if (response.status===202) throw Error();
-    if (!response.ok) throw Error();
-    await show(response);
-  } catch {
-    if (!signal.aborted) {
-      step.textContent = "Full report unavailable because the scan could not be saved.";
-      step.hidden = false;
+    if (statusEl.textContent !== text) statusEl.textContent = text;
+    const fill = step.querySelector(".scan-fill");
+    if (fill) {
+      const pct = fraction == null ? 0 : Math.round(fraction * 1000) / 10;
+      fill.style.width = `${pct}%`;
     }
-    return;
+    step.hidden = false;
   }
-  if (signal.aborted || !step.querySelector("button")) return;
+  const outcome = await pollOffer({
+    post: (extra) => post("offer", extra),
+    signal,
+    onState: (state) => {
+      if (signal.aborted) return;
+      if (state.status === "scanning") {
+        renderProgress(state);
+      } else if (state.status === "ready") {
+        step.innerHTML = state.html;
+        step.hidden = !state.html;
+      } else if (state.status === "error") {
+        step.textContent = state.message;
+        step.hidden = false;
+      }
+    },
+  });
+  if (signal.aborted || outcome.status !== "ready" || !step.querySelector("button")) return;
   const observer = new IntersectionObserver(entries => {
     if (entries.some(e => e.isIntersecting)) {
       observer.disconnect();

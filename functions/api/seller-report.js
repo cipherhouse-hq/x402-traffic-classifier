@@ -26,7 +26,13 @@ export async function onRequestPost(ctx) {
   if (!report && event === "offer") {
     try {
       const step = await advance(store,address,to,url.searchParams.get("cursor"));
-      if (step?.cursor) return reply(step.cursor,202);
+      if (step?.cursor) {
+        if (Number.isSafeInteger(step.done) && Number.isSafeInteger(step.total) && step.total > 0) {
+          headers["X-Scan-Done"] = String(step.done);
+          headers["X-Scan-Total"] = String(step.total);
+        }
+        return reply(step.cursor,202);
+      }
       report = step?.report;
       if (live && report && step.recent)
         ctx.waitUntil(store.put("latest:"+address,String(to),{expirationTtl:21600}));

@@ -14,10 +14,17 @@ export function scanKey(address,to) {
 export const TRANSIENT_SCAN_ERRORS = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
 export const MAX_SCAN_RETRIES = 24;
 
-async function saveCursor(store, state) {
+async function saveCursor(store, state, progress) {
   const next = crypto.randomUUID();
   await store.put("pending:"+next,JSON.stringify(state),{expirationTtl:600});
-  return {cursor:next};
+  return progress ? {cursor:next, ...progress} : {cursor:next};
+}
+
+function scanProgress(to, state) {
+  return {
+    done: Math.max(0, Math.min(DEFAULT_LOOKBACK_BLOCKS, to - state.next)),
+    total: DEFAULT_LOOKBACK_BLOCKS,
+  };
 }
 
 // Only opaque continuation IDs leave the server. Raw inputs expire independently
@@ -42,7 +49,7 @@ export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
     const resume = JSON.parse(snapshot);
     resume.retries = (resume.retries || 0) + 1;
     if (resume.retries > MAX_SCAN_RETRIES) throw error;
-    return saveCursor(store, resume);
+    return saveCursor(store, resume, scanProgress(to, resume));
   }
 }
 
@@ -88,5 +95,5 @@ async function step(store, payTo, to, startBlock, state, rpc) {
     await store.put(key,JSON.stringify(report));
     return {report,recent:state.recent};
   }
-  return saveCursor(store, state);
+  return saveCursor(store, state, scanProgress(to, state));
 }
