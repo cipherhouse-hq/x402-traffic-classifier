@@ -1,5 +1,6 @@
 export const DEFAULT_INITIAL_MINUTES = 5;
 export const DEFAULT_LOOKBACK_DAYS = 30;
+export const DEFAULT_TICK_MS = 15000;
 export const OFFER_ERROR_MESSAGE = "Full report unavailable because the scan could not be saved.";
 
 export function estimateRemainingMinutes({
@@ -15,10 +16,142 @@ export function estimateRemainingMinutes({
     if (safeDone >= safeTotal) return 1;
     const fraction = safeDone / safeTotal;
     const remainingMs = safeElapsed * ((1 - fraction) / fraction) + 15000;
-    return Math.max(1, Math.min(15, Math.ceil(remainingMs / 60000)));
+    return Math.max(1, Math.min(30, Math.ceil(remainingMs / 60000)));
   }
   const remainingMs = initialMinutes * 60000 - safeElapsed;
   return Math.max(1, Math.ceil(remainingMs / 60000));
+}
+
+// Tracks remaining scan minutes from the observed scan rate (days scanned per elapsed
+// minute since polling started, smoothed). Falls back to the conservative prior before
+// the second forward progress update, counts down between updates by elapsed time,
+// never returns 0 while scanning, and caps upward jumps to +1 minute unless the rate
+// truly collapses (drops by >= 50%).
+export function createScanEstimator({
+  startedAt = 0,
+  initialMinutes = DEFAULT_INITIAL_MINUTES,
+  totalDays = DEFAULT_LOOKBACK_DAYS,
+} = {}) {
+  const priorRate = totalDays / Math.max(1, initialMinutes);
+  let progressUpdates = 0;
+  let adoptedObservedRate = false;
+  let lastDone = 0;
+  let lastTotal = 0;
+  let lastDays = 0;
+  let smoothedRate = null;
+  let anchorMinutes = initialMinutes;
+  let anchorAt = startedAt;
+  let displayedMinutes = null;
+
+  function applyHysteresis(rawMinutes, nowMs, rateCollapsed) {
+    const candidate = Math.max(1, Math.min(30, Math.ceil(rawMinutes)));
+    let next = candidate;
+    if (displayedMinutes !== null && candidate > displayedMinutes && !rateCollapsed) {
+      next = Math.min(candidate, displayedMinutes + 1);
+    }
+    displayedMinutes = next;
+    // Keep anchor aligned with the displayed ceiling when capped so countdown ticks smoothly.
+    if (next < rawMinutes) {
+      anchorMinutes = next;
+      anchorAt = nowMs;
+    }
+    return next;
+  }
+
+  function update({ done = 0, total = 0, now = startedAt } = {}) {
+    const elapsedMin = Math.max(0.05, Math.max(0, now - startedAt) / 60000);
+    const safeDone = Math.max(0, Number(done) || 0);
+    const safeTotal = Math.max(0, Number(total) || 0);
+    const exactDays = safeTotal > 0 && safeDone > 0
+      ? Math.min(totalDays, (safeDone / safeTotal) * totalDays)
+      : 0;
+
+    let forwardProgress = false;
+    let rateCollapsed = false;
+
+    if (safeTotal > 0 && safeDone > lastDone) {
+      forwardProgress = true;
+      progressUpdates++;
+      lastDone = safeDone;
+      lastTotal = safeTotal;
+      lastDays = exactDays;
+
+      const overallRate = exactDays / elapsedMin;
+      if (smoothedRate === null) {
+        smoothedRate = overallRate;
+      } else {
+        if (overallRate < smoothedRate * 0.5) rateCollapsed = true;
+        smoothedRate = 0.65 * overallRate + 0.35 * smoothedRate;
+      }
+    }
+
+    if (progressUpdates < 2) {
+      const elapsedFromStart = Math.max(0, now - startedAt) / 60000;
+      const raw = Math.max(1, initialMinutes - elapsedFromStart);
+      anchorMinutes = initialMinutes;
+      anchorAt = startedAt;
+      return applyHysteresis(raw, now, false);
+    }
+
+    if (lastDays >= totalDays) {
+      anchorMinutes = 1;
+      anchorAt = now;
+      displayedMinutes = 1;
+      return 1;
+    }
+
+    const remainingDays = Math.max(0, totalDays - lastDays);
+
+    if (forwardProgress) {
+      const firstObserved = !adoptedObservedRate;
+      adoptedObservedRate = true;
+      if (firstObserved && smoothedRate < priorRate * 0.5) {
+        rateCollapsed = true;
+      }
+      const raw = (remainingDays / Math.max(0.05, smoothedRate)) + 0.25;
+      anchorMinutes = raw;
+      anchorAt = now;
+      return applyHysteresis(raw, now, rateCollapsed);
+    }
+
+    // No new blocks on this poll (rate-limit retry): count down between updates,
+    // unless stalled >= 2 minutes and cumulative rate has collapsed by >= 50%.
+    const stallMin = Math.max(0, now - anchorAt) / 60000;
+    const currentOverallRate = lastDays / elapsedMin;
+    if (stallMin >= 2 && currentOverallRate < smoothedRate * 0.5) {
+      smoothedRate = currentOverallRate;
+      const raw = (remainingDays / Math.max(0.05, smoothedRate)) + 0.25;
+      anchorMinutes = raw;
+      anchorAt = now;
+      return applyHysteresis(raw, now, true);
+    }
+
+    const countdown = Math.max(1, anchorMinutes - stallMin);
+    return applyHysteresis(countdown, now, false);
+  }
+
+  function tick(now) {
+    if (displayedMinutes === null) {
+      return update({ done: lastDone, total: lastTotal, now });
+    }
+    const elapsedSinceAnchorMin = Math.max(0, now - anchorAt) / 60000;
+    if (progressUpdates >= 2 && lastDays < totalDays && elapsedSinceAnchorMin >= 2) {
+      const elapsedMin = Math.max(0.05, Math.max(0, now - startedAt) / 60000);
+      const currentOverallRate = lastDays / elapsedMin;
+      if (currentOverallRate < smoothedRate * 0.5) {
+        smoothedRate = currentOverallRate;
+        const remainingDays = Math.max(0, totalDays - lastDays);
+        const raw = (remainingDays / Math.max(0.05, smoothedRate)) + 0.25;
+        anchorMinutes = raw;
+        anchorAt = now;
+        return applyHysteresis(raw, now, true);
+      }
+    }
+    const countdown = Math.max(1, anchorMinutes - elapsedSinceAnchorMin);
+    return applyHysteresis(countdown, now, false);
+  }
+
+  return { update, tick };
 }
 
 export function formatProgressCopy(minutes) {
@@ -85,14 +218,16 @@ function readHeaderNumber(response, name) {
 }
 
 // Polls POST /api/seller-report?event=offer sequentially (strictly one in-flight request).
-// Emits calm progress updates while 202 cursors return, resumes after hidden-tab network
-// interruptions without starting a duplicate scan, and resolves to ready (200) or error (409/503).
+// Emits calm progress updates while 202 cursors return and ticks down between updates by
+// elapsed time, resumes after hidden-tab network interruptions without starting a duplicate
+// scan, and resolves to ready (200) or error (409/503).
 export async function pollOffer({
   post,
   signal,
   onState = () => {},
   now = () => Date.now(),
   showDelayMs = 800,
+  tickMs = DEFAULT_TICK_MS,
   initialMinutes = DEFAULT_INITIAL_MINUTES,
   maxPolls = 64,
   isHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden",
@@ -100,17 +235,30 @@ export async function pollOffer({
   maxHiddenResumes = 5,
 }) {
   const startedAt = now();
+  const estimator = createScanEstimator({ startedAt, initialMinutes });
   let cursor = "";
   let polls = 0;
   let hiddenResumes = 0;
   let shownProgress = false;
-  let timer = null;
+  let lastEmittedMinutes = null;
+  let lastProgress = { done: 0, total: 0 };
+  let showTimer = null;
+  let tickTimer = null;
 
-  const emitScanning = ({ done = 0, total = 0 } = {}) => {
+  const stopTimers = () => {
+    if (showTimer !== null) {
+      clearTimeout(showTimer);
+      showTimer = null;
+    }
+    if (tickTimer !== null) {
+      clearInterval(tickTimer);
+      tickTimer = null;
+    }
+  };
+
+  const emitState = (minutes, { done = lastProgress.done, total = lastProgress.total } = {}) => {
     if (signal?.aborted) return;
-    shownProgress = true;
-    const elapsedMs = Math.max(0, now() - startedAt);
-    const minutes = estimateRemainingMinutes({ done, total, elapsedMs, initialMinutes });
+    lastEmittedMinutes = minutes;
     const fraction = total > 0 && done >= 0 ? Math.max(0, Math.min(1, done / total)) : null;
     const days = daysScanned({ done, total });
     onState({
@@ -123,20 +271,34 @@ export async function pollOffer({
     });
   };
 
-  const clearShowTimer = () => {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
+  const startTickTimer = () => {
+    if (tickTimer !== null || !(tickMs > 0) || signal?.aborted) return;
+    tickTimer = setInterval(() => {
+      if (signal?.aborted || !shownProgress) return;
+      const nextMinutes = estimator.tick(now());
+      if (nextMinutes !== lastEmittedMinutes) {
+        emitState(nextMinutes);
+      }
+    }, tickMs);
+    if (typeof tickTimer.unref === "function") tickTimer.unref();
+  };
+
+  const emitScanning = ({ done = 0, total = 0 } = {}) => {
+    if (signal?.aborted) return;
+    shownProgress = true;
+    lastProgress = { done, total };
+    const minutes = estimator.update({ done, total, now: now() });
+    emitState(minutes, { done, total });
+    startTickTimer();
   };
 
   if (showDelayMs > 0) {
-    timer = setTimeout(() => {
-      timer = null;
+    showTimer = setTimeout(() => {
+      showTimer = null;
       if (!shownProgress && !signal?.aborted) emitScanning();
     }, showDelayMs);
   }
-  signal?.addEventListener("abort", clearShowTimer, { once: true });
+  signal?.addEventListener("abort", stopTimers, { once: true });
 
   try {
     while (polls <= maxPolls) {
@@ -145,7 +307,10 @@ export async function pollOffer({
       try {
         response = await post(cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
       } catch {
-        clearShowTimer();
+        if (showTimer !== null) {
+          clearTimeout(showTimer);
+          showTimer = null;
+        }
         if (signal?.aborted) return { status: "aborted" };
         if (isHidden() && hiddenResumes < maxHiddenResumes) {
           hiddenResumes++;
@@ -157,7 +322,10 @@ export async function pollOffer({
         onState(err);
         return err;
       }
-      clearShowTimer();
+      if (showTimer !== null) {
+        clearTimeout(showTimer);
+        showTimer = null;
+      }
       if (signal?.aborted) return { status: "aborted" };
 
       if (response.status === 202) {
@@ -193,6 +361,6 @@ export async function pollOffer({
     onState(err);
     return err;
   } finally {
-    clearShowTimer();
+    stopTimers();
   }
 }

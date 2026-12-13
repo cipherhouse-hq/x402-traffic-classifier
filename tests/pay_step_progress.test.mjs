@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   pollOffer,
+  createScanEstimator,
   estimateRemainingMinutes,
   formatProgressCopy,
   daysScanned,
@@ -39,6 +40,7 @@ test("202 cursors update progress text from real block progress and 200 replaces
   const outcome = await pollOffer({
     now: () => clock,
     showDelayMs: 0,
+    tickMs: 0,
     onState: (s) => states.push(s),
     post: async (extra) => {
       inFlight++;
@@ -63,7 +65,10 @@ test("202 cursors update progress text from real block progress and 200 replaces
 
   const scanning = states.filter((s) => s.status === "scanning");
   assert.equal(scanning.length, 3);
-  assert.equal(scanning[0].text, "Scanning 30 days of payments, about 3 minutes. You can leave this tab open.");
+  // 1st progress update still uses conservative prior (5 min - 0.5 min = 5 min),
+  // 2nd progress update switches to smoothed observed rate (50% done in 75s -> ~2 min),
+  // 3rd reaches 100% -> 1 min.
+  assert.equal(scanning[0].text, "Scanning 30 days of payments, about 5 minutes. You can leave this tab open.");
   assert.equal(scanning[1].text, "Scanning 30 days of payments, about 2 minutes. You can leave this tab open.");
   assert.equal(scanning[2].text, "Scanning 30 days of payments, about 1 minute. You can leave this tab open.");
   assert.equal(scanning[0].daysText, "6 of 30 days scanned");
@@ -72,6 +77,108 @@ test("202 cursors update progress text from real block progress and 200 replaces
   assert.ok(scanning.every((s) => s.minutes >= 1 && !s.text.includes("0 minute")));
   assert.equal(states.at(-1).status, "ready");
   assert.match(states.at(-1).html, /data-umami-event="seller-report-click"/);
+});
+
+test("slow uneven 14-minute 202 sequence derives N from smoothed rate, counts down between updates, and never pins or hits 0", async () => {
+  const total = DEFAULT_LOOKBACK_BLOCKS;
+  const blocksForDays = (d) => Math.round((d / 30) * total);
+  const MIN = 60_000;
+
+  // Mirrors real rate-limited seller (0x1f81...39f1): 0 -> 3 -> 7 -> retries -> 10 -> 14 -> 18 -> 22 -> 26 -> 30 days over ~14m.
+  const est = createScanEstimator({ startedAt: 0, initialMinutes: 5 });
+
+  // Before 2nd progress update: conservative prior counts down by elapsed time.
+  const m0 = est.update({ done: 0, total, now: 0 });
+  assert.equal(m0, 5);
+  const m1 = est.update({ done: blocksForDays(3), total, now: 1.5 * MIN }); // 1st forward update -> still prior
+  assert.equal(m1, 4);
+  const m1Tick = est.tick(2.5 * MIN);
+  assert.equal(m1Tick, 3);
+
+  // 2nd forward update (7 of 30 days at 3.5 min -> rate ~2 days/min): adopts observed rate (~12 min, not pinned at 15).
+  const m2 = est.update({ done: blocksForDays(7), total, now: 3.5 * MIN });
+  assert.ok(m2 >= 10 && m2 <= 13, `expected observed rate around 12 min, got ${m2}`);
+
+  // Between updates and during rate-limit retries (done stays at 7 days): counts down smoothly by elapsed time.
+  const m2Tick1 = est.tick(4.5 * MIN);
+  assert.equal(m2Tick1, m2 - 1);
+  const m2Retry = est.update({ done: blocksForDays(7), total, now: 5.4 * MIN });
+  assert.equal(m2Retry, m2 - 2);
+
+  // Slight slowdown at 3rd forward update (10 of 30 days at 6.2 min): upward jump capped at +1 minute.
+  const m3 = est.update({ done: blocksForDays(10), total, now: 6.2 * MIN });
+  assert.ok(m3 <= m2Retry + 1, `upward jump exceeded +1 min: ${m2Retry} -> ${m3}`);
+
+  // Remaining forward updates count down toward 1 minute and never hit 0.
+  const later = [
+    est.update({ done: blocksForDays(14), total, now: 8.0 * MIN }),
+    est.update({ done: blocksForDays(18), total, now: 9.5 * MIN }),
+    est.update({ done: blocksForDays(22), total, now: 11.0 * MIN }),
+    est.update({ done: blocksForDays(26), total, now: 12.5 * MIN }),
+    est.update({ done: blocksForDays(30), total, now: 13.5 * MIN }),
+    est.tick(15.0 * MIN),
+  ];
+  assert.ok(later.every((m) => m >= 1), "never shows 0 while scanning");
+  assert.equal(later.at(-1), 1);
+  assert.ok(later[0] > later[3] && later[3] >= later[4], `expected downward trend, got ${later.join(", ")}`);
+
+  // True rate collapse (>= 50% drop after stalling >= 2 min) is allowed to revise upward by > 1 min.
+  const collapseEst = createScanEstimator({ startedAt: 0, initialMinutes: 5 });
+  collapseEst.update({ done: blocksForDays(5), total, now: 1.0 * MIN });
+  const fastN = collapseEst.update({ done: blocksForDays(10), total, now: 2.0 * MIN }); // rate 5 days/min -> ~4 min
+  assert.ok(fastN <= 5);
+  const collapsedN = collapseEst.update({ done: blocksForDays(10), total, now: 7.0 * MIN }); // stalled 5 min, rate dropped > 50%
+  assert.ok(collapsedN > fastN + 1, `expected collapse revision > ${fastN + 1}, got ${collapsedN}`);
+
+  // pollOffer ticks down between slow 202 responses and keeps status line + block on the same N.
+  let fakeNow = 0;
+  const observed = [];
+  let calls = 0;
+  const outcome = await pollOffer({
+    now: () => fakeNow,
+    showDelayMs: 0,
+    tickMs: 15,
+    onState: (s) => observed.push(s),
+    post: async () => {
+      calls++;
+      if (calls === 1) {
+        fakeNow = 1.0 * MIN;
+        return new Response("00000000-0000-0000-0000-000000000001", {
+          status: 202,
+          headers: { "X-Scan-Done": String(blocksForDays(3)), "X-Scan-Total": String(total) },
+        });
+      }
+      if (calls === 2) {
+        fakeNow = 2.0 * MIN;
+        return new Response("00000000-0000-0000-0000-000000000002", {
+          status: 202,
+          headers: { "X-Scan-Done": String(blocksForDays(6)), "X-Scan-Total": String(total) },
+        });
+      }
+      if (calls === 3) {
+        // Simulate 2 minutes passing while waiting on a slow rate-limited 202
+        fakeNow = 3.2 * MIN;
+        await new Promise((r) => setTimeout(r, 35));
+        fakeNow = 4.2 * MIN;
+        await new Promise((r) => setTimeout(r, 35));
+        return new Response("00000000-0000-0000-0000-000000000003", {
+          status: 202,
+          headers: { "X-Scan-Done": String(blocksForDays(12)), "X-Scan-Total": String(total) },
+        });
+      }
+      return new Response(PAY_STEP_HTML, { status: 200 });
+    },
+  });
+  assert.equal(outcome.status, "ready");
+  const scanEvents = observed.filter((s) => s.status === "scanning");
+  // More scanning events than 202 responses proves between-update countdown ticks fired.
+  assert.ok(scanEvents.length > 3, `expected between-update countdown ticks, got ${scanEvents.length} events`);
+  for (const s of scanEvents) {
+    const unit = s.minutes === 1 ? "1 minute" : `${s.minutes} minutes`;
+    assert.ok(s.text.includes(`about ${unit}.`));
+    const summary = formatSummaryStatusLine(s);
+    assert.ok(summary.prefix.includes(`about ${unit}.`), "status line and block use the exact same N");
+  }
 });
 
 test("days scanned count and summary status line cover scanning, ready, and error states", () => {
