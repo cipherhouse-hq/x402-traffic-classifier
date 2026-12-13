@@ -36,7 +36,7 @@ export function offer(report, state = "default", href = "", mock = false) {
   if (!report || !validReport(report,report.pay_to)) return "";
   const label = windowLabel(report);
   const actions = {
-    default: '<button>Get the full report (1 USDC)</button>',
+    default: '<button data-umami-event="seller-report-click">Get the full report (1 USDC)</button>',
     waiting: '<p>Waiting for the payment to confirm...</p><div class="progress" role="progressbar" aria-label="Waiting for confirmation"></div>',
     failed: '<p>The payment did not go through. Nothing was charged.</p><button>Try again</button>',
     paid: `<p>Your report is ready. <a href="${href}">View report</a></p>`,

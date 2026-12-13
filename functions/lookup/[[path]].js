@@ -138,6 +138,8 @@ function renderNotFoundHtml(rawSegment) {
   <meta name="robots" content="noindex" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
+  <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="609dc5ec-318d-47c8-9d76-6c12f71d0797" data-domains="cipherhouse-x402-classifier.pages.dev" data-before-send="buyIntentFilter"></script>
+  <script src="/buy-filter.js"></script>
 </head>
 <body class="lookup-page">
   <header class="site-header">
