@@ -2172,3 +2172,6 @@ main.page-top > :first-child {
     gap: 8px;
   }
 }
+
+.sample-link {margin:12px 0;font-size:var(--t-base);color:var(--ink-muted)}
+.sample-link a {color:var(--ink);text-decoration:underline;text-underline-offset:3px}

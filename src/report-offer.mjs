@@ -29,7 +29,7 @@ export function validReport(r,address) {
     ALL_CLASSES.every(k=>rows.reduce((n,row)=>n+row[k],0)>=r.payer_counts[k]) && trendReady(rows);
 }
 
-export const preview = url => /^(preview-seller-report|[a-f0-9]{8})\.cipherhouse-x402-classifier\.pages\.dev$/.test(url.hostname) ||
+export const preview = url => /^(preview-seller-report|preview-sample-report|[a-f0-9]{8})\.cipherhouse-x402-classifier\.pages\.dev$/.test(url.hostname) ||
   ["localhost", "127.0.0.1"].includes(url.hostname);
 
 export function offer(report, state = "default", href = "", mock = false) {

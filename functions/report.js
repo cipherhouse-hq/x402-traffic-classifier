@@ -126,7 +126,7 @@ function compactDay(row) {
     ? `<dd class="day-shares">${shares.join(" · ")}</dd>` : ""}</div>`;
 }
 
-export function statement(address, report) {
+export function statement(address, report, sample = false) {
   const rows = reportRows(report);
   const total = sum(rows.map(r=>r.n));
   const label = windowLabel(report);
@@ -135,10 +135,11 @@ export function statement(address, report) {
   const method = `<a href="/#methodology">Method v${report.version}</a>`;
   return `<main class="statement">
   <style>@page { @top-left {content: "${address}    /    ${label}";font:9pt monospace;color:#171714} }</style>
-  <div class="line"><h1>Seller report</h1><button id="print">Print report</button></div>
+  <div class="line"><h1>${sample ? "Sample report, snapshot " + generated.slice(0,10) : "Seller report"}</h1><button id="print">Print report</button></div>
+  ${sample ? `<p>Seller #${report.rank} was the highest-ranked payTo that qualified. The first four exceeded 300 payers each. The fifth had only five days of data.</p>` : ""}
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
-  <div class="line metadata"><span>${label}</span><span>Full live scan of ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span><span>Generated ${generated} UTC</span>${method}</div>
+  <div class="line metadata"><span>${label}</span><span>${sample ? `Sample covering ${report.coverage}% of Base blocks. Observed` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span><span>Generated ${generated} UTC</span>${method}</div>
   <p class="answer">${finding(rows,report)}</p>${charts(rows)}
   ${funds.section}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
@@ -148,7 +149,16 @@ export function statement(address, report) {
   <div class="scroll" tabindex="0" role="region" aria-label="Daily data"><table>${heads(["Date","Payments",...classes.map(c=>c[1])])}<tbody>
   ${rows.map(r=>`<tr><th scope="row">${r.date}</th><td>${num(r.n)}</td>${classes.map(([k])=>`<td>${pct(r[k],r.n)}</td>`).join("")}</tr>`).join("")}
   </tbody></table></div>
-  <dl class="compact-days">${rows.map(compactDay).join("")}</dl>${funds.appendix}</section></main>
+  <dl class="compact-days">${rows.map(compactDay).join("")}</dl>${funds.appendix}</section>
+  ${sample ? `<section class="lookup-panel">
+    <h2>Check your own payTo</h2>
+    <p>Scan your Base address for free. If it qualifies, you can get a printable report from the full live scan for 1 USDC via x402.</p>
+    <form class="lookup-form" data-lookup-entry="sample" novalidate>
+      <input class="lookup-input mono" name="address" aria-label="Base payTo address" placeholder="0x... your Base payTo address" spellcheck="false" autocomplete="off">
+      <button type="submit" class="btn-primary lookup-submit">Scan address</button>
+    </form>
+    <p class="lookup-validation" role="alert" hidden></p>
+  </section><script type="module" src="/lookup-entry.js"></script>` : ""}</main>
   <script>
   document.querySelector("#print").onclick = () => window.print();
   document.querySelector("#copy").onclick = async function(){
@@ -174,8 +184,12 @@ export async function onRequestGet({request,env}) {
   }
   if (!validReport(report,address))
     return new Response("Report unavailable", {status:404,headers});
+  return renderStatement(env,url,report,headers);
+}
+
+export async function renderStatement(env,url,report,headers,sample = false) {
   const base = await env.ASSETS.fetch(new Request(new URL("/lookup/index.html",url)));
-  const shell = (await base.text()).split("<main")[0].replace(/<title>.*?<\/title>/,"<title>Seller report | CipherHouse</title>")
+  const shell = (await base.text()).split("<main")[0].replace(/<title>.*?<\/title>/,`<title>${sample ? "Sample" : "Seller"} report | CipherHouse</title>`)
     .replace(/<meta name="description".*?\/>/,"").replace('class="lookup-page"','class="report-page"');
-  return new Response(shell + statement(address,report), {headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
+  return new Response(shell + statement(report.pay_to,report,sample), {headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
 }

@@ -1,3 +1,4 @@
+import {track, source} from "../../src/report-metrics.mjs";
 import {offer, validReport} from "../../src/report-offer.mjs";
 import {scanKey} from "../../src/report-scan.mjs";
 import { isPreviewHost } from "../_middleware.js";
@@ -397,6 +398,8 @@ export async function onRequest(context) {
   }
   const baseHtml = await baseResp.text();
   const sellersPayload = await loadSellersJson(env, url.origin, preview);
+  if (request.method === "GET" && source(url) === "sample")
+    context.waitUntil(track(context, "sample_to_lookup"));
   let html = buildLookupHtml(baseHtml, { payTo, origin: url.origin, sellersPayload });
   if (!preview && env.REPORT_CLAIMS && env.SELLER_REPORTS) {
     try {

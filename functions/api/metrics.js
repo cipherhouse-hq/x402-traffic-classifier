@@ -86,8 +86,9 @@ export async function onRequestGet(context) {
     readInt("lookup_submit_seller_bot"),
   ]);
 
+  const series = await funnel(preview ? env?.REPORT_PREVIEW_KV : kv);
   const body = {
-    seller_report_utc: await funnel(preview ? env?.REPORT_PREVIEW_KV : kv),
+    seller_report_utc: series,
     service: "cipherhouse-x402-classifier",
     visits_human: visitsHuman,
     visits_bot: visitsBot,
@@ -130,6 +131,11 @@ export async function onRequestGet(context) {
     storage: kv ? "kv" : "unbound",
   };
 
+  for (const stage of ["sample_report_views", "sample_to_lookup"]) {
+    for (const kind of ["human", "bot"]) {
+      body[stage + "_" + kind] = series.reduce((sum, row) => sum + row[stage][kind], 0);
+    }
+  }
   return new Response(JSON.stringify(body, null, 2), {
     status: 200,
     headers: {

@@ -1,0 +1,155 @@
+{
+  "rank": 6,
+  "pay_to": "0xcc1984e79726e7a0ae2b9df2ac9e79fb4983930e",
+  "payer_counts": {
+    "operator_test": 0,
+    "human": 0,
+    "agent": 24,
+    "script": 0,
+    "insufficient_data": 96
+  },
+  "first": 1795143985,
+  "last": 1796623698,
+  "version": "2.0.0",
+  "generated": 1797081314000,
+  "coverage": 1.16,
+  "daily": {
+    "2026-11-20": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 59,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-21": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-22": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 96
+    },
+    "2026-11-23": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-24": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-25": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-26": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-27": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 92,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-28": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 98,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-29": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-11-30": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-12-01": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-12-02": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-12-03": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-12-04": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 0,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-12-05": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 42,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-12-06": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 12,
+      "script": 0,
+      "insufficient_data": 0
+    },
+    "2026-12-07": {
+      "operator_test": 0,
+      "human": 0,
+      "agent": 45,
+      "script": 0,
+      "insufficient_data": 0
+    }
+  },
+  "funding": {
+    "exchange": 72,
+    "bridge": 0,
+    "seller": 0,
+    "other": 372,
+    "not_traced": 0
+  },
+  "funding_payers": {
+    "other": 48,
+    "exchange": 72
+  }
+}

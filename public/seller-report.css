@@ -57,7 +57,9 @@
   .labels span {position:static;transform:none;color:var(--ink)!important}
   .statement .labels i {display:inline-block}
   .fund {grid-template-columns:100%;gap:12px}
-  .statement .scroll {display:none}
+  .statement .scroll {background:linear-gradient(to left,var(--surface-hover),transparent 20px)}
+  .statement .scroll th:first-child {position:sticky;left:0;background:var(--bg);box-shadow:4px 0 8px #0004}
+  .statement .appendix .compact-days {display:none}
   .compact-days {display:block;margin:0;font-variant-numeric:tabular-nums}
   .compact-days > div {display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid var(--hairline)}
   .compact-days dd {margin:0;text-align:right}
@@ -72,7 +74,7 @@
   :root {--bg:white;--ink:#171714;--ink-muted:#41403b;--hairline:#ddd;--hairline-strong:#999;
     --insuff-fill:#eee;--insuff-stripe:#585854}
   html,body,.statement,.statement .scroll {overflow:visible;print-color-adjust:exact}
-  .site-header,.statement button {display:none}
+  .site-header,.statement button,.statement .lookup-panel {display:none}
   .statement {padding:0;font-size:10pt}
   .statement .answer {margin:12px 0;font-size:14pt}
   .statement .metadata {padding-bottom:8px}

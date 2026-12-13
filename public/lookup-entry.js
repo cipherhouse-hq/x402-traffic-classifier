@@ -64,7 +64,8 @@ export function initLookupEntryForms(doc) {
         errorEl.textContent = "";
         errorEl.hidden = true;
       }
-      sendLookupSubmitBeacon(entry);
+      if (entry === "sample") res.url += "?src=sample";
+      else sendLookupSubmitBeacon(entry);
       if (typeof window !== "undefined" && window.location) {
         window.location.assign(res.url);
       }
