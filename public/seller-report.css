@@ -85,6 +85,8 @@
   .graph svg {height:140px}
   .bars svg {height:60px}
   .statement section:not(.plots) {margin-top:12px;padding-top:12px}
+  .statement section.notes {margin-top:8px;padding-top:8px}
+  .statement .notes p {line-height:1.25;margin:4px 0}
   .statement :is(th,td) {padding:3px 4px}
   /* Keep the unknown share solid in PDF. Chromium can stretch a repeating
      gradient into a single stripe that looks like another segment. */
