@@ -1,13 +1,41 @@
 import {signPayment} from "./report-wallet.js";
 import { ineligibleReason, unavailable } from "./live-report.js";
+import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?live=5";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
+const summaryStatus = document.getElementById("reportStatusLine");
 let current;
+
+function updateSummaryStatus(state) {
+  if (!summaryStatus) return;
+  const line = formatSummaryStatusLine(state);
+  if (!line) {
+    summaryStatus.hidden = true;
+    summaryStatus.replaceChildren();
+    return;
+  }
+  let textNode = summaryStatus.firstChild;
+  let link = summaryStatus.querySelector("a");
+  if (!textNode || textNode.nodeType !== 3 || !link) {
+    summaryStatus.replaceChildren();
+    textNode = document.createTextNode(line.prefix);
+    link = document.createElement("a");
+    link.href = line.href;
+    link.textContent = line.linkText;
+    summaryStatus.append(textNode, link);
+  } else {
+    if (textNode.nodeValue !== line.prefix) textNode.nodeValue = line.prefix;
+    if (link.textContent !== line.linkText) link.textContent = line.linkText;
+  }
+  summaryStatus.hidden = false;
+}
+
 export function resetOffer() {
   current?.abort();
   step.hidden = true;
   step.onclick = null;
   step.replaceChildren();
+  updateSummaryStatus(null);
 }
 
 export async function updateOffer(address, scan, error) {
@@ -37,23 +65,49 @@ export async function updateOffer(address, scan, error) {
     step.innerHTML = html;
     step.hidden = !html;
   }
-  try {
-    let response = await post("offer");
-    for (let i=0; response.status===202 && i<96; i++) {
-      const cursor = await response.text();
-      response = await post("offer","&cursor="+encodeURIComponent(cursor));
+  function renderProgress({ text, fraction, daysText }) {
+    if (signal.aborted) return;
+    let statusEl = step.querySelector(".scan-status");
+    if (!statusEl) {
+      step.innerHTML =
+        '<h3>Full report for this address</h3>' +
+        '<p class="scan-status" aria-live="polite"></p>' +
+        '<div class="scan-track" aria-hidden="true"><div class="scan-fill"></div></div>' +
+        '<p class="scan-count num" aria-live="off"></p>';
+      statusEl = step.querySelector(".scan-status");
     }
-    if (response.status===202) throw Error();
-    if (!response.ok) throw Error();
-    await show(response);
-  } catch {
-    if (!signal.aborted) {
-      step.textContent = "Full report unavailable because the scan could not be saved.";
-      step.hidden = false;
+    if (statusEl.textContent !== text) statusEl.textContent = text;
+    const fill = step.querySelector(".scan-fill");
+    if (fill) {
+      const pct = fraction == null ? 0 : Math.round(fraction * 1000) / 10;
+      fill.style.width = `${pct}%`;
     }
-    return;
+    const countEl = step.querySelector(".scan-count");
+    if (countEl && daysText && countEl.textContent !== daysText) {
+      countEl.textContent = daysText;
+    }
+    step.hidden = false;
   }
-  if (signal.aborted || !step.querySelector("button")) return;
+  const outcome = await pollOffer({
+    post: (extra) => post("offer", extra),
+    signal,
+    onState: (state) => {
+      if (signal.aborted) return;
+      if (state.status === "scanning") {
+        renderProgress(state);
+        updateSummaryStatus(state);
+      } else if (state.status === "ready") {
+        step.innerHTML = state.html;
+        step.hidden = !state.html;
+        updateSummaryStatus(state.html ? state : null);
+      } else if (state.status === "error") {
+        step.textContent = state.message;
+        step.hidden = false;
+        updateSummaryStatus(null);
+      }
+    },
+  });
+  if (signal.aborted || outcome.status !== "ready" || !step.querySelector("button")) return;
   const observer = new IntersectionObserver(entries => {
     if (entries.some(e => e.isIntersecting)) {
       observer.disconnect();

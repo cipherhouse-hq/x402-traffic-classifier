@@ -26,7 +26,21 @@ export async function onRequestPost(ctx) {
   if (!report && event === "offer") {
     try {
       const step = await advance(store,address,to,url.searchParams.get("cursor"));
-      if (step?.cursor) return reply(step.cursor,202);
+      if (step?.cursor) {
+        if (Number.isSafeInteger(step.done) && Number.isSafeInteger(step.total) && step.total > 0) {
+          headers["X-Scan-Done"] = String(step.done);
+          headers["X-Scan-Total"] = String(step.total);
+        }
+        if (step.phase) headers["X-Scan-Phase"] = String(step.phase);
+        if (Number.isSafeInteger(step.phaseDone) && Number.isSafeInteger(step.phaseTotal) && step.phaseTotal > 0) {
+          headers["X-Scan-Phase-Done"] = String(step.phaseDone);
+          headers["X-Scan-Phase-Total"] = String(step.phaseTotal);
+        }
+        if (Number.isSafeInteger(step.payers) && step.payers > 0) {
+          headers["X-Scan-Payers"] = String(step.payers);
+        }
+        return reply(step.cursor,202);
+      }
       if (step?.reason === "over_payers") {
         ctx.waitUntil(track(ctx, "not_eligible_over_payers"));
         return reply("", 409);

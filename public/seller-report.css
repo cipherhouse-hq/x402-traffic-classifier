@@ -5,6 +5,15 @@
 #sellerStep button,.statement button {background:none;color:var(--ink);border:1px solid currentColor;border-radius:4px;padding:0 16px;min-height:44px;font:inherit;cursor:pointer}
 #sellerStep a,.statement a {color:inherit;text-decoration:underline;text-underline-offset:3px}
 #sellerStep .progress {height:2px;width:min(320px,100%);background:linear-gradient(to right,var(--ink) 50%,var(--hairline-strong) 50%)}
+#sellerStep .scan-status {color:var(--ink-muted);max-width:60ch}
+#sellerStep .scan-track {height:4px;width:100%;background:var(--hairline-strong);margin-top:12px}
+#sellerStep .scan-fill {height:100%;width:0;background:var(--optest);transition:width 300ms ease}
+#sellerStep .scan-count {margin:8px 0 0;font-size:var(--t-xs);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.report-status-line {margin:12px 0 16px;font-size:var(--t-xs);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.report-status-line a {color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion: reduce) {
+  #sellerStep .scan-fill {transition:none}
+}
 .statement {max-width:1008px;margin:auto;padding:32px 24px 56px;font-variant-numeric:tabular-nums}
 .statement .lookup-input::placeholder {color:var(--ink-muted)}
 .statement .line:has(h1) + p {margin:12px 0}
