@@ -20,7 +20,7 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   const sections = body => body.split('<p class="answer">')[1].split("</section>").slice(0,4);
   assert.deepEqual(sections(html),sections(statement(address,report)));
   assert.match(html,/Sample report, snapshot 2026-12-12/);
-  assert.match(html,/20 Nov – 7 Dec 2026, 17 days UTC/);
+  assert.match(html,/2026-11-20 03:06:25 to 2026-12-07 06:08:18 UTC/);
   assert.match(html,/444 payments from 120 payers/);
   assert.match(html,/Method v2.0.0/);
   assert.match(html,/data-lookup-entry="sample"/);

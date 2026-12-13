@@ -132,14 +132,15 @@ export function statement(address, report, sample = false) {
   const label = windowLabel(report);
   const funds = fundingSection(report,total);
   const generated = new Date(report.generated).toISOString().slice(0,16).replace("T"," ");
+  const timestamp = seconds => new Date(seconds*1000).toISOString().slice(0,19).replace("T"," ");
   const method = `<a href="/#methodology">Method v${report.version}</a>`;
   return `<main class="statement">
   <style>@page { @top-left {content: "${address}    /    ${label}";font:9pt monospace;color:#171714} }</style>
   <div class="line"><h1>${sample ? "Sample report, snapshot " + generated.slice(0,10) : "Seller report"}</h1><button id="print">Print report</button></div>
-  ${sample ? `<p>Seller #${report.rank} was the highest-ranked payTo that qualified. The first four exceeded 300 payers each. The fifth had only five days of data.</p>` : ""}
+  ${sample ? `<p>Seller #${report.rank} ranked highest among eligible addresses in this sample. The first four had over 300 payers each. The fifth had only five days of data.</p>` : ""}
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
-  <div class="line metadata"><span>${label}</span><span>${sample ? `Sample covering ${report.coverage}% of Base blocks. Observed` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span><span>Generated ${generated} UTC</span>${method}</div>
+  <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `${report.coverage}% of Base blocks sampled. Observed` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}</div>
   <p class="answer">${finding(rows,report)}</p>${charts(rows)}
   ${funds.section}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>

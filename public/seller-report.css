@@ -6,6 +6,8 @@
 #sellerStep a,.statement a {color:inherit;text-decoration:underline;text-underline-offset:3px}
 #sellerStep .progress {height:2px;width:min(320px,100%);background:linear-gradient(to right,var(--ink) 50%,var(--hairline-strong) 50%)}
 .statement {max-width:1008px;margin:auto;padding:32px 24px 56px;font-variant-numeric:tabular-nums}
+.statement .lookup-input::placeholder {color:var(--ink-muted)}
+.statement .line:has(h1) + p {margin:12px 0}
 .statement .line {display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
 .statement .line:first-of-type,.statement .line:has(h1) {justify-content:space-between}
 .statement code {font-family:var(--font-mono)}
@@ -57,10 +59,11 @@
   .labels span {position:static;transform:none;color:var(--ink)!important}
   .statement .labels i {display:inline-block}
   .fund {grid-template-columns:100%;gap:12px}
+  .statement:not(:has(.lookup-panel)) .scroll {display:none}
+  .statement:not(:has(.lookup-panel)) .compact-days {display:block;margin:0}
   .statement .scroll {background:linear-gradient(to left,var(--surface-hover),transparent 20px)}
   .statement .scroll th:first-child {position:sticky;left:0;background:var(--bg);box-shadow:4px 0 8px #0004}
-  .statement .appendix .compact-days {display:none}
-  .compact-days {display:block;margin:0;font-variant-numeric:tabular-nums}
+  .statement .lookup-submit {width:100%}
   .compact-days > div {display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid var(--hairline)}
   .compact-days dd {margin:0;text-align:right}
   .compact-days .day-shares {grid-column:1/-1;text-align:left;font-size:var(--t-sm);color:var(--ink-muted)}

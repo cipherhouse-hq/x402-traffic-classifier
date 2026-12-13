@@ -2175,3 +2175,4 @@ main.page-top > :first-child {
 
 .sample-link {margin:12px 0;font-size:var(--t-base);color:var(--ink-muted)}
 .sample-link a {color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#sellerStep:has(button) + .sample-link span {display:none}
