@@ -1,3 +1,4 @@
+import {initLookupEntryForms} from "../public/lookup-entry.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -59,4 +60,28 @@ test("sample views and tagged landings split bots, exclude previews and zero-fil
   assert.equal(rows.length,30);
   assert.deepEqual(rows[0].sample_to_lookup,{human:0,bot:0});
   assert.deepEqual(rows.at(-1).sample_to_lookup,{human:1,bot:2});
+});
+
+test("sample form tags only valid lookup landings without a second submit event", () => {
+  const input = {value:"invalid", focus(){}};
+  const error = {};
+  let submit;
+  const form = {
+    getAttribute:()=> "sample",
+    querySelector:()=>input,
+    closest:()=>({querySelector:()=>error}),
+    addEventListener:(event,handler)=>{ if(event==="submit") submit=handler; }
+  };
+  const destinations = [];
+  globalThis.window = {location:{assign:url=>destinations.push(url)}};
+  try {
+    initLookupEntryForms({querySelectorAll:()=>[form]});
+    submit({preventDefault(){}});
+    assert.equal(error.hidden,false);
+    input.value = address;
+    submit({preventDefault(){}});
+    assert.deepEqual(destinations,["/lookup/"+address+"/?src=sample"]);
+  } finally {
+    delete globalThis.window;
+  }
 });
