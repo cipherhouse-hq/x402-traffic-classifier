@@ -1,14 +1,41 @@
 import {signPayment} from "./report-wallet.js";
 import { unavailable } from "./live-report.js";
-import { pollOffer } from "./seller-step-progress.js?live=1";
+import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?live=2";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
+const summaryStatus = document.getElementById("reportStatusLine");
 let current;
+
+function updateSummaryStatus(state) {
+  if (!summaryStatus) return;
+  const line = formatSummaryStatusLine(state);
+  if (!line) {
+    summaryStatus.hidden = true;
+    summaryStatus.replaceChildren();
+    return;
+  }
+  let textNode = summaryStatus.firstChild;
+  let link = summaryStatus.querySelector("a");
+  if (!textNode || textNode.nodeType !== 3 || !link) {
+    summaryStatus.replaceChildren();
+    textNode = document.createTextNode(line.prefix);
+    link = document.createElement("a");
+    link.href = line.href;
+    link.textContent = line.linkText;
+    summaryStatus.append(textNode, link);
+  } else {
+    if (textNode.nodeValue !== line.prefix) textNode.nodeValue = line.prefix;
+    if (link.textContent !== line.linkText) link.textContent = line.linkText;
+  }
+  summaryStatus.hidden = false;
+}
+
 export function resetOffer() {
   current?.abort();
   step.hidden = true;
   step.onclick = null;
   step.replaceChildren();
+  updateSummaryStatus(null);
 }
 
 export async function updateOffer(address, scan, error) {
@@ -32,14 +59,15 @@ export async function updateOffer(address, scan, error) {
     step.innerHTML = html;
     step.hidden = !html;
   }
-  function renderProgress({ text, fraction }) {
+  function renderProgress({ text, fraction, daysText }) {
     if (signal.aborted) return;
     let statusEl = step.querySelector(".scan-status");
     if (!statusEl) {
       step.innerHTML =
         '<h3>Full report for this address</h3>' +
         '<p class="scan-status" aria-live="polite"></p>' +
-        '<div class="scan-track" aria-hidden="true"><div class="scan-fill"></div></div>';
+        '<div class="scan-track" aria-hidden="true"><div class="scan-fill"></div></div>' +
+        '<p class="scan-count num" aria-live="off"></p>';
       statusEl = step.querySelector(".scan-status");
     }
     if (statusEl.textContent !== text) statusEl.textContent = text;
@@ -47,6 +75,10 @@ export async function updateOffer(address, scan, error) {
     if (fill) {
       const pct = fraction == null ? 0 : Math.round(fraction * 1000) / 10;
       fill.style.width = `${pct}%`;
+    }
+    const countEl = step.querySelector(".scan-count");
+    if (countEl && daysText && countEl.textContent !== daysText) {
+      countEl.textContent = daysText;
     }
     step.hidden = false;
   }
@@ -57,12 +89,15 @@ export async function updateOffer(address, scan, error) {
       if (signal.aborted) return;
       if (state.status === "scanning") {
         renderProgress(state);
+        updateSummaryStatus(state);
       } else if (state.status === "ready") {
         step.innerHTML = state.html;
         step.hidden = !state.html;
+        updateSummaryStatus(state.html ? state : null);
       } else if (state.status === "error") {
         step.textContent = state.message;
         step.hidden = false;
+        updateSummaryStatus(null);
       }
     },
   });

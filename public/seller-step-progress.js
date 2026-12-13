@@ -1,4 +1,5 @@
 export const DEFAULT_INITIAL_MINUTES = 5;
+export const DEFAULT_LOOKBACK_DAYS = 30;
 export const OFFER_ERROR_MESSAGE = "Full report unavailable because the scan could not be saved.";
 
 export function estimateRemainingMinutes({
@@ -24,6 +25,38 @@ export function formatProgressCopy(minutes) {
   const n = Math.max(1, Math.round(Number(minutes) || 1));
   const unit = n === 1 ? "1 minute" : `${n} minutes`;
   return `Scanning 30 days of payments, about ${unit}. You can leave this tab open.`;
+}
+
+export function daysScanned({ done = 0, total = 0, totalDays = DEFAULT_LOOKBACK_DAYS } = {}) {
+  const safeDone = Number(done) || 0;
+  const safeTotal = Number(total) || 0;
+  if (safeTotal <= 0 || safeDone <= 0) return 0;
+  return Math.max(0, Math.min(totalDays, Math.round((safeDone / safeTotal) * totalDays)));
+}
+
+export function formatDaysScanned({ done = 0, total = 0, totalDays = DEFAULT_LOOKBACK_DAYS } = {}) {
+  return `${daysScanned({ done, total, totalDays })} of ${totalDays} days scanned`;
+}
+
+export function formatSummaryStatusLine(state) {
+  if (!state) return null;
+  if (state.status === "scanning") {
+    const n = Math.max(1, Math.round(Number(state.minutes) || 1));
+    const unit = n === 1 ? "1 minute" : `${n} minutes`;
+    return {
+      prefix: `Full report: scanning, about ${unit}. `,
+      linkText: "Jump to it ↓",
+      href: "#sellerStep",
+    };
+  }
+  if (state.status === "ready") {
+    return {
+      prefix: "Full report ready: 1 USDC. ",
+      linkText: "Jump to it ↓",
+      href: "#sellerStep",
+    };
+  }
+  return null;
 }
 
 function defaultWaitForVisible(signal) {
@@ -79,11 +112,14 @@ export async function pollOffer({
     const elapsedMs = Math.max(0, now() - startedAt);
     const minutes = estimateRemainingMinutes({ done, total, elapsedMs, initialMinutes });
     const fraction = total > 0 && done >= 0 ? Math.max(0, Math.min(1, done / total)) : null;
+    const days = daysScanned({ done, total });
     onState({
       status: "scanning",
       minutes,
       text: formatProgressCopy(minutes),
       fraction,
+      days,
+      daysText: formatDaysScanned({ done, total }),
     });
   };
 

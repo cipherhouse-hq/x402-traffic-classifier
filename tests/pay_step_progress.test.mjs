@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   pollOffer,
   estimateRemainingMinutes,
   formatProgressCopy,
+  daysScanned,
+  formatDaysScanned,
+  formatSummaryStatusLine,
   OFFER_ERROR_MESSAGE,
 } from "../public/seller-step-progress.js";
 import { preview } from "../src/report-offer.mjs";
@@ -62,9 +66,50 @@ test("202 cursors update progress text from real block progress and 200 replaces
   assert.equal(scanning[0].text, "Scanning 30 days of payments, about 3 minutes. You can leave this tab open.");
   assert.equal(scanning[1].text, "Scanning 30 days of payments, about 2 minutes. You can leave this tab open.");
   assert.equal(scanning[2].text, "Scanning 30 days of payments, about 1 minute. You can leave this tab open.");
+  assert.equal(scanning[0].daysText, "6 of 30 days scanned");
+  assert.equal(scanning[1].daysText, "15 of 30 days scanned");
+  assert.equal(scanning[2].daysText, "30 of 30 days scanned");
   assert.ok(scanning.every((s) => s.minutes >= 1 && !s.text.includes("0 minute")));
   assert.equal(states.at(-1).status, "ready");
   assert.match(states.at(-1).html, /data-umami-event="seller-report-click"/);
+});
+
+test("days scanned count and summary status line cover scanning, ready, and error states", () => {
+  const total = DEFAULT_LOOKBACK_BLOCKS;
+  assert.equal(daysScanned({ done: 0, total: 0 }), 0);
+  assert.equal(formatDaysScanned({ done: Math.round(total * 0.4), total }), "12 of 30 days scanned");
+  assert.equal(formatDaysScanned({ done: total, total }), "30 of 30 days scanned");
+
+  const scanning5 = formatSummaryStatusLine({ status: "scanning", minutes: 5 });
+  assert.equal(scanning5.prefix + scanning5.linkText, "Full report: scanning, about 5 minutes. Jump to it ↓");
+  assert.equal(scanning5.href, "#sellerStep");
+  assert.doesNotMatch(scanning5.prefix + scanning5.linkText, /USDC|price|\$/i);
+
+  const scanning1 = formatSummaryStatusLine({ status: "scanning", minutes: 1 });
+  assert.equal(scanning1.prefix + scanning1.linkText, "Full report: scanning, about 1 minute. Jump to it ↓");
+
+  const ready = formatSummaryStatusLine({ status: "ready" });
+  assert.equal(ready.prefix + ready.linkText, "Full report ready: 1 USDC. Jump to it ↓");
+  assert.equal(ready.href, "#sellerStep");
+
+  assert.equal(formatSummaryStatusLine({ status: "error", code: 503 }), null);
+  assert.equal(formatSummaryStatusLine({ status: "error", code: 409 }), null);
+  assert.equal(formatSummaryStatusLine(null), null);
+
+  const html = readFileSync(new URL("../public/lookup/index.html", import.meta.url), "utf8");
+  const summaryEnd = html.indexOf('aria-label="Latest settlements live scan summary"');
+  const statusPos = html.indexOf('id="reportStatusLine"');
+  const tablePos = html.indexOf('aria-label="Payers table"');
+  assert.ok(summaryEnd > 0 && statusPos > summaryEnd && statusPos < tablePos, "status line sits under summary and above payers table");
+
+  const stepJs = readFileSync(new URL("../public/seller-step.js", import.meta.url), "utf8");
+  assert.match(stepJs, /class="scan-status" aria-live="polite"/);
+  assert.match(stepJs, /class="scan-count num" aria-live="off"/);
+
+  const css = readFileSync(new URL("../public/seller-report.css", import.meta.url), "utf8");
+  assert.match(css, /#sellerStep \.scan-track \{height:4px;width:100%;background:var\(--hairline-strong\)/);
+  assert.match(css, /#sellerStep \.scan-fill \{height:100%;width:0;background:var\(--optest\)/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*#sellerStep \.scan-fill \{transition:none\}/);
 });
 
 test("conservative fallback countdown without headers never shows 0 while scanning", async () => {

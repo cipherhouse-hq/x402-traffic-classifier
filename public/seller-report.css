@@ -6,8 +6,11 @@
 #sellerStep a,.statement a {color:inherit;text-decoration:underline;text-underline-offset:3px}
 #sellerStep .progress {height:2px;width:min(320px,100%);background:linear-gradient(to right,var(--ink) 50%,var(--hairline-strong) 50%)}
 #sellerStep .scan-status {color:var(--ink-muted);max-width:60ch}
-#sellerStep .scan-track {height:2px;width:min(320px,100%);background:var(--hairline-strong);margin-top:12px}
-#sellerStep .scan-fill {height:100%;width:0;background:var(--ink);transition:width 300ms ease}
+#sellerStep .scan-track {height:4px;width:100%;background:var(--hairline-strong);margin-top:12px}
+#sellerStep .scan-fill {height:100%;width:0;background:var(--optest);transition:width 300ms ease}
+#sellerStep .scan-count {margin:8px 0 0;font-size:var(--t-xs);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.report-status-line {margin:12px 0 0;font-size:var(--t-xs);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.report-status-line a {color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 @media (prefers-reduced-motion: reduce) {
   #sellerStep .scan-fill {transition:none}
 }
