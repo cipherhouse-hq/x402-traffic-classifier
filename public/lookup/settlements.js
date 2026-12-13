@@ -1,3 +1,4 @@
+import { liveReport } from "../live-report.js";
 import {
   ALL_CLASSES,
   HIGH_NONCE_FUNDER_CUTOFF,
@@ -270,19 +271,23 @@ export function aggregateLookupResult({
   };
 }
 
-class RpcClient {
+export class RpcClient {
   constructor(url = DEFAULT_RPC_URL, fetchFn = null) {
     this.url = url;
     this.fetchFn = fetchFn || ((...args) => globalThis.fetch(...args));
     this.requestCount = 0;
+    this.deadline = Date.now() + 300000;
   }
 
   async post(payload, retries = 3) {
     let lastErr = null;
     for (let attempt = 0; attempt <= retries; attempt += 1) {
+      const remaining = this.deadline - Date.now();
+      if (remaining <= 0) throw new LookupError("TIMEOUT", "Live scan timed out.");
       this.requestCount += 1;
       try {
         const resp = await this.fetchFn(this.url, {
+          signal: AbortSignal.timeout(Math.min(remaining, 45000)),
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -301,6 +306,7 @@ class RpcClient {
         const data = await resp.json();
         return data;
       } catch (err) {
+        if (err.name === "TimeoutError") throw new LookupError("TIMEOUT", "Live scan timed out.");
         if (err instanceof LookupError) {
           lastErr = err;
           if (attempt < retries && err.code === "RATE_LIMITED") continue;
@@ -324,10 +330,11 @@ class RpcClient {
       if (/rate|limit|429/i.test(msg)) throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
       throw new LookupError("RPC_ERROR", msg || "RPC error");
     }
-    return res?.result;
+    if (res?.result == null) throw new LookupError("INCOMPLETE", "Missing RPC result.");
+    return res.result;
   }
 
-  async batch(calls) {
+  async batch(calls, retryMissing = true) {
     if (!calls.length) return [];
     const payload = calls.map(([method, params], idx) => ({
       jsonrpc: "2.0",
@@ -345,11 +352,22 @@ class RpcClient {
       throw new LookupError("RPC_ERROR", "Expected JSON-RPC batch array");
     }
     const byId = new Map(res.map((item) => [item.id, item]));
-    return calls.map((_, idx) => {
+    const missing = [];
+    const results = calls.map(([method], idx) => {
       const item = byId.get(idx + 1);
-      if (!item || item.error) return null;
-      return item.result;
+      if (item?.error && /rate|limit|429/i.test(item.error.message)) {
+        throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+      }
+      if (item?.error || item?.result == null || (method === "eth_getLogs" && !Array.isArray(item.result)))
+        missing.push(idx);
+      return item?.result;
     });
+    if (missing.length) {
+      if (!retryMissing) throw new LookupError("INCOMPLETE", "Incomplete live scan. Try again later.");
+      const retry = await this.batch(missing.map(i => calls[i]), false);
+      missing.forEach((index,i) => { results[index] = retry[i]; });
+    }
+    return results;
   }
 }
 
@@ -402,9 +420,9 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     throw new LookupError("INVALID_ADDRESS", "Enter a valid Base address (0x followed by 40 hex characters).");
   }
   const payTo = normalizeAddress(rawAddress);
-  if (!skipCache) {
+  if (!skipCache && !options.endBlock) {
     const cached = readCache(payTo);
-    if (cached) return { ...cached, from_cache: true };
+    if (cached?.report?.complete || cached?.truncated) return { ...cached, from_cache: true };
   }
 
   const t0 = Date.now();
@@ -417,7 +435,9 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
 
   emit("Checking latest Base block…", 5);
   const latestHex = await rpc.single("eth_blockNumber", []);
-  const latestBlock = parseInt(latestHex, 16);
+  const latestBlock = options.endBlock || parseInt(latestHex, 16);
+  if (latestBlock > Number(latestHex)) throw new LookupError("INCOMPLETE", "Future block height.");
+  if (!Number.isSafeInteger(latestBlock)) throw new LookupError("INCOMPLETE", "Missing block height.");
   const startBlock = Math.max(0, latestBlock - lookbackBlocks + 1);
   const payToTopic = padAddressTopic(payTo);
   const totalLookback = Math.max(1, latestBlock - startBlock + 1);
@@ -449,6 +469,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
         topics: [TOPIC_TRANSFER, null, payToTopic],
       },
     ]);
+    if (!Array.isArray(probeLogs)) throw new LookupError("INCOMPLETE", "Missing log batch.");
     scannedFromBlock = f0;
     for (const log of probeLogs || []) {
       const tr = parseTransferLog(log);
@@ -540,6 +561,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     if (b.block_number !== a.block_number) return b.block_number - a.block_number;
     return b.log_index - a.log_index;
   });
+  if (allTransfers.some(t => !t.timestamp || !t.tx_hash || t.pay_to !== payTo)) throw new LookupError("INCOMPLETE", "Incomplete transfer details.");
   const cappedTransfers = allTransfers.slice(0, maxSettlements);
 
   if (cappedTransfers.length === 0) {
@@ -554,10 +576,34 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
       requestCount: rpc.requestCount,
       elapsedMs: Date.now() - t0,
     });
-    writeCache(payTo, emptyResult);
+    if (!options.endBlock) writeCache(payTo, emptyResult);
     return emptyResult;
   }
 
+  const settlements = await verifyTransfers(cappedTransfers, rpc, emit);
+  if (settlements.length === 0) {
+    const emptyResult = aggregateLookupResult({
+      payTo,
+      settlements: [],
+      payerProfiles: new Map(),
+      operatorTestMatches: new Map(),
+      truncated: false,
+      scannedFromBlock,
+      scannedToBlock: latestBlock,
+      requestCount: rpc.requestCount,
+      elapsedMs: Date.now() - t0,
+    });
+    if (!options.endBlock) writeCache(payTo, emptyResult);
+    return emptyResult;
+  }
+
+  const result = await finishScan({payTo, settlements, rpc, allTransfers, latestBlock, scannedFromBlock,
+    startBlock, hitTransferCap, maxSettlements, t0, emit});
+  if (!options.endBlock) writeCache(payTo, result);
+  return result;
+}
+
+export async function verifyTransfers(cappedTransfers, rpc, emit = () => {}) {
   // Batch fetch transactions to verify facilitator + EIP-3009
   const uniqueTxHashes = [...new Set(cappedTransfers.map((t) => t.tx_hash))];
   emit(`Verifying ${uniqueTxHashes.length.toLocaleString()} transactions…`, 96);
@@ -599,28 +645,18 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     });
   }
 
-  const settlements = filterAndBuildSettlements({
+  return filterAndBuildSettlements({
     transfers: cappedTransfers,
     txByHash,
     receiptByHash,
   });
 
-  if (settlements.length === 0) {
-    const emptyResult = aggregateLookupResult({
-      payTo,
-      settlements: [],
-      payerProfiles: new Map(),
-      operatorTestMatches: new Map(),
-      truncated: false,
-      scannedFromBlock,
-      scannedToBlock: latestBlock,
-      requestCount: rpc.requestCount,
-      elapsedMs: Date.now() - t0,
-    });
-    writeCache(payTo, emptyResult);
-    return emptyResult;
-  }
+}
 
+export async function finishScan({payTo, settlements, rpc, allTransfers, latestBlock, scannedFromBlock,
+  startBlock, hitTransferCap = false, maxSettlements = MAX_SETTLEMENTS, t0 = Date.now(), emit = () => {}}) {
+  const payToTopic = padAddressTopic(payTo);
+  const blockTag = "0x" + latestBlock.toString(16);
   // Fetch payer wallet bytecode + non-x402 nonce
   const uniquePayers = [...new Set(settlements.map((s) => s.payer))];
   emit(`Inspecting ${uniquePayers.length.toLocaleString()} unique payers…`, 98);
@@ -632,8 +668,8 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   await runPool(profileBatches, 2, async (batch) => {
     const calls = [];
     for (const p of batch) {
-      calls.push(["eth_getCode", [p, "latest"]]);
-      calls.push(["eth_getTransactionCount", [p, "latest"]]);
+      calls.push(["eth_getCode", [p, blockTag]]);
+      calls.push(["eth_getTransactionCount", [p, blockTag]]);
     }
     const results = await rpc.batch(calls);
     for (let i = 0; i < batch.length; i += 1) {
@@ -726,7 +762,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
       nonceBatches.push(candList.slice(i, i + 50));
     }
     await runPool(nonceBatches, 4, async (batch) => {
-      const results = await rpc.batch(batch.map((a) => ["eth_getTransactionCount", [a, "latest"]]));
+      const results = await rpc.batch(batch.map((a) => ["eth_getTransactionCount", [a, blockTag]]));
       for (let i = 0; i < batch.length; i += 1) {
         const nonce = parseInt(results[i] || "0x0", 16) || 0;
         if (nonce >= HIGH_NONCE_FUNDER_CUTOFF) excludedFunders.add(batch[i]);
@@ -760,6 +796,9 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     requestCount: rpc.requestCount,
     elapsedMs: Date.now() - t0,
   });
-  writeCache(payTo, result);
+  if (scannedFromBlock === startBlock && !result.truncated) {
+    result.report = liveReport(result, settlements, {operatorTestMatches, payerFundersMap, excludedFunders, payerProfiles});
+  }
+
   return result;
 }

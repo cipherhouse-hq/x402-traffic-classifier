@@ -1,4 +1,10 @@
-import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js";
+import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=7";
+
+import { windowLabel } from "/live-report.js";
+import { resetOffer, updateOffer } from "/seller-step.js?live=7";
+const cachedBlock = Number(document.getElementById("sellerStep")?.dataset.block);
+const attribution = new URLSearchParams(location.search);
+const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";
 
 const CLASS_META = {
   operator_test: { label: "Operator test", colorVar: "var(--optest)", inkVar: "var(--optest-ink)" },
@@ -156,7 +162,7 @@ function hideAllStates() {
 
 function recordLookupMetric() {
   try {
-    fetch("/api/lookup-event", { method: "POST", keepalive: true }).catch(() => {});
+    fetch("/api/lookup-event?src=" + encodeURIComponent(source), { method: "POST", keepalive: true }).catch(() => {});
   } catch {
     // Non-blocking
   }
@@ -371,7 +377,7 @@ function renderResults(res) {
   resultsSection.hidden = false;
   if (copyShareBtn) copyShareBtn.hidden = false;
 
-  const { windowText } = formatHumanWindow(res.first_timestamp, res.last_timestamp);
+  const windowText = res.report ? windowLabel(res.report) : formatHumanWindow(res.first_timestamp, res.last_timestamp).windowText;
   windowSummary.innerHTML = `<span class="lookup-window-label">Covered window</span> <span>${esc(windowText)}</span>`;
   if (res.truncated) {
     capNote.textContent = `Latest ${fmtInt(res.settlements_count)} settlements`;
@@ -493,6 +499,7 @@ async function runLookup(rawAddr) {
 
   const norm = normalizeAddress(trimmed);
   currentLookupAddress = norm;
+  resetOffer();
   const targetPath = `/lookup/${norm}/`;
   if (window.location.pathname !== targetPath || window.location.search) {
     window.history.replaceState(null, "", targetPath);
@@ -513,6 +520,7 @@ async function runLookup(rawAddr) {
 
   try {
     const res = await lookupPayToAddress(norm, {
+      endBlock: Number(attribution.get("to")) || (norm === initialAddr ? cachedBlock : 0) || undefined,
       onProgress: ({ message, pct, partial }) => {
         if (message) loadingMessage.textContent = message;
         if (typeof pct === "number") {
@@ -531,16 +539,18 @@ async function runLookup(rawAddr) {
         }
       },
     });
+    updateOffer(norm, res);
     if (res.settlements_count === 0) {
       hideAllStates();
       emptyState.hidden = false;
       if (copyShareBtn) copyShareBtn.hidden = false;
-      emptyMeta.textContent = `No sampled x402 settlements found for ${shortAddr(norm)} in blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
+      emptyMeta.textContent = `No x402 settlements found for ${shortAddr(norm)} in blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
     } else {
       renderResults(res);
     }
   } catch (err) {
     hideAllStates();
+    updateOffer(norm, null, err);
     errorState.hidden = false;
     errorMessage.textContent = err?.message || "Source rate-limited: try again later";
   } finally {

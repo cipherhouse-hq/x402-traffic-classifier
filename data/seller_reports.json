@@ -1,0 +1,593 @@
+{
+  "meta": {
+    "generated_at": "2026-12-12T13:15:14+00:00",
+    "heuristic_version": "2.0.0",
+    "coverage_pct": 1.16
+  },
+  "reports": {
+    "0xcc1984e79726e7a0ae2b9df2ac9e79fb4983930e": {
+      "daily": {
+        "2026-11-20": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 59,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-21": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-22": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 96
+        },
+        "2026-11-23": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-24": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-25": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-26": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-27": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 92,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-28": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 98,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-29": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-30": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-01": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-02": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-03": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-04": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-05": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 42,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-06": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 12,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-07": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 45,
+          "script": 0,
+          "insufficient_data": 0
+        }
+      },
+      "funding": {
+        "exchange": 72,
+        "bridge": 0,
+        "seller": 0,
+        "other": 372,
+        "not_traced": 0
+      },
+      "funding_payers": {
+        "other": 48,
+        "exchange": 72
+      }
+    },
+    "0x159be9e316bc5fac8ce05aec4eaae46e8f8a4908": {
+      "daily": {
+        "2026-11-14": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 44,
+          "script": 0,
+          "insufficient_data": 0
+        }
+      },
+      "funding": {
+        "exchange": 0,
+        "bridge": 0,
+        "seller": 0,
+        "other": 44,
+        "not_traced": 0
+      },
+      "funding_payers": {
+        "other": 24
+      }
+    },
+    "0x110cdbba7fe6434ec4ce3464cc523942ad6fb784": {
+      "daily": {
+        "2026-11-13": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 1,
+          "script": 0,
+          "insufficient_data": 1
+        },
+        "2026-11-14": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-15": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-16": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-17": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 1
+        },
+        "2026-11-18": {
+          "operator_test": 1,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 1
+        },
+        "2026-11-19": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-20": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-21": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-22": {
+          "operator_test": 1,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-23": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 1,
+          "insufficient_data": 1
+        },
+        "2026-11-24": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 1
+        },
+        "2026-11-25": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-26": {
+          "operator_test": 1,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-27": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-28": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-29": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-30": {
+          "operator_test": 1,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-01": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-02": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 1,
+          "script": 1,
+          "insufficient_data": 0
+        },
+        "2026-12-03": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-04": {
+          "operator_test": 2,
+          "human": 0,
+          "agent": 0,
+          "script": 1,
+          "insufficient_data": 0
+        },
+        "2026-12-05": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 1,
+          "insufficient_data": 0
+        },
+        "2026-12-06": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 17,
+          "insufficient_data": 0
+        },
+        "2026-12-07": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-08": {
+          "operator_test": 1,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-09": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 2,
+          "insufficient_data": 5
+        },
+        "2026-12-10": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 1
+        }
+      },
+      "funding": {
+        "exchange": 1,
+        "bridge": 0,
+        "seller": 0,
+        "other": 42,
+        "not_traced": 0
+      },
+      "funding_payers": {
+        "other": 19,
+        "exchange": 1
+      }
+    },
+    "0x1f81da453901d15296c1710af83e0bc0371d39f1": {
+      "daily": {
+        "2026-11-13": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 1,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-14": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-15": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 3,
+          "insufficient_data": 0
+        },
+        "2026-11-16": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 1,
+          "script": 1,
+          "insufficient_data": 0
+        },
+        "2026-11-17": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-18": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-19": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 3,
+          "insufficient_data": 0
+        },
+        "2026-11-20": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-21": {
+          "operator_test": 0,
+          "human": 2,
+          "agent": 9,
+          "script": 11,
+          "insufficient_data": 0
+        },
+        "2026-11-22": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-23": {
+          "operator_test": 0,
+          "human": 7,
+          "agent": 5,
+          "script": 11,
+          "insufficient_data": 0
+        },
+        "2026-11-24": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-25": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-11-26": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 1
+        },
+        "2026-11-27": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 5,
+          "insufficient_data": 0
+        },
+        "2026-11-28": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 2,
+          "insufficient_data": 0
+        },
+        "2026-11-29": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 1
+        },
+        "2026-11-30": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-01": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 5,
+          "insufficient_data": 0
+        },
+        "2026-12-02": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 2,
+          "insufficient_data": 0
+        },
+        "2026-12-03": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-04": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-05": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 5,
+          "insufficient_data": 0
+        },
+        "2026-12-06": {
+          "operator_test": 0,
+          "human": 1,
+          "agent": 3,
+          "script": 5,
+          "insufficient_data": 0
+        },
+        "2026-12-07": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-08": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 0,
+          "insufficient_data": 0
+        },
+        "2026-12-09": {
+          "operator_test": 0,
+          "human": 0,
+          "agent": 0,
+          "script": 5,
+          "insufficient_data": 0
+        },
+        "2026-12-10": {
+          "operator_test": 0,
+          "human": 1,
+          "agent": 0,
+          "script": 8,
+          "insufficient_data": 0
+        }
+      },
+      "funding": {
+        "exchange": 0,
+        "bridge": 0,
+        "seller": 0,
+        "other": 39,
+        "not_traced": 59
+      },
+      "funding_payers": {
+        "not_traced": 9,
+        "other": 5
+      }
+    }
+  }
+}

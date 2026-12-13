@@ -1,3 +1,5 @@
+import {offer, validReport} from "../../src/report-offer.mjs";
+import {scanKey} from "../../src/report-scan.mjs";
 import { isPreviewHost } from "../_middleware.js";
 import { renderNoDataLookupOgPng } from "./og-card.js";
 
@@ -182,7 +184,8 @@ function renderNotFoundHtml(rawSegment) {
 
 function replaceById(html, id, replacementInnerHtml) {
   const re = new RegExp(`(<([a-z0-9]+)\\b[^>]*\\bid="${id}"[^>]*>)([\\s\\S]*?)(</\\2>)`, "i");
-  return html.replace(re, `$1${replacementInnerHtml}$4`);
+  // A dollar amount in a replacement string would be interpreted as a capture.
+  return html.replace(re, (_, open, tag, content, close) => open + replacementInnerHtml + close);
 }
 
 function unhideById(html, id) {
@@ -394,8 +397,19 @@ export async function onRequest(context) {
   }
   const baseHtml = await baseResp.text();
   const sellersPayload = await loadSellersJson(env, url.origin, preview);
-  const html = buildLookupHtml(baseHtml, { payTo, origin: url.origin, sellersPayload });
-
+  let html = buildLookupHtml(baseHtml, { payTo, origin: url.origin, sellersPayload });
+  if (!preview && env.REPORT_CLAIMS && env.SELLER_REPORTS) {
+    try {
+      const to = Number(url.searchParams.get("to") || await env.SELLER_REPORTS.get("latest:"+payTo));
+      if (Number.isSafeInteger(to) && to>0) {
+        const report = await env.SELLER_REPORTS.get(scanKey(payTo,to),"json");
+        if (validReport(report,payTo) && report.to===to) {
+          html = html.replace('<section id="sellerStep" aria-live="polite" hidden></section>',
+            () => '<section id="sellerStep" aria-live="polite" data-block="'+to+'">'+offer(report)+'</section>');
+        }
+      }
+    } catch { /* A cache miss must never block the free lookup. */ }
+  }
   return new Response(html, {
     status: 200,
     headers: {

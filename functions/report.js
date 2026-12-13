@@ -1,0 +1,181 @@
+import { PROD_HOST } from "./_middleware.js";
+import { validReport, preview } from "../src/report-offer.mjs";
+import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
+
+const classes = [
+  ["human","Human","human"], ["agent","Agent","agent"], ["script","Script","script"],
+  ["operator_test","Operator test","optest"], ["insufficient_data","Insufficient data","insuff-fill"]
+];
+const funding = [["exchange","Exchange","human"],["bridge","Bridge","agent"],
+  ["seller","Seller’s own wallets","optest"],["other","Other","insuff-stripe"],
+  ["not_traced","Not traced","insuff-fill"]];
+const sum = values => values.reduce((n,x) => n+x,0);
+const pct = (n,t) => t ? (100*n/t).toFixed(1) + "%" : "—";
+const num = n => n.toLocaleString("en-US");
+const dateLabel = date => new Date(date).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+const heads = names => "<thead><tr>" + names.map(n => '<th scope="col">'+n+'</th>').join("") + "</tr></thead>";
+
+export function classTrend(rows, key) {
+  if (!trendReady(rows)) return "";
+  const block = days => ({
+    n: sum(days.map(r => r.n)),
+    count: sum(days.map(r => r[key])),
+  });
+  const first = block(rows.slice(0, 7));
+  const last = block(rows.slice(-7));
+  const difference = Math.abs(last.count * first.n - first.count * last.n);
+  if (10 * difference < first.n * last.n)
+    return ", with no clear change from the first to the last week";
+  return `, going from ${pct(first.count,first.n)} in the first week to ${pct(last.count,last.n)} in the last week`;
+}
+
+function finding(rows, report) {
+  const subjects = {human:"Human-like payers",agent:"Agents",script:"Scripts",
+    operator_test:"Operator tests",insufficient_data:"Payers with insufficient data"};
+  const [key,count] = classes.map(([k])=>[k,sum(rows.map(r=>r[k]))]).sort((a,b)=>b[1]-a[1])[0];
+  const days = Math.max(1,Math.round((report.last-report.first)/86400));
+  return `${subjects[key]} made ${pct(count,sum(rows.map(r=>r.n)))} of payments over these ${days} days${classTrend(rows,key)}. ${pct(report.payer_counts.human,sum(Object.values(report.payer_counts)))} of payers looked human.`;
+}
+
+function edgeLabels(last) {
+  let top = 0;
+  const bands = classes.map(([key,name,color]) => {
+    const height = last.n ? 100 * last[key] / last.n : 0;
+    // Absent classes have no attachment point. Group them at the bottom.
+    const mid = height ? top + height / 2 : 100;
+    top += height;
+    const ink = {agent:"agent-ink",optest:"optest-ink","insuff-fill":"insuff-ink"}[color] || color;
+    return {key,name,color,ink,mid,small:height<2};
+  }).sort((a,b)=>a.mid-b.mid);
+  // Monotone anchor and label positions keep the short end segments disjoint.
+  let previous = -7;
+  const groups = [];
+  bands.forEach((band,i)=>{
+    band.y = Math.min(93 - 14*(bands.length-i-1), Math.max(previous+14,band.mid));
+    previous = band.y;
+    if (band.small && groups.at(-1)?.[0].small) groups.at(-1).push(band);
+    else groups.push([band]);
+  });
+  const leaders = groups.map(group=>{
+    const first = group[0], last = group.at(-1);
+    const anchor = (first.mid+last.mid)/2, center = (first.y+last.y)/2;
+    const color = group.length>1 ? "ink-muted" : first.ink;
+    return `<g stroke="var(--${color})" fill="none"><path d="M0 ${anchor}h5L16 ${center} M16 ${first.y}V${last.y}" vector-effect="non-scaling-stroke"/>${group.map(b=>`<line x1="16" x2="24" y1="${b.y}" y2="${b.y}" vector-effect="non-scaling-stroke"/>`).join("")}</g>`;
+  });
+  const labels = bands.map(b=>`<span style="top:${b.y}%;color:var(--${b.ink})"><i class="${b.key}" style="background-color:var(--${b.color})"></i>${b.name}</span>`);
+  return `<div class="labels"><svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">${leaders.join("")}</svg>${labels.join("")}</div>`;
+}
+
+function charts(rows) {
+  const width = 840, dx = width/rows.length, max = Math.max(...rows.map(r=>r.n));
+  const ticks = rows.map(({date},i) => i%7 || (i && rows.length-i < 4) ? "" :
+    `<span style="left:${i*100/rows.length}%">${dateLabel(date)}</span>`).join("");
+  let columns = "", bars = "", counts = "";
+  rows.forEach((r,i) => {
+    const x = dx*i, center = x+dx/2;
+    if (!r.n) {
+      columns += `<path d="M${center} 194v6" stroke="var(--ink-muted)" vector-effect="non-scaling-stroke"/>`;
+      return;
+    }
+    if (r.n < 5) counts += `<span style="left:${center/width*100}%">${r.n}</span>`;
+    let y = 0;
+    columns += '<g class="day-column">';
+    for (const [key,,color] of classes) {
+      if (!r[key]) continue;
+      const height = 200*r[key]/r.n;
+      const fill = key === "insufficient_data" ? "url(#hatch)" : "var(--" + color + ")";
+      columns += `<rect x="${x+dx*.055}" y="${y}" width="${dx*.89}" height="${height}" fill="${fill}"/>`;
+      y += height;
+    }
+    columns += "</g>";
+    const height = r.n*84/max;
+    bars += `<rect x="${x+dx*.055}" y="${84-height}" width="${dx*.89}" height="${height}" fill="var(--human)"/>`;
+  });
+  return `<section class="plots"><h2>Daily payer mix</h2>
+  <p>Each column shows the day’s payment mix. Small counts (1–4) appear underneath. A tick marks zero payments.</p>
+  <div class="plot"><div class="graph"><div class="scale"><span>100%</span><span>50%</span><span>0%</span></div>
+  <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix">
+  <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--insuff-fill)"/><path d="M0 7L7 0" stroke="var(--insuff-stripe)" stroke-width="1.5"/></pattern></defs>
+  ${columns}</svg><div class="small-counts">${counts}</div><div class="ticks">${ticks}</div></div>${edgeLabels(rows.at(-1))}</div>
+  <h2>Daily payments</h2><p>The busiest day was ${dateLabel(rows.find(r=>r.n===max).date)}, with ${num(max)} payments.</p>
+  <div class="plot"><div class="graph bars"><div class="scale"><span>${num(max)}</span><span>0</span></div>
+  <svg viewBox="0 0 840 84" preserveAspectRatio="none" role="img" aria-label="Daily payment counts, listed in the appendix">${bars}</svg>
+  <div class="ticks">${ticks}</div></div></div></section>`;
+}
+
+function fundingSection(report, total) {
+  const payers = sum(Object.values(report.funding_payers));
+  const traced = payers - (report.funding_payers.not_traced || 0);
+  const coverage = `Funding traced for ${num(traced)} of ${num(payers)} payers, covering ${pct(total-report.funding.not_traced,total)} of payments.`;
+  const low = 2*(total-report.funding.not_traced) < total;
+  const sources = funding.map(([key,name,color]) => ({key,name,color,n:report.funding[key]})).sort((a,b)=>b.n-a.n);
+  const table = `<table aria-label="Funding sources">${heads(["Source","Payments","Share"])}<tbody>${sources.map(s=>`<tr><th scope="row"><i class="${s.key}" style="background-color:var(--${s.color})"></i>${s.name}</th><td>${num(s.n)}</td><td>${pct(s.n,total)}</td></tr>`).join("")}</tbody></table>`;
+  const section = `<section class="${low ? "fund-low" : "fund"}"><div><h2>Funding sources</h2>
+  <p>${coverage}</p>
+  <div class="strip" role="img" aria-label="Funding shares by payment count">${sources.map(s=>`<div class="${s.key}" style="width:${100*s.n/total}%;background-color:var(--${s.color})"></div>`).join("")}</div></div>
+  ${low ? "" : table}</section>`;
+  return {section, appendix:low ? `<h3>Funding sources</h3>${table}` : ""};
+}
+
+function compactDay(row) {
+  const count = row.n ? num(row.n) + (row.n === 1 ? " payment" : " payments") : "—";
+  const shares = classes.filter(([key]) => row[key] > 0)
+    .sort(([a],[b]) => row[b] - row[a])
+    .map(([key,name]) => `<span>${name} ${pct(row[key], row.n)}</span>`);
+  return `<div><dt>${row.date}</dt><dd>${count}</dd>${shares.length
+    ? `<dd class="day-shares">${shares.join(" · ")}</dd>` : ""}</div>`;
+}
+
+export function statement(address, report) {
+  const rows = reportRows(report);
+  const total = sum(rows.map(r=>r.n));
+  const label = windowLabel(report);
+  const funds = fundingSection(report,total);
+  const generated = new Date(report.generated).toISOString().slice(0,16).replace("T"," ");
+  const method = `<a href="/#methodology">Method v${report.version}</a>`;
+  return `<main class="statement">
+  <style>@page { @top-left {content: "${address}    /    ${label}";font:9pt monospace;color:#171714} }</style>
+  <div class="line"><h1>Seller report</h1><button id="print">Print report</button></div>
+  <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
+  <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
+  <div class="line metadata"><span>${label}</span><span>Full live scan of ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span><span>Generated ${generated} UTC</span>${method}</div>
+  <p class="answer">${finding(rows,report)}</p>${charts(rows)}
+  ${funds.section}
+  <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
+  <p>Funding uses the last 1.5 million blocks at most. Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
+  <p>Coverage is limited to Base native USDC via EIP-3009. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based <code>upto</code> scheme, and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.</p></section>
+  <section class="appendix"><h2>Appendix</h2><p>Daily payments and class shares in UTC. A dash means there were no payments.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Daily data"><table>${heads(["Date","Payments",...classes.map(c=>c[1])])}<tbody>
+  ${rows.map(r=>`<tr><th scope="row">${r.date}</th><td>${num(r.n)}</td>${classes.map(([k])=>`<td>${pct(r[k],r.n)}</td>`).join("")}</tr>`).join("")}
+  </tbody></table></div>
+  <dl class="compact-days">${rows.map(compactDay).join("")}</dl>${funds.appendix}</section></main>
+  <script>
+  document.querySelector("#print").onclick = () => window.print();
+  document.querySelector("#copy").onclick = async function(){
+    try {await navigator.clipboard.writeText(document.querySelector("#full").textContent); this.textContent="Copied"}
+    catch {this.textContent="Copy failed"}
+  };
+  </script></body></html>`;
+}
+
+export async function onRequestGet({request,env}) {
+  const url = new URL(request.url), address = url.searchParams.get("address");
+  const headers = {"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"};
+  const live = url.hostname === PROD_HOST;
+  const token = url.searchParams.get(live ? "token" : "preview");
+  let report;
+  if (/^0x[a-f0-9]{40}$/.test(address) && /^[a-f0-9]{64}$/.test(token)) {
+    if (live && env.REPORT_CLAIMS) {
+      const record = await env.REPORT_CLAIMS.prepare("SELECT snapshot FROM report_claims WHERE token=?").bind(token).first();
+      if (record) report = JSON.parse(record.snapshot);
+    } else if (preview(url) && !env.REPORT_CLAIMS) {
+      report = await env.SELLER_REPORTS?.get("verified-link:"+token,"json");
+    }
+  }
+  if (!validReport(report,address))
+    return new Response("Report unavailable", {status:404,headers});
+  const base = await env.ASSETS.fetch(new Request(new URL("/lookup/index.html",url)));
+  const shell = (await base.text()).split("<main")[0].replace(/<title>.*?<\/title>/,"<title>Seller report | CipherHouse</title>")
+    .replace(/<meta name="description".*?\/>/,"").replace('class="lookup-page"','class="report-page"');
+  return new Response(shell + statement(address,report), {headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
+}
