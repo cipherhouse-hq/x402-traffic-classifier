@@ -45,24 +45,17 @@ function edgeLabels(last) {
     const mid = height ? top + height / 2 : 100;
     top += height;
     const ink = {agent:"agent-ink",optest:"optest-ink","insuff-fill":"insuff-ink"}[color] || color;
-    return {key,name,color,ink,mid,small:height<2};
+    return {key,name,color,ink,mid,present:last[key]>0};
   }).sort((a,b)=>a.mid-b.mid);
   // Monotone anchor and label positions keep the short end segments disjoint.
   let previous = -7;
-  const groups = [];
   bands.forEach((band,i)=>{
     band.y = Math.min(93 - 14*(bands.length-i-1), Math.max(previous+14,band.mid));
     previous = band.y;
-    if (band.small && groups.at(-1)?.[0].small) groups.at(-1).push(band);
-    else groups.push([band]);
   });
-  const leaders = groups.map(group=>{
-    const first = group[0], last = group.at(-1);
-    const anchor = (first.mid+last.mid)/2, center = (first.y+last.y)/2;
-    const color = group.length>1 ? "ink-muted" : first.ink;
-    return `<g stroke="var(--${color})" fill="none"><path d="M0 ${anchor}h5L16 ${center} M16 ${first.y}V${last.y}" vector-effect="non-scaling-stroke"/>${group.map(b=>`<line x1="16" x2="24" y1="${b.y}" y2="${b.y}" vector-effect="non-scaling-stroke"/>`).join("")}</g>`;
-  });
-  const labels = bands.map(b=>`<span style="top:${b.y}%;color:var(--${b.ink})"><i class="${b.key}" style="background-color:var(--${b.color})"></i>${b.name}</span>`);
+  const leaders = bands.filter(b=>b.present).map(b=>
+    `<path data-class="${b.key}" stroke="var(--${b.ink})" fill="none" d="M0 ${b.mid}h5L16 ${b.y}H24" vector-effect="non-scaling-stroke"/>`);
+  const labels = bands.map(b=>`<span${b.present ? "" : ' class="unlinked"'} style="top:${b.y}%;color:var(--${b.ink})"><i class="${b.key}" style="background-color:var(--${b.color})"></i>${b.name}</span>`);
   return `<div class="labels"><svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">${leaders.join("")}</svg>${labels.join("")}</div>`;
 }
 
@@ -91,7 +84,7 @@ function charts(rows) {
     const height = r.n*84/max;
     bars += `<rect x="${x+dx*.055}" y="${84-height}" width="${dx*.89}" height="${height}" fill="var(--human)"/>`;
   });
-  return `<section class="plots"><h2>Daily payer mix</h2>
+  return `<section class="plots"><h2>Daily payment mix</h2>
   <p>Each column shows the day’s payment mix. Small counts (1–4) appear underneath. A tick marks zero payments.</p>
   <div class="plot"><div class="graph"><div class="scale"><span>100%</span><span>50%</span><span>0%</span></div>
   <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix">

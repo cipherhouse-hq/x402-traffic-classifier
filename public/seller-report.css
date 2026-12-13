@@ -34,6 +34,9 @@
 .labels svg {position:absolute;inset:0;width:24px;height:100%;overflow:visible}
 .labels span {position:absolute;left:30px;transform:translateY(-50%);white-space:nowrap}
 .statement .labels i {display:none}
+@media (min-width:761px) {
+  .statement .labels .unlinked i {display:inline-block;margin-left:-20px}
+}
 .statement i {width:12px;height:12px;display:inline-block;margin-right:8px;vertical-align:-1px}
 .insufficient_data,.statement .not_traced {background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--insuff-stripe) 4px 5px)}
 .fund {display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}

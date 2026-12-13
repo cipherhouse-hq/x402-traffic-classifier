@@ -242,15 +242,29 @@ test("trend compares payment-weighted shares at the ten-point boundary", () => {
   assert.match(agentTrend([...start,...week(10,1)]), /20\.0% in the first week to 10\.0%/);
 });
 
-test("daily columns keep empty slots, small counts, exact colors and five leaders",()=>{
+test("daily columns keep empty slots, small counts, exact colors and the payment mix heading",()=>{
   const daily = Object.fromEntries([1,2,0,5].map((n,i)=>["2026-12-0"+(i+1),
     {human:0,agent:n,script:0,operator_test:0,insufficient_data:0}]));
   const html = statement(address,{...r,daily});
   assert.equal((html.match(/class="day-column"/g)||[]).length,3);
-  assert.equal((html.match(/<line x1=/g)||[]).length,5);
+  assert.match(html,/<h2>Daily payment mix<\/h2>/);
   assert.match(html,/fill="var\(--agent\)"/);
   assert.doesNotMatch(html,/opacity=|polygon/);
   assert.equal((html.split('class="small-counts">')[1].split("</div>")[0].match(/<span/g)||[]).length,2);
+});
+
+test("only classes present in the final column get leaders, including small shares", () => {
+  const all = {human:1,agent:1,script:1,operator_test:1,insufficient_data:1};
+  const none = Object.fromEntries(Object.keys(all).map(k=>[k,0]));
+  for (const last of [none, {...none,agent:45}, {...none,human:1,script:1,operator_test:198}, all]) {
+    const daily = {"2026-12-01":all,"2026-12-02":last};
+    const legend = statement(address,{...r,daily}).split('class="labels">')[1].split('</div>')[0];
+    const present = Object.keys(last).filter(k=>last[k]>0);
+    const absent = Object.keys(last).filter(k=>last[k]===0);
+    assert.deepEqual([...legend.matchAll(/<path data-class="([^"]+)"/g)].map(m=>m[1]),present);
+    assert.deepEqual([...legend.matchAll(/<span class="unlinked"[^>]*><i class="([^"]+)"/g)].map(m=>m[1]),absent);
+    assert.deepEqual([...legend.matchAll(/<i class="([^"]+)"/g)].map(m=>m[1]),[...present,...absent]);
+  }
 });
 
 test("compact UTC days show only nonzero shares and empty days take one line", () => {
@@ -273,7 +287,7 @@ test("headline compares the dominant payment class while human share counts paye
   assert.match(html,/Scripts made 84.7% of payments over these 30 days, going from 100.0% in the first week to 80.0% in the last week. 25.0% of payers looked human/);
   assert.match(html,/Funding traced for 2 of 4 payers, covering 70.0% of payments/);
   const labels = html.split('class="labels">')[1].split('</div>')[0];
-  assert.equal(labels.match(/<g stroke=/g).length,3);
+  assert.equal(labels.match(/<path data-class=/g).length,2);
   assert.match(labels,/Human.*Script.*Agent.*Operator test.*Insufficient data/);
 });
 
