@@ -8,6 +8,18 @@ export function scanKey(address,to) {
   return ["verified", HEURISTIC_VERSION, address, to-DEFAULT_LOOKBACK_BLOCKS+1, to].join(":");
 }
 
+// Public RPC rate limits hit Cloudflare egress intermittently. A transient failure
+// keeps the last saved scan state and hands back a fresh cursor, so the client's
+// poll loop resumes the same scan instead of losing every step done so far.
+export const TRANSIENT_SCAN_ERRORS = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
+export const MAX_SCAN_RETRIES = 24;
+
+async function saveCursor(store, state) {
+  const next = crypto.randomUUID();
+  await store.put("pending:"+next,JSON.stringify(state),{expirationTtl:600});
+  return {cursor:next};
+}
+
 // Only opaque continuation IDs leave the server. Raw inputs expire independently
 // of the aggregate cache and cannot be read through the paid-link namespace.
 export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
@@ -19,9 +31,28 @@ export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
     state = await store.get("pending:"+cursor,"json");
     if (state?.key !== key) return null;
   } else {
+    if (startBlock < 0) return null;
+    state = {key,head:false,next:to,count:0,queue:[],settlements:[],funders:[],retries:0};
+  }
+  const snapshot = JSON.stringify(state);
+  try {
+    return await step(store, payTo, to, startBlock, state, rpc);
+  } catch (error) {
+    if (!TRANSIENT_SCAN_ERRORS.has(error?.code)) throw error;
+    const resume = JSON.parse(snapshot);
+    resume.retries = (resume.retries || 0) + 1;
+    if (resume.retries > MAX_SCAN_RETRIES) throw error;
+    return saveCursor(store, resume);
+  }
+}
+
+async function step(store, payTo, to, startBlock, state, rpc) {
+  const key = state.key;
+  if (state.head === false) {
     const head = Number(await rpc.single("eth_blockNumber",[]));
-    if (!Number.isSafeInteger(head) || head < to || startBlock < 0) return null;
-    state = {key,recent:head-to<108000,next:to,count:0,queue:[],settlements:[],funders:[]};
+    if (!Number.isSafeInteger(head) || head < to) return null;
+    state.head = true;
+    state.recent = head-to<108000;
   }
   if (!state.queue.length && state.next>=startBlock) {
     const calls = [];
@@ -57,7 +88,5 @@ export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
     await store.put(key,JSON.stringify(report));
     return {report,recent:state.recent};
   }
-  const next = crypto.randomUUID();
-  await store.put("pending:"+next,JSON.stringify(state),{expirationTtl:600});
-  return {cursor:next};
+  return saveCursor(store, state);
 }
