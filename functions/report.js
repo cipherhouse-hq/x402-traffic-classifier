@@ -140,7 +140,7 @@ export function statement(address, report) {
   <div class="line metadata"><span>${label}</span><span>Full live scan of ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span><span>Generated ${generated} UTC</span>${method}</div>
   <p class="answer">${finding(rows,report)}</p>${charts(rows)}
   ${funds.section}
-  <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are inferred from on-chain behaviour and are not proof of identity. ${method}</p>
+  <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
   <p>Funding uses the last 1.5 million blocks at most. Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
   <p>Coverage is limited to Base native USDC via EIP-3009. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based <code>upto</code> scheme, and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.</p></section>
   <section class="appendix"><h2>Appendix</h2><p>Daily payments and class shares in UTC. A dash means there were no payments.</p>

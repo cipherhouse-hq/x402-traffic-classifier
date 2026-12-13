@@ -183,6 +183,9 @@ test("one full scan supplies both windows, daily totals and private cache",()=>{
   assert.ok(offer(r).includes(windowLabel(r)));
   assert.ok(statement(address,r).includes(windowLabel(r)));
   assert.doesNotMatch(statement(address,r),/sampled|stratified/);
+  const notes = statement(address,r).split('<section class="notes">')[1].split("</section>")[0];
+  assert.equal(notes.split("Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them.").length,2);
+  assert.doesNotMatch(notes,/Classes are inferred|verified agents?/i);
   for (const extra of [{complete:false},{from:3},{payments:2},{payerList:[payer]},{daily:{}}]) {
     assert.equal(offer({...r,...extra}),"");
   }
