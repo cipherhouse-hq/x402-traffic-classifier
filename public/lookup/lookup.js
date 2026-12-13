@@ -343,7 +343,9 @@ function seedLoadingFromRanking(normAddr, sellersIdx) {
   if (seller) {
     const dateLabel = formatShortDate(sellersIdx.generatedAt) || "latest";
     rankingSeedBar.hidden = false;
-    rankingSeedLabel.textContent = `${shortAddr(normAddr)} · from the ${dateLabel} ranking (1.17% sample) — live full scan running`;
+    const coverage = sellersIdx.meta?.coverage_pct;
+    const sampleLabel = coverage == null ? "sample" : `${coverage}% sample`;
+    rankingSeedLabel.textContent = `${shortAddr(normAddr)} from the ${dateLabel} ranking (${sampleLabel}). Full scan running.`;
     partialLblSettlements.textContent = "Sampled settlements";
     partialSettlements.textContent = fmtInt(seller.settlements);
     partialSubSettlements.textContent = `from the ${dateLabel} ranking`;

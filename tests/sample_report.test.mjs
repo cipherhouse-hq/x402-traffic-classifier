@@ -27,6 +27,7 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   assert.doesNotMatch(html,/Full live scan of|top_payer|Why this label|payersTableBody/);
   assert.deepEqual([...new Set(html.match(/0x[a-f0-9]{40}/gi))],[address]);
   assert.ok(trendReady(reportRows(report)));
+  assert.doesNotMatch(read("lookup/lookup.js"), /\d+\.\d+% sample/);
   for (const page of ["lookup","sellers"])
     assert.match(read(page+"/index.html"),/href="\/report\/sample\/">See a sample report/);
 });
