@@ -653,6 +653,64 @@ export async function verifyTransfers(cappedTransfers, rpc, emit = () => {}) {
 
 }
 
+export function buildScanReport({
+  payTo,
+  settlements,
+  payerProfiles,
+  payToFunded,
+  payToFunders,
+  payerFundersMap,
+  excludedFunders,
+  latestBlock,
+  scannedFromBlock,
+  startBlock,
+  hitTransferCap = false,
+  maxSettlements = MAX_SETTLEMENTS,
+  requestCount = 0,
+  elapsedMs = 0,
+}) {
+  const uniquePayers = [...new Set(settlements.map((s) => s.payer))];
+  const excluded = new Set(excludedFunders);
+  if (payToFunded.size > MAX_PAYTO_OUTGOING_RECIPIENTS) {
+    excluded.add(payTo);
+  }
+  const payToFundersMap = new Map([[payTo, payToFunders]]);
+  const payToFundedMap = new Map([[payTo, payToFunded]]);
+  const operatorTestMatches = new Map();
+  for (const payer of uniquePayers) {
+    const match = evaluateOperatorTest({
+      payer,
+      paidPayTos: new Set([payTo]),
+      payerFunders: payerFundersMap.get(payer) || new Set(),
+      payToFundersMap,
+      payToFundedMap,
+      excludedFunders: [...excluded],
+    });
+    if (match) operatorTestMatches.set(payer, match);
+  }
+
+  const result = aggregateLookupResult({
+    payTo,
+    settlements,
+    payerProfiles,
+    operatorTestMatches,
+    truncated: hitTransferCap || settlements.length >= maxSettlements,
+    scannedFromBlock,
+    scannedToBlock: latestBlock,
+    requestCount,
+    elapsedMs,
+  });
+  if (scannedFromBlock === startBlock && !result.truncated) {
+    result.report = liveReport(result, settlements, {
+      operatorTestMatches,
+      payerFundersMap,
+      excludedFunders: excluded,
+      payerProfiles,
+    });
+  }
+  return result;
+}
+
 export async function finishScan({payTo, settlements, rpc, allTransfers, latestBlock, scannedFromBlock,
   startBlock, hitTransferCap = false, maxSettlements = MAX_SETTLEMENTS, t0 = Date.now(), emit = () => {}}) {
   const payToTopic = padAddressTopic(payTo);
@@ -770,35 +828,20 @@ export async function finishScan({payTo, settlements, rpc, allTransfers, latestB
     });
   }
 
-  const payToFundersMap = new Map([[payTo, payToFunders]]);
-  const payToFundedMap = new Map([[payTo, payToFunded]]);
-  const operatorTestMatches = new Map();
-  for (const payer of uniquePayers) {
-    const match = evaluateOperatorTest({
-      payer,
-      paidPayTos: new Set([payTo]),
-      payerFunders: payerFundersMap.get(payer) || new Set(),
-      payToFundersMap,
-      payToFundedMap,
-      excludedFunders: [...excludedFunders],
-    });
-    if (match) operatorTestMatches.set(payer, match);
-  }
-
-  const result = aggregateLookupResult({
+  return buildScanReport({
     payTo,
     settlements,
     payerProfiles,
-    operatorTestMatches,
-    truncated: hitTransferCap || settlements.length >= maxSettlements,
+    payToFunded,
+    payToFunders,
+    payerFundersMap,
+    excludedFunders,
+    latestBlock,
     scannedFromBlock,
-    scannedToBlock: latestBlock,
+    startBlock,
+    hitTransferCap,
+    maxSettlements,
     requestCount: rpc.requestCount,
     elapsedMs: Date.now() - t0,
   });
-  if (scannedFromBlock === startBlock && !result.truncated) {
-    result.report = liveReport(result, settlements, {operatorTestMatches, payerFundersMap, excludedFunders, payerProfiles});
-  }
-
-  return result;
 }

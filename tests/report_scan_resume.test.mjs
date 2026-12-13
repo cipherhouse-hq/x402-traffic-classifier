@@ -88,10 +88,48 @@ test("the offer endpoint answers 202 through rate limits and ends with the track
   const SELLER_REPORTS = {put:store.put, get:async (k,t)=>store.get(k,t||"json")};
   const base = "https://preview-seller-report.cipherhouse-x402-classifier.pages.dev/api/seller-report?address="+address+"&to="+DEFAULT_LOOKBACK_BLOCKS+"&event=offer";
   let res = await onRequestPost({request:new Request(base,{method:"POST"}),env:{SELLER_REPORTS},waitUntil(){}});
-  while (res.status === 202 && n++ < 64) {
+  while (res.status === 202 && n++ < 96) {
     const cursor = await res.text();
     res = await onRequestPost({request:new Request(base+"&cursor="+cursor,{method:"POST"}),env:{SELLER_REPORTS},waitUntil(){}});
   }
   assert.equal(res.status, 200);
   assert.match(await res.text(), /<button data-umami-event="seller-report-click">Get the full report \(1 USDC\)<\/button>/);
+});
+
+test("phase 2 (profiles and funding trace) checkpoints across cursors and resumes without re-running completed batches", async () => {
+  const store = memStore();
+  let cursor = null;
+  let phase2Polls = 0;
+  let injectedTraceFail = false;
+  let traceBatchCalls = 0;
+
+  const fetchFn = async (_, options) => {
+    const payload = JSON.parse(options.body);
+    const calls = Array.isArray(payload) ? payload : [payload];
+    const isTraceBatch = calls.some(
+      (c) => c.method === "eth_getLogs" && Array.isArray(c.params?.[0]?.topics?.[2])
+    );
+    if (isTraceBatch) {
+      traceBatchCalls++;
+      if (traceBatchCalls === 3 && !injectedTraceFail) {
+        injectedTraceFail = true;
+        throw new LookupError("TIMEOUT", "Live scan timed out.");
+      }
+    }
+    return Response.json(Array.isArray(payload) ? payload.map(reply) : reply(payload));
+  };
+
+  let st;
+  for (let i = 0; i < 96; i++) {
+    st = await advance(store, address, DEFAULT_LOOKBACK_BLOCKS, cursor, new RpcClient(undefined, fetchFn));
+    if (!st?.cursor) break;
+    if (st.phase === "payers") phase2Polls++;
+    cursor = st.cursor;
+  }
+
+  assert.ok(st?.report, "phase 2 scan finishes after mid-trace TIMEOUT");
+  assert.ok(injectedTraceFail, "mid-trace transient TIMEOUT was injected");
+  assert.ok(phase2Polls >= 10, `expected phase 2 to checkpoint across multiple cursors, got ${phase2Polls}`);
+  const strip = (r) => ({ ...r, generated: 0 });
+  assert.deepEqual(strip(st.report), strip(clean.st.report));
 });

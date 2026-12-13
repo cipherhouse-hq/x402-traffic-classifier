@@ -33,7 +33,7 @@ export async function updateOffer(address, scan, error) {
   }
   try {
     let response = await post("offer");
-    for (let i=0; response.status===202 && i<64; i++) {
+    for (let i=0; response.status===202 && i<96; i++) {
       const cursor = await response.text();
       response = await post("offer","&cursor="+encodeURIComponent(cursor));
     }
