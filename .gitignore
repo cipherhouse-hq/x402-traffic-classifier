@@ -9,3 +9,6 @@ apify-actor/storage/
 .env
 .env.*
 *.log
+
+# Local wrangler account cache (account id + email)
+.cloudflare/
