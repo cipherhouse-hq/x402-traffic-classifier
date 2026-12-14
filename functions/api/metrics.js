@@ -1,4 +1,4 @@
-import { funnel } from "../../src/report-metrics.mjs";
+import { funnelWithAttribution } from "../../src/report-metrics.mjs";
 import { isPreviewHost } from "../_middleware.js";
 
 export async function onRequestGet(context) {
@@ -86,7 +86,7 @@ export async function onRequestGet(context) {
     readInt("lookup_submit_seller_bot"),
   ]);
 
-  const series = await funnel(preview ? env?.REPORT_PREVIEW_KV : kv);
+  const {rows: series, landings} = await funnelWithAttribution(preview ? env?.REPORT_PREVIEW_KV : kv);
   const body = {
     seller_report_utc: series,
     service: "cipherhouse-x402-classifier",
@@ -129,6 +129,8 @@ export async function onRequestGet(context) {
     lookup_submit_seller_bot: lookupSubmitSellerBot,
     metrics_env: preview ? "preview-readonly" : "production",
     storage: kv ? "kv" : "unbound",
+    // Last 30 UTC days of landings carrying src or utm_source; src wins over utm_source.
+    utm_landings_utc: {window_days: 30, ...landings},
   };
 
   for (const stage of [
@@ -137,6 +139,7 @@ export async function onRequestGet(context) {
     "not_eligible_over_cap",
     "not_eligible_over_payers",
     "not_eligible_inactive",
+    "landing",
   ]) {
     for (const kind of ["human", "bot"]) {
       body[stage + "_" + kind] = series.reduce((sum, row) => sum + row[stage][kind], 0);

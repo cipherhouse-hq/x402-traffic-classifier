@@ -1,3 +1,5 @@
+import { track, hasAttribution } from "../src/report-metrics.mjs";
+
 const BOT_UA_PATTERN =
   /bot|crawler|spider|slurp|curl|wget|powershell|windowspowershell|pwsh|python|urllib|httpx|aiohttp|go-http-client|java\/|okhttp|axios|node-fetch|undici|headless|playwright|puppeteer|selenium|phantomjs|lighthouse|pagespeed|uptimerobot|pingdom|datadog|monitor|scanner|checker|ops-metrics|postman|insomnia|httpie|apify|facebookexternalhit|twitterbot|discordbot|telegrambot|semrush|ahrefs|mj12bot|bytespider|gptbot|claudebot|anthropic/i;
 
@@ -117,6 +119,10 @@ export async function onRequest(context) {
   if (!preview && request.method === "GET" && env && env.METRICS_KV) {
     const schedule = (p) => (typeof context.waitUntil === "function" ? context.waitUntil(p) : p);
     const isShareLanding = String(url.searchParams.get("utm_source") || "").trim().toLowerCase() === "share";
+    // Attributed landings (src or utm_source) on HTML pages go to the per-source funnel, human/bot split.
+    if ((isHomePath || isSellersPath || isSellerPagePath || isWeeklyPagePath || isLookupResultPath) && hasAttribution(request.url)) {
+      schedule(track(context, "landing"));
+    }
 
     if (isBadgePath) {
       const { bucket } = classifyBadgeTraffic(request);
