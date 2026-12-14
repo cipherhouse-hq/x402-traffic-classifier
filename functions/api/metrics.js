@@ -1,4 +1,4 @@
-import { funnelWithAttribution } from "../../src/report-metrics.mjs";
+import { funnelWithAttribution, refererLandings } from "../../src/report-metrics.mjs";
 import { isPreviewHost } from "../_middleware.js";
 
 export async function onRequestGet(context) {
@@ -86,7 +86,11 @@ export async function onRequestGet(context) {
     readInt("lookup_submit_seller_bot"),
   ]);
 
-  const {rows: series, landings} = await funnelWithAttribution(preview ? env?.REPORT_PREVIEW_KV : kv);
+  const metricsKv = preview ? env?.REPORT_PREVIEW_KV : kv;
+  const [{rows: series, landings}, refererLandingsUtc] = await Promise.all([
+    funnelWithAttribution(metricsKv),
+    refererLandings(metricsKv),
+  ]);
   const body = {
     seller_report_utc: series,
     service: "cipherhouse-x402-classifier",
@@ -131,6 +135,8 @@ export async function onRequestGet(context) {
     storage: kv ? "kv" : "unbound",
     // Last 30 UTC days of landings carrying src or utm_source; src wins over utm_source.
     utm_landings_utc: {window_days: 30, ...landings},
+    // Every HTML landing by referer host (www. stripped); own hosts are "internal", no referer "direct".
+    referer_landings_utc: refererLandingsUtc,
   };
 
   for (const stage of [

@@ -94,3 +94,72 @@ export async function funnelWithAttribution(kv, now = Date.now()) {
   }
   return {rows: [...bySource.values()].flat(), landings};
 }
+
+// Landing referer host: lowercase, leading "www." stripped, host only. Empty referer is "(direct)";
+// this product's own hosts (*.pages.dev of the project, ratingplay.cc) are "(internal)".
+export const MAX_REFERER_HOSTS_PER_DAY = 200;
+const OWN_HOST = /(^|\.)cipherhouse-x402-classifier\.pages\.dev$|(^|\.)ratingplay\.cc$/;
+
+export function refererHost(request) {
+  const raw = String(request?.headers?.get?.("referer") || "").trim();
+  if (!raw) return "(direct)";
+  let host, self = "";
+  try {
+    host = new URL(raw).hostname.toLowerCase();
+  } catch {
+    return "other";
+  }
+  try { self = new URL(request.url).hostname.toLowerCase(); } catch {}
+  if (!host) return "(direct)";
+  if (host === self || OWN_HOST.test(host)) return "(internal)";
+  host = host.replace(/^www\./, "");
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && host.length <= 100 ? host : "other";
+}
+
+export async function trackReferer(ctx) {
+  const {request, env} = ctx;
+  const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : env.METRICS_KV;
+  if (!kv) return;
+  const kind = classifyTraffic(request).isBot ? "bot" : "human";
+  const metadata = {date: day(Date.now()), host: refererHost(request), kind};
+  await kv.put("ref:" + crypto.randomUUID(), "1", {metadata, expirationTtl: 31 * 86400});
+}
+
+// 30 zero-filled UTC days; direct/internal kept apart from hosts; at most 200 hosts per day, rest "other".
+export async function refererLandings(kv, now = Date.now()) {
+  const dates = Array.from({length: 30}, (_, i) => day(now - (29 - i) * 86400000));
+  const empty = () => ({human: 0, bot: 0});
+  const raw = dates.map(() => new Map());
+  if (kv?.list) {
+    let cursor;
+    do {
+      const page = await kv.list({prefix: "ref:", cursor});
+      for (const {metadata: m} of page.keys) {
+        const i = dates.indexOf(m?.date);
+        if (i < 0 || !["bot", "human"].includes(m.kind) || typeof m.host !== "string") continue;
+        const c = raw[i].get(m.host) || empty();
+        c[m.kind]++;
+        raw[i].set(m.host, c);
+      }
+      cursor = page.list_complete ? null : page.cursor;
+    } while (cursor);
+  }
+  const out = {window_days: 30, direct: empty(), internal: empty(), by_host: {}, daily: []};
+  const add = (target, c) => { target.human += c.human; target.bot += c.bot; };
+  dates.forEach((date, i) => {
+    const row = {date, direct: empty(), internal: empty(), by_host: {}};
+    const hosts = [...raw[i]].filter(([h]) => h !== "(direct)" && h !== "(internal)")
+      .sort((a, b) => (b[1].human + b[1].bot) - (a[1].human + a[1].bot) || (a[0] < b[0] ? -1 : 1));
+    hosts.forEach(([h, c], n) => {
+      const key = n < MAX_REFERER_HOSTS_PER_DAY ? h : "other";
+      add(row.by_host[key] ||= empty(), c);
+    });
+    if (raw[i].has("(direct)")) add(row.direct, raw[i].get("(direct)"));
+    if (raw[i].has("(internal)")) add(row.internal, raw[i].get("(internal)"));
+    add(out.direct, row.direct);
+    add(out.internal, row.internal);
+    for (const [h, c] of Object.entries(row.by_host)) add(out.by_host[h] ||= empty(), c);
+    out.daily.push(row);
+  });
+  return out;
+}

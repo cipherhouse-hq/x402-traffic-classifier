@@ -95,8 +95,10 @@ test("ranking_views and ranking_outbound_clicks respect bot filter and store cou
 
   await Promise.all(pending);
 
-  // Verify only counter keys were written (no click targets, no user data)
-  assert.deepEqual([...kv.store.keys()].sort(), [
+  // Verify only counter keys (plus value-less referer-host landing events) were written (no click targets, no user data)
+  const refKeys = [...kv.store.keys()].filter((k) => k.startsWith("ref:"));
+  for (const k of refKeys) assert.equal(kv.store.get(k), "1");
+  assert.deepEqual([...kv.store.keys()].filter((k) => !k.startsWith("ref:")).sort(), [
     "ranking_outbound_clicks",
     "ranking_outbound_clicks_bot",
     "ranking_views",
