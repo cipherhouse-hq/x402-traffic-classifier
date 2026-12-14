@@ -65,6 +65,21 @@ HOUR_SPREAD_FORMULA = (
 )
 
 
+# Near-constant cadence: inter-payment gap CV below 1% over >= 8 payments. For scale, the Polygon
+# wash wallets reported by Four Pillars (2026-02-10) ran at a daily CV of 0.5%. Reported as a count
+# alongside the existing gap_cv field; it does not add to any class score.
+NEAR_CONSTANT_CADENCE_MAX_CV = 0.01
+NEAR_CONSTANT_CADENCE_MIN_PAYMENTS = 8
+NEAR_CONSTANT_CADENCE_RULE = "gap_cv < 0.01 and payments >= 8 (gap_cv = CV of inter-payment intervals)"
+
+
+def is_near_constant_cadence(payer: dict[str, Any] | Any) -> bool:
+    """True when a payer's inter-payment interval CV is below 1% over >= 8 payments."""
+    get = payer.get if isinstance(payer, dict) else (lambda k, d=None: getattr(payer, k, d))
+    cv = get("gap_cv")
+    return cv is not None and int(get("payments", 0) or 0) >= NEAR_CONSTANT_CADENCE_MIN_PAYMENTS and float(cv) < NEAR_CONSTANT_CADENCE_MAX_CV
+
+
 def hour_spread_threshold(covered_utc_hours: int) -> int:
     """Compute the scaled 24/7 distinct-UTC-hour threshold for a sample covering H UTC hours."""
     covered = max(1, min(24, int(covered_utc_hours)))

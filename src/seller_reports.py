@@ -2,17 +2,14 @@
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
+from src.funding import KNOWN_FUNDER_TAGS
 from src.sellers import ALL_CLASSES, _get_field
 
 # Public BaseScan tags, reviewed 2026-12-13. Keep unknowns in other.
 # https://basescan.org/address/0x05e3a758fdd29d28435019ac453297ea37b61b62
 # https://basescan.org/address/0x20fe51a9229eef2cf8ad9e89d91cab9312cf3b7a
 # https://basescan.org/address/0x09aea4b2242abc8bb4bb78d537a67a245a7bec64
-SOURCES = {
-    "0x05e3a758fdd29d28435019ac453297ea37b61b62": "exchange",
-    "0x20fe51a9229eef2cf8ad9e89d91cab9312cf3b7a": "exchange",
-    "0x09aea4b2242abc8bb4bb78d537a67a245a7bec64": "bridge",
-}
+SOURCES = KNOWN_FUNDER_TAGS
 
 
 def source_type(seller, funders, match=None, exchanges=frozenset()):

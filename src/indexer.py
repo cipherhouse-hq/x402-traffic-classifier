@@ -35,7 +35,9 @@ from src.classifier import (
     HOUR_SPREAD_FORMULA,
     METHOD_VERSION_NOTE,
     MIN_PAYMENTS_FOR_CLASSIFICATION,
+    NEAR_CONSTANT_CADENCE_RULE,
     classify_payer,
+    is_near_constant_cadence,
     extract_payer_features,
     hour_spread_threshold,
 )
@@ -52,7 +54,9 @@ from src.sellers import (
     DEFAULT_MIN_PAYERS,
     DEFAULT_TOP_LIMIT,
     build_sellers_dataset,
+    compute_top_n_payer_shares,
     compute_top_payer_stats,
+    overall_payer_concentration,
     resolve_seller_directory,
 )
 
@@ -968,6 +972,7 @@ def run_index(
             f"Operator-test funding trace {partial_reason}; refusing to publish partial operator_test labels."
         )
     op_matches = op_result["matches"]
+    funder_confounds = op_result.get("funder_confounds", {})
 
     classified_list = []
     class_by_payer: dict[str, str] = {}
@@ -984,6 +989,8 @@ def run_index(
         )
         cp = classify_payer(feats, covered_utc_hours=covered_utc_hours, operator_test_reason=op_reason)
         d = cp.to_dict()
+        # Annotation only: a common facilitator/exchange/custodial funder never sets the class.
+        d["funder_confound"] = funder_confounds.get(addr)
         classified_list.append(d)
         class_by_payer[addr] = d["class"]
 
@@ -994,6 +1001,8 @@ def run_index(
     dependent_call_fired_payers = sum(
         1 for p in classified_list if any(r.startswith("Dependent-call proxy") for r in p["reasons"])
     )
+    near_constant_cadence_payers = sum(1 for p in classified_list if is_near_constant_cadence(p))
+    funder_confound_payers = sum(1 for p in classified_list if p.get("funder_confound"))
 
     # Aggregate class totals
     all_classes = ("operator_test", "human", "agent", "script", "insufficient_data")
@@ -1149,6 +1158,7 @@ def run_index(
                 "top_payer": top_payer,
                 "top_payer_settlements": top_payer_settlements,
                 "top_payer_share": top_payer_share,
+                **compute_top_n_payer_shares(pt["payer_settlements"], pt["payments"]),
                 "dominant_class": dom,
                 "operator_test": pt["operator_test"],
                 "human": pt["human"],
@@ -1216,6 +1226,9 @@ def run_index(
             "hour_spread_formula": HOUR_SPREAD_FORMULA,
             "hour_spread_fired_payers": hour_spread_fired_payers,
             "dependent_call_fired_payers": dependent_call_fired_payers,
+            "near_constant_cadence_payers": near_constant_cadence_payers,
+            "near_constant_cadence_rule": NEAR_CONSTANT_CADENCE_RULE,
+            "funder_confound_payers": funder_confound_payers,
             "operator_test_scope": (
                 f"Qualifying sellers with >= {DEFAULT_MIN_PAYERS} distinct payers "
                 f"({op_result['scope_sellers']} sellers, {op_result['scope_payers']} payers checked)"
@@ -1242,6 +1255,7 @@ def run_index(
             "classified_payments": classified_payments,
             "classified_usdc_volume": round(classified_volume, 4),
             "classes": classes_summary,
+            "payer_concentration": overall_payer_concentration(settlements),
         },
         "daily_trend": list(daily_map.values()),
         "monthly_trend": monthly_trend,
