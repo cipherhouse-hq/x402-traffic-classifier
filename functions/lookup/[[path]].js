@@ -1,4 +1,5 @@
 import {formatShareRoundHalfUp} from "../../public/share-percent.js";
+import { reportStore } from "../../src/stores.mjs";
 export {formatShareRoundHalfUp};
 import {track, source} from "../../src/report-metrics.mjs";
 import {offer, validReport} from "../../src/report-offer.mjs";
@@ -400,9 +401,9 @@ export async function onRequest(context) {
   let html = buildLookupHtml(baseHtml, { payTo, origin: canonicalOrigin, sellersPayload });
   if (!preview && env.REPORT_CLAIMS && env.SELLER_REPORTS) {
     try {
-      const to = Number(url.searchParams.get("to") || await env.SELLER_REPORTS.get("latest:"+payTo));
+      const to = Number(url.searchParams.get("to") || await reportStore(env).get("latest:"+payTo));
       if (Number.isSafeInteger(to) && to>0) {
-        const report = await env.SELLER_REPORTS.get(scanKey(payTo,to),"json");
+        const report = await reportStore(env).get(scanKey(payTo,to),"json");
         if (validReport(report,payTo) && report.to===to) {
           html = html.replace('<section id="sellerStep" aria-live="polite" hidden></section>',
             () => '<section id="sellerStep" aria-live="polite" data-block="'+to+'">'+offer(report)+'</section>');

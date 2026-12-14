@@ -1,3 +1,4 @@
+import { metricsStore } from "../../src/stores.mjs";
 import { classifyTraffic, incrementCounter, isPreviewHost } from "../_middleware.js";
 
 const VALID_ENTRIES = new Set(["home", "ranking", "seller"]);
@@ -36,10 +37,10 @@ export async function onRequestPost(context) {
   }
 
   // Never store looked-up addresses; count only human vs bot entry-point submissions on production.
-  if (!isPreviewHost(request) && env && env.METRICS_KV) {
+  if (!isPreviewHost(request) && metricsStore(env)) {
     const { isBot } = classifyTraffic(request);
     const key = `lookup_submit_${entry}_${isBot ? "bot" : "human"}`;
-    const op = incrementCounter(env.METRICS_KV, key);
+    const op = incrementCounter(metricsStore(env), key);
     if (typeof context.waitUntil === "function") {
       context.waitUntil(op);
     } else {

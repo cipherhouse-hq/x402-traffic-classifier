@@ -1,4 +1,5 @@
 import { isProdHost } from "../_middleware.js";
+import { reportStore } from "../../src/stores.mjs";
 import { decodePayment, openOrder, finishOrder } from "../../src/report-settlement.mjs";
 import { digest } from "../../src/report-payment.mjs";
 import { advance, scanKey } from "../../src/report-scan.mjs";
@@ -17,7 +18,7 @@ export async function onRequestPost(ctx) {
   const live = isProdHost(url) && !!db;
   const mock = preview(url) && !db;
   if ((!mock && !live) || !/^0x[a-f0-9]{40}$/.test(address)) return reply("", 404);
-  const store = ctx.env.SELLER_REPORTS;
+  const store = reportStore(ctx.env);
   if (!store) return reply("",503);
   if (ctx.request.body && !(await ctx.request.body.getReader().read()).done) return reply("",422);
   const to = Number(url.searchParams.get("to"));

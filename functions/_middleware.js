@@ -1,4 +1,5 @@
 import { track, hasAttribution, trackReferer } from "../src/report-metrics.mjs";
+import { metricsStore } from "../src/stores.mjs";
 
 const BOT_UA_PATTERN =
   /bot|crawler|spider|slurp|curl|wget|powershell|windowspowershell|pwsh|python|urllib|httpx|aiohttp|go-http-client|java\/|okhttp|axios|node-fetch|undici|headless|playwright|puppeteer|selenium|phantomjs|lighthouse|pagespeed|uptimerobot|pingdom|datadog|monitor|scanner|checker|ops-metrics|postman|insomnia|httpie|apify|facebookexternalhit|twitterbot|discordbot|telegrambot|semrush|ahrefs|mj12bot|bytespider|gptbot|claudebot|anthropic/i;
@@ -150,8 +151,9 @@ export async function onRequest(context) {
   const isDataPath =
     path === "/data/dashboard.json" || path === "/data/payers.json" || path === "/data/sellers.json";
 
-  // Skip KV counter writes on preview hosts so preview verification never pollutes production metrics.
-  if (!preview && request.method === "GET" && env && env.METRICS_KV) {
+  // Skip counter writes on preview hosts so preview verification never pollutes production metrics.
+  const metricsKv = preview ? null : metricsStore(env);
+  if (!preview && request.method === "GET" && metricsKv) {
     const schedule = (p) => (typeof context.waitUntil === "function" ? context.waitUntil(p) : p);
     const isShareLanding = String(url.searchParams.get("utm_source") || "").trim().toLowerCase() === "share";
     // Attributed landings (src or utm_source) on HTML pages go to the per-source funnel, human/bot split.
@@ -169,7 +171,7 @@ export async function onRequest(context) {
           : bucket === "human"
             ? "badge_loads_human"
             : "badge_loads_bot";
-      schedule(incrementCounter(env.METRICS_KV, key));
+      schedule(incrementCounter(metricsKv, key));
     } else if (isLookupResultPath) {
       const { isBot } = classifyTraffic(request);
       const secFetchSite = String(request.headers.get("sec-fetch-site") || "").trim().toLowerCase();
@@ -180,41 +182,41 @@ export async function onRequest(context) {
       if (!isSameSiteNav) {
         schedule(
           incrementCounter(
-            env.METRICS_KV,
+            metricsKv,
             isBot ? "lookup_share_landings_bot" : "lookup_share_landings_human",
           ),
         );
       }
     } else if (isSellerPagePath) {
       const { isBot } = classifyTraffic(request);
-      schedule(incrementCounter(env.METRICS_KV, isBot ? "seller_page_views_bot" : "seller_page_views_human"));
+      schedule(incrementCounter(metricsKv, isBot ? "seller_page_views_bot" : "seller_page_views_human"));
       const ref = String(url.searchParams.get("ref") || "").toLowerCase();
       if (ref === "badge" || ref.startsWith("badge_")) {
-        schedule(incrementCounter(env.METRICS_KV, isBot ? "badge_clicks_bot" : "badge_clicks_human"));
+        schedule(incrementCounter(metricsKv, isBot ? "badge_clicks_bot" : "badge_clicks_human"));
       }
       if (isShareLanding) {
-        schedule(incrementCounter(env.METRICS_KV, isBot ? "share_landings_bot" : "share_landings_human"));
+        schedule(incrementCounter(metricsKv, isBot ? "share_landings_bot" : "share_landings_human"));
       }
     } else if (isWeeklyPagePath) {
       const { isBot } = classifyTraffic(request);
-      schedule(incrementCounter(env.METRICS_KV, isBot ? "weekly_views_bot" : "weekly_views_human"));
+      schedule(incrementCounter(metricsKv, isBot ? "weekly_views_bot" : "weekly_views_human"));
       if (isShareLanding) {
-        schedule(incrementCounter(env.METRICS_KV, isBot ? "share_landings_bot" : "share_landings_human"));
+        schedule(incrementCounter(metricsKv, isBot ? "share_landings_bot" : "share_landings_human"));
       }
     } else if (isHomePath || isSellersPath || isDataPath) {
       const { isBot } = classifyTraffic(request);
       if (isHomePath) {
-        schedule(incrementCounter(env.METRICS_KV, isBot ? "visits_bot" : "visits_human"));
+        schedule(incrementCounter(metricsKv, isBot ? "visits_bot" : "visits_human"));
         if (isShareLanding) {
-          schedule(incrementCounter(env.METRICS_KV, isBot ? "share_landings_bot" : "share_landings_human"));
+          schedule(incrementCounter(metricsKv, isBot ? "share_landings_bot" : "share_landings_human"));
         }
       } else if (isSellersPath) {
-        schedule(incrementCounter(env.METRICS_KV, isBot ? "ranking_views_bot" : "ranking_views"));
+        schedule(incrementCounter(metricsKv, isBot ? "ranking_views_bot" : "ranking_views"));
         if (isShareLanding) {
-          schedule(incrementCounter(env.METRICS_KV, isBot ? "share_landings_bot" : "share_landings_human"));
+          schedule(incrementCounter(metricsKv, isBot ? "share_landings_bot" : "share_landings_human"));
         }
       } else if (isDataPath) {
-        schedule(incrementCounter(env.METRICS_KV, isBot ? "json_fetches_bot" : "json_fetches_human"));
+        schedule(incrementCounter(metricsKv, isBot ? "json_fetches_bot" : "json_fetches_human"));
       }
     }
   }

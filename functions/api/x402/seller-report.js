@@ -1,3 +1,4 @@
+import { reportStore } from "../../../src/stores.mjs";
 import { isProdHost } from "../../_middleware.js";
 import { decodePayment, decodePaymentV1, openOrder, finishOrder } from "../../../src/report-settlement.mjs";
 import { digest, terms } from "../../../src/report-payment.mjs";
@@ -54,7 +55,7 @@ export async function onRequest(ctx) {
   if (!signature && !legacy && !recoveryKey) return paymentRequired(url, validAddress ? address : null);
   if (!validAddress) return json({ error: "invalid_address", message: "address must be 0x followed by 40 hex characters" }, 400);
 
-  const db = env?.REPORT_CLAIMS, store = env?.SELLER_REPORTS;
+  const db = env?.REPORT_CLAIMS, store = reportStore(env);
   // Payments are only accepted where the production claim store exists.
   if (!isProdHost(url) || !db || !store) return json({ error: "payment_unavailable" }, 503);
 

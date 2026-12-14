@@ -1,4 +1,5 @@
 import {formatShareRoundHalfUp} from "../public/share-percent.js";
+import { reportStore } from "../src/stores.mjs";
 import { isProdHost } from "./_middleware.js";
 import { validReport, preview } from "../src/report-offer.mjs";
 import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
@@ -185,7 +186,7 @@ export async function onRequestGet({request,env}) {
       const record = await env.REPORT_CLAIMS.prepare("SELECT snapshot FROM report_claims WHERE token=?").bind(token).first();
       if (record) report = JSON.parse(record.snapshot);
     } else if (preview(url) && !env.REPORT_CLAIMS) {
-      report = await env.SELLER_REPORTS?.get("verified-link:"+token,"json");
+      report = await reportStore(env)?.get("verified-link:"+token,"json");
     }
   }
   if (!validReport(report,address))

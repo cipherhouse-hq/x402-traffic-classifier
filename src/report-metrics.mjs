@@ -1,4 +1,5 @@
 import { classifyTraffic, isPreviewHost } from "../functions/_middleware.js";
+import { metricsStore } from "./stores.mjs";
 
 const stages = [
   "lookup",
@@ -43,7 +44,7 @@ export const hasAttribution = url => {
 
 export async function track(ctx, stage) {
   const {request, env} = ctx;
-  const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : env.METRICS_KV;
+  const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : metricsStore(env);
   if (!kv || !stages.includes(stage)) return;
   const kind = classifyTraffic(request).isBot ? "bot" : "human";
   // Unique keys tolerate simultaneous events. Metadata keeps reads to one list per page.
@@ -118,7 +119,7 @@ export function refererHost(request) {
 
 export async function trackReferer(ctx) {
   const {request, env} = ctx;
-  const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : env.METRICS_KV;
+  const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : metricsStore(env);
   if (!kv) return;
   const kind = classifyTraffic(request).isBot ? "bot" : "human";
   const metadata = {date: day(Date.now()), host: refererHost(request), kind};

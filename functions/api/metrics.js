@@ -1,9 +1,10 @@
 import { funnelWithAttribution, refererLandings } from "../../src/report-metrics.mjs";
 import { isPreviewHost } from "../_middleware.js";
+import { metricsStore } from "../../src/stores.mjs";
 
 export async function onRequestGet(context) {
   const { request, env } = context;
-  const kv = env && env.METRICS_KV;
+  const kv = metricsStore(env);
   const preview = request ? isPreviewHost(request) : false;
 
   async function readInt(key) {
@@ -132,7 +133,7 @@ export async function onRequestGet(context) {
     lookup_submit_seller_human: lookupSubmitSellerHuman,
     lookup_submit_seller_bot: lookupSubmitSellerBot,
     metrics_env: preview ? "preview-readonly" : "production",
-    storage: kv ? "kv" : "unbound",
+    storage: kv ? (kv.backend === "d1" ? "d1" : "kv") : "unbound",
     // Last 30 UTC days of landings carrying src or utm_source; src wins over utm_source.
     utm_landings_utc: {window_days: 30, ...landings},
     // Every HTML landing by referer host (www. stripped); own hosts are "internal", no referer "direct".
