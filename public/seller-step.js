@@ -116,7 +116,7 @@ export async function updateOffer(address, scan, error) {
   });
   observer.observe(step);
   signal.addEventListener("abort", () => observer.disconnect());
-  if (location.hostname === "cipherhouse-x402-classifier.pages.dev") {
+  if (location.hostname === "x402.ratingplay.cc" || location.hostname === "cipherhouse-x402-classifier.pages.dev") {
     const storage = "seller-payment:"+address;
     const retry = () => {
       if (!signal.aborted) step.innerHTML = "<p>Payment confirmation is pending. Check your wallet before paying again.</p><button>Check payment</button>";

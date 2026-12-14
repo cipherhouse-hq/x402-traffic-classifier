@@ -138,7 +138,7 @@ function renderNotFoundHtml(rawSegment) {
   <meta name="robots" content="noindex" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
-  <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="609dc5ec-318d-47c8-9d76-6c12f71d0797" data-domains="cipherhouse-x402-classifier.pages.dev" data-before-send="buyIntentFilter"></script>
+  <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="609dc5ec-318d-47c8-9d76-6c12f71d0797" data-domains="x402.ratingplay.cc,cipherhouse-x402-classifier.pages.dev" data-before-send="buyIntentFilter"></script>
   <script src="/buy-filter.js"></script>
 </head>
 <body class="lookup-page">
@@ -396,7 +396,8 @@ export async function onRequest(context) {
   const sellersPayload = await loadSellersJson(env, url.origin, preview);
   if (request.method === "GET" && source(url) === "sample")
     context.waitUntil(track(context, "sample_to_lookup"));
-  let html = buildLookupHtml(baseHtml, { payTo, origin: url.origin, sellersPayload });
+  const canonicalOrigin = preview ? url.origin : "https://x402.ratingplay.cc";
+  let html = buildLookupHtml(baseHtml, { payTo, origin: canonicalOrigin, sellersPayload });
   if (!preview && env.REPORT_CLAIMS && env.SELLER_REPORTS) {
     try {
       const to = Number(url.searchParams.get("to") || await env.SELLER_REPORTS.get("latest:"+payTo));

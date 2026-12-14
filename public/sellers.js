@@ -51,7 +51,7 @@
     return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
   }
 
-  const CANONICAL_ORIGIN = "https://cipherhouse-x402-classifier.pages.dev";
+  const CANONICAL_ORIGIN = "https://x402.ratingplay.cc";
 
   const BADGE_SHORT_LABEL = {
     human: "human",

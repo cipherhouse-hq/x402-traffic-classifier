@@ -28,20 +28,46 @@ export function classifyTraffic(request) {
   return { isBot: false, reason: "human" };
 }
 
-export const PROD_HOST = "cipherhouse-x402-classifier.pages.dev";
+export const PROD_HOST = "x402.ratingplay.cc";
+export const PROD_HOSTS = new Set(["x402.ratingplay.cc", "cipherhouse-x402-classifier.pages.dev"]);
+
+function parseHostname(urlOrRequest) {
+  const url =
+    typeof urlOrRequest === "string"
+      ? new URL(urlOrRequest)
+      : urlOrRequest instanceof URL
+        ? urlOrRequest
+        : new URL(urlOrRequest.url);
+  return url.hostname.toLowerCase();
+}
+
+export function isProdHost(urlOrRequest) {
+  try {
+    return PROD_HOSTS.has(parseHostname(urlOrRequest));
+  } catch {
+    return false;
+  }
+}
 
 export function isPreviewHost(urlOrRequest) {
+  return !isProdHost(urlOrRequest);
+}
+
+export function withPagesNoindex(urlOrRequest, response) {
+  if (!response) return response;
   try {
-    const url =
-      typeof urlOrRequest === "string"
-        ? new URL(urlOrRequest)
-        : urlOrRequest instanceof URL
-          ? urlOrRequest
-          : new URL(urlOrRequest.url);
-    return url.hostname !== PROD_HOST;
+    if (!/\.pages\.dev$/i.test(parseHostname(urlOrRequest))) return response;
   } catch {
-    return true;
+    return response;
   }
+  if (response.headers.has("X-Robots-Tag")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("X-Robots-Tag", "noindex");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 const BADGE_PROXY_UA_PATTERN = /github-camo|\bcamo\b|slack-imgproxy|googleimageproxy/i;
@@ -187,13 +213,13 @@ export async function onRequest(context) {
   // Serve latest GitHub-committed JSON for /data/*.json on production; preview hosts serve their own bundled assets
   if (request.method === "GET" && isDataPath) {
     if (preview) {
-      return next();
+      return withPagesNoindex(url, await next());
     }
     const filename = path.slice("/data/".length);
     const upstream = await fetchRemoteData(filename);
     if (upstream) {
       const body = await upstream.text();
-      return new Response(body, {
+      return withPagesNoindex(url, new Response(body, {
         status: 200,
         headers: {
           "Content-Type": "application/json; charset=utf-8",
@@ -201,9 +227,9 @@ export async function onRequest(context) {
           "Access-Control-Allow-Origin": "*",
           "X-Data-Source": "github-raw",
         },
-      });
+      }));
     }
-    return next();
+    return withPagesNoindex(url, await next());
   }
 
   const response = await next();
@@ -226,11 +252,11 @@ export async function onRequest(context) {
             );
             const headers = new Headers(response.headers);
             headers.set("Cache-Control", "public, max-age=60");
-            return new Response(updatedHtml, {
+            return withPagesNoindex(url, new Response(updatedHtml, {
               status: response.status,
               statusText: response.statusText,
               headers,
-            });
+            }));
           }
         } catch {
           // Fall back to static HTML on parse error
@@ -239,5 +265,5 @@ export async function onRequest(context) {
     }
   }
 
-  return response;
+  return withPagesNoindex(url, response);
 }

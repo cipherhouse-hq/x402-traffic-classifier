@@ -1,4 +1,4 @@
-import { PROD_HOST } from "../_middleware.js";
+import { isProdHost } from "../_middleware.js";
 import { decodePayment, openOrder, finishOrder } from "../../src/report-settlement.mjs";
 import { digest } from "../../src/report-payment.mjs";
 import { advance, scanKey } from "../../src/report-scan.mjs";
@@ -14,7 +14,7 @@ export async function onRequestPost(ctx) {
   const headers = {"Cache-Control":"no-store", "Content-Type":"text/html; charset=utf-8"};
   const reply = (body, status = 200) => new Response(body, {headers, status});
   const db = ctx.env.REPORT_CLAIMS;
-  const live = url.hostname === PROD_HOST && !!db;
+  const live = isProdHost(url) && !!db;
   const mock = preview(url) && !db;
   if ((!mock && !live) || !/^0x[a-f0-9]{40}$/.test(address)) return reply("", 404);
   const store = ctx.env.SELLER_REPORTS;

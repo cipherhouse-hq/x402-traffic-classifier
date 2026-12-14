@@ -136,11 +136,11 @@ class TestSellerPages(unittest.TestCase):
         addr = SAMPLE_SELLER_AGENT["pay_to"]
         self.assertEqual(
             build_share_url(addr),
-            f"https://cipherhouse-x402-classifier.pages.dev/seller/{addr}/?utm_source=share",
+            f"https://x402.ratingplay.cc/seller/{addr}/?utm_source=share",
         )
         self.assertEqual(
             build_badge_link_url(addr),
-            f"https://cipherhouse-x402-classifier.pages.dev/seller/{addr}/?ref=badge&utm_source=share",
+            f"https://x402.ratingplay.cc/seller/{addr}/?ref=badge&utm_source=share",
         )
         md = build_badge_markdown(SAMPLE_SELLER_AGENT)
         self.assertIn(f"/badge/{addr}.svg", md)

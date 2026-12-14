@@ -1,5 +1,5 @@
 import {formatShareRoundHalfUp} from "../public/share-percent.js";
-import { PROD_HOST } from "./_middleware.js";
+import { isProdHost } from "./_middleware.js";
 import { validReport, preview } from "../src/report-offer.mjs";
 import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
 
@@ -177,7 +177,7 @@ export function statement(address, report, sample = false) {
 export async function onRequestGet({request,env}) {
   const url = new URL(request.url), address = url.searchParams.get("address");
   const headers = {"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"};
-  const live = url.hostname === PROD_HOST;
+  const live = isProdHost(url);
   const token = url.searchParams.get(live ? "token" : "preview");
   let report;
   if (/^0x[a-f0-9]{40}$/.test(address) && /^[a-f0-9]{64}$/.test(token)) {

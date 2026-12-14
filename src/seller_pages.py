@@ -18,7 +18,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
-CANONICAL_ORIGIN = "https://cipherhouse-x402-classifier.pages.dev"
+CANONICAL_ORIGIN = "https://x402.ratingplay.cc"
 
 OG_WIDTH = 1200
 OG_HEIGHT = 630
@@ -827,7 +827,7 @@ def render_seller_page_html(
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" />
   <link rel="stylesheet" href="/styles.css" />
-  <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="609dc5ec-318d-47c8-9d76-6c12f71d0797" data-domains="cipherhouse-x402-classifier.pages.dev" data-before-send="buyIntentFilter"></script>
+  <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="609dc5ec-318d-47c8-9d76-6c12f71d0797" data-domains="x402.ratingplay.cc,cipherhouse-x402-classifier.pages.dev" data-before-send="buyIntentFilter"></script>
   <script src="/buy-filter.js"></script>
 </head>
 <body>

@@ -172,11 +172,12 @@ class TestWeeklyGenerator(unittest.TestCase):
         self.assertIn(STANDING_CAVEAT, html_text)
 
         # Brand separation: CipherHouse only
-        # The owner's cookieless analytics host is a script URL, not visible brand copy.
+        # The owner's cookieless analytics host and custom domain are host URLs, not visible brand copy.
         analytics_src = "https://analytics.ratingplay.cc/script.js"
+        custom_host = "x402.ratingplay.cc"
         for forbidden in ("ratingplay", "quietstack", "albor"):
-            self.assertNotIn(forbidden, html_text.lower().replace(analytics_src, ""))
-            self.assertNotIn(forbidden, index_html.lower().replace(analytics_src, ""))
+            self.assertNotIn(forbidden, html_text.lower().replace(analytics_src, "").replace(custom_host, ""))
+            self.assertNotIn(forbidden, index_html.lower().replace(analytics_src, "").replace(custom_host, ""))
 
         # Chart dimensions
         with Image.open(wk_dir / "chart.png") as img:
