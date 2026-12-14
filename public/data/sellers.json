@@ -1,14 +1,14 @@
 {
   "meta": {
     "brand": "CipherHouse",
-    "generated_at": "2026-12-14T05:46:25+00:00",
+    "generated_at": "2026-12-14T08:40:57+00:00",
     "network": "Base Mainnet",
     "chain_id": 8453,
-    "latest_block": 70181263,
+    "latest_block": 70235063,
     "window_days": 30,
     "start_date": "2026-11-15",
     "end_date": "2026-12-14",
-    "coverage_pct": 1.17,
+    "coverage_pct": 1.16,
     "heuristic_version": "2.0.0",
     "min_payers": 5,
     "top_limit": 25,

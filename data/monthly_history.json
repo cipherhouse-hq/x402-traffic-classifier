@@ -3,7 +3,7 @@
   "heuristic_version": "2.0.0",
   "sample_spec": "30x200s",
   "timestamp_source": "block_header",
-  "updated_at": "2026-12-14T05:46:25+00:00",
+  "updated_at": "2026-12-14T08:40:57+00:00",
   "months": {
     "2026-06": {
       "month": "2026-06",
@@ -687,7 +687,7 @@
       "month": "2026-12",
       "is_partial": true,
       "blocks_sampled": 67527,
-      "coverage_pct": 1.18,
+      "coverage_pct": 1.17,
       "unique_payers": 2429,
       "classified_payers": 1390,
       "total_payments": 37782,

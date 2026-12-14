@@ -1,7 +1,7 @@
 {
   "meta": {
     "brand": "CipherHouse",
-    "generated_at": "2026-12-14T05:46:25+00:00",
+    "generated_at": "2026-12-14T08:40:57+00:00",
     "network": "Base Mainnet",
     "window_days": 30,
     "start_date": "2026-11-15",
@@ -1748,7 +1748,7 @@
         "script": 8.7
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 12704)",
+        "High non-x402 Base activity (nonce 12705)",
         "Rapid automated burst (median gap 10s)",
         "Single-endpoint loop (335 txs to 1 payTo)",
         "24/7 operation (8/8 sampled UTC hours, 100%)",
@@ -1756,7 +1756,7 @@
         "Varied amounts & endpoint/dependent calls (amount CV=4.05, 1 payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 12704,
+      "non_x402_tx_count": 12705,
       "payments": 335,
       "usdc_volume": 21.692459,
       "median_amount_usdc": 0.002814,
@@ -4910,7 +4910,7 @@
         "script": 7.8
       },
       "reasons": [
-        "Moderate non-x402 Base activity (nonce 15)",
+        "Moderate non-x402 Base activity (nonce 16)",
         "Rapid automated burst (median gap 24s)",
         "Uniform micropayments (uniformity=0.98, median=$0.0200)",
         "Pays across 2 distinct endpoints",
@@ -4918,7 +4918,7 @@
         "Dependent-call proxy (1 search-then-detail burst)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 15,
+      "non_x402_tx_count": 16,
       "payments": 85,
       "usdc_volume": 1.6405,
       "median_amount_usdc": 0.02,
@@ -7575,13 +7575,13 @@
         "script": 6.9
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 8293)",
+        "High non-x402 Base activity (nonce 8295)",
         "Rapid automated burst (median gap 5s)",
         "Uniform micropayments (uniformity=0.93, median=$0.0200)",
         "Multi-endpoint API consumer (8 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 8293,
+      "non_x402_tx_count": 8295,
       "payments": 68,
       "usdc_volume": 1.2795,
       "median_amount_usdc": 0.02,
@@ -37357,13 +37357,13 @@
         "script": 4.0
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 690)",
+        "High non-x402 Base activity (nonce 695)",
         "Rapid automated burst (median gap 32s)",
         "Varied payment amounts (uniformity=0.60)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 690,
+      "non_x402_tx_count": 695,
       "payments": 11,
       "usdc_volume": 2.181,
       "median_amount_usdc": 0.02,
@@ -39641,12 +39641,12 @@
         "script": 3.2
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 963332)",
+        "High non-x402 Base activity (nonce 963338)",
         "Task-paced cadence (median gap 215s)",
         "Multi-endpoint API consumer (3 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 963332,
+      "non_x402_tx_count": 963338,
       "payments": 10,
       "usdc_volume": 2.41,
       "median_amount_usdc": 0.05,
@@ -39711,12 +39711,12 @@
         "script": 3.2
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1671544)",
+        "High non-x402 Base activity (nonce 1671551)",
         "Task-paced cadence (median gap 368s)",
         "Multi-endpoint API consumer (3 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1671544,
+      "non_x402_tx_count": 1671551,
       "payments": 10,
       "usdc_volume": 0.53,
       "median_amount_usdc": 0.05,
@@ -49747,13 +49747,13 @@
         "script": 7.5
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1951288)",
+        "High non-x402 Base activity (nonce 1951294)",
         "Uniform micropayments (uniformity=1.00, median=$0.0500)",
         "Single-endpoint loop (8 txs to 1 payTo)",
         "24/7 operation (5/8 sampled UTC hours, 62%)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1951288,
+      "non_x402_tx_count": 1951294,
       "payments": 8,
       "usdc_volume": 0.4,
       "median_amount_usdc": 0.05,
@@ -49782,13 +49782,13 @@
         "script": 6.8
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 947022)",
+        "High non-x402 Base activity (nonce 947027)",
         "Task-paced cadence (median gap 320s)",
         "Uniform micropayments (uniformity=1.00, median=$0.0500)",
         "Single-endpoint loop (8 txs to 1 payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 947022,
+      "non_x402_tx_count": 947027,
       "payments": 8,
       "usdc_volume": 0.4,
       "median_amount_usdc": 0.05,
@@ -49817,13 +49817,13 @@
         "script": 4.7
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1845445)",
+        "High non-x402 Base activity (nonce 1845458)",
         "Task-paced cadence (median gap 158s)",
         "Uniform micropayments (uniformity=0.86, median=$0.0500)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1845445,
+      "non_x402_tx_count": 1845458,
       "payments": 8,
       "usdc_volume": 0.36,
       "median_amount_usdc": 0.05,
@@ -49852,12 +49852,12 @@
         "script": 3.8
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 2108470)",
+        "High non-x402 Base activity (nonce 2108478)",
         "Uniform micropayments (uniformity=0.86, median=$0.0500)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 2108470,
+      "non_x402_tx_count": 2108478,
       "payments": 8,
       "usdc_volume": 0.32,
       "median_amount_usdc": 0.05,
@@ -56067,11 +56067,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 5281864)",
+        "High non-x402 Base activity (nonce 5281872)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 5281864,
+      "non_x402_tx_count": 5281872,
       "payments": 7,
       "usdc_volume": 0.31,
       "median_amount_usdc": 0.05,
@@ -56133,11 +56133,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1949542)",
+        "High non-x402 Base activity (nonce 1949552)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1949542,
+      "non_x402_tx_count": 1949552,
       "payments": 7,
       "usdc_volume": 0.27,
       "median_amount_usdc": 0.05,
@@ -61756,7 +61756,7 @@
         "script": 7.4
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 185232)",
+        "High non-x402 Base activity (nonce 185395)",
         "Task-paced cadence (median gap 180s)",
         "Repeated fixed amount (uniformity=1.00)",
         "Higher ticket size (median $1.00)",
@@ -61764,7 +61764,7 @@
         "Cron-like hour concentration (83% in 1 UTC hour across 3d, amount CV=0.00)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 185232,
+      "non_x402_tx_count": 185395,
       "payments": 6,
       "usdc_volume": 6.0,
       "median_amount_usdc": 1.0,
@@ -61865,12 +61865,12 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1859391)",
+        "High non-x402 Base activity (nonce 1859397)",
         "Varied payment amounts (uniformity=0.60)",
         "Multi-endpoint API consumer (3 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1859391,
+      "non_x402_tx_count": 1859397,
       "payments": 6,
       "usdc_volume": 0.41,
       "median_amount_usdc": 0.05,
@@ -89453,7 +89453,7 @@
         "Operator test: pays only 0x7284d4\u2026299c and shares first-hop funder 0x3dd6f3\u20261af7 funded by payTo"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 8,
+      "non_x402_tx_count": 9,
       "payments": 3,
       "usdc_volume": 0.06,
       "median_amount_usdc": 0.02,
