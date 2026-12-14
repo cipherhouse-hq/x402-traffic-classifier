@@ -1,5 +1,6 @@
 import { isProdHost } from "../_middleware.js";
 import { reportStore } from "../../src/stores.mjs";
+import { scanRpc } from "../../src/scan-rpc.mjs";
 import { decodePayment, openOrder, finishOrder } from "../../src/report-settlement.mjs";
 import { digest } from "../../src/report-payment.mjs";
 import { advance, scanKey } from "../../src/report-scan.mjs";
@@ -26,7 +27,7 @@ export async function onRequestPost(ctx) {
   let report = await store.get(scanKey(address,to),"json");
   if (!report && event === "offer") {
     try {
-      const step = await advance(store,address,to,url.searchParams.get("cursor"));
+      const step = await advance(store,address,to,url.searchParams.get("cursor"),scanRpc(ctx.env));
       if (step?.cursor) {
         if (Number.isSafeInteger(step.done) && Number.isSafeInteger(step.total) && step.total > 0) {
           headers["X-Scan-Done"] = String(step.done);

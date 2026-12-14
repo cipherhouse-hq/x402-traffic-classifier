@@ -1,16 +1,16 @@
 import { reportStore } from "../../../src/stores.mjs";
+import { scanRpc } from "../../../src/scan-rpc.mjs";
 import { isProdHost } from "../../_middleware.js";
 import { decodePayment, decodePaymentV1, openOrder, finishOrder } from "../../../src/report-settlement.mjs";
 import { digest, terms } from "../../../src/report-payment.mjs";
 import { scanKey } from "../../../src/report-scan.mjs";
 import { validReport } from "../../../src/report-offer.mjs";
-import { RpcClient } from "../../../public/lookup/settlements.js";
 import {
   DESCRIPTION, SCAN_NOTE, paymentRequired, resourceUrl, scanSteps, settlementHeader, v1Requirements,
 } from "../../../src/x402-seller-report.mjs";
 
-async function currentBlock() {
-  try { return Number(await new RpcClient().single("eth_blockNumber", [])); } catch { return null; }
+async function currentBlock(env) {
+  try { return Number(await scanRpc(env).single("eth_blockNumber", [])); } catch { return null; }
 }
 
 const CORS = {
@@ -64,7 +64,7 @@ export async function onRequest(ctx) {
   const report = Number.isSafeInteger(to) && to > 0 ? await store.get(scanKey(address, to), "json") : null;
   if (!validReport(report, address) || report.to !== to) {
     // Name the exact free call, with a concrete block, before any money moves.
-    const block = Number.isSafeInteger(to) && to > 0 ? to : await currentBlock();
+    const block = Number.isSafeInteger(to) && to > 0 ? to : await currentBlock(env);
     return json({
       error: "report_not_ready",
       charged: false,

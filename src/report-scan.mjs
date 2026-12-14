@@ -1,5 +1,4 @@
 import {
-  RpcClient,
   CHUNK_BLOCKS,
   LOG_BATCH_CHUNKS,
   TX_BATCH_SIZE,
@@ -21,6 +20,7 @@ import {
   HIGH_NONCE_FUNDER_CUTOFF,
 } from "../public/lookup/classifier.js";
 import { validReport } from "./report-offer.mjs";
+import { ScanRpc, transferFromAlchemy } from "./scan-rpc.mjs";
 
 export function scanKey(address, to) {
   return ["verified", HEURISTIC_VERSION, address, to - DEFAULT_LOOKBACK_BLOCKS + 1, to].join(":");
@@ -32,6 +32,13 @@ export function scanKey(address, to) {
 export const TRANSIENT_SCAN_ERRORS = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
 export const MAX_SCAN_RETRIES = 36;
 export const TRACE_STEP_CHUNKS = 2;
+// Alchemy trace step: one transfer page per address, at most 16 addresses (1,920 CU) per step,
+// which keeps a step under the free plan's ~3,000 CU per 10 seconds and 50 subrequests.
+export const ALCHEMY_TRACE_ADDRESSES = 16;
+// Alchemy steps: 60 transactions (+ up to 60 receipts, 2,400 CU) and 50 payer profiles (2,000 CU).
+export const ALCHEMY_TX_PER_STEP = 60;
+export const ALCHEMY_PROFILES_PER_STEP = 50;
+const profileBatch = (state) => state.profileBatch || PROFILE_BATCH_SIZE;
 const FUNDER_NONCE_BATCH_SIZE = 50;
 
 function scanProgress(to, state) {
@@ -43,12 +50,12 @@ function scanProgress(to, state) {
     };
   }
   const payerCount = state.payers?.length || 0;
-  const profileSteps = Math.max(1, Math.ceil(payerCount / PROFILE_BATCH_SIZE));
+  const profileSteps = Math.max(1, Math.ceil(payerCount / profileBatch(state)));
   const traceSteps = Math.max(1, Math.ceil((state.traceTotalChunks || 1) / TRACE_STEP_CHUNKS));
   const phaseTotal = profileSteps + traceSteps + 1;
   const profilesDone = Math.min(
     profileSteps,
-    Math.ceil(Object.keys(state.profiles || {}).length / PROFILE_BATCH_SIZE)
+    Math.ceil(Object.keys(state.profiles || {}).length / profileBatch(state))
   );
   const traceDone = Math.min(
     traceSteps,
@@ -76,7 +83,7 @@ async function saveCursor(store, state, progress) {
 
 // Only opaque continuation IDs leave the server. Raw inputs expire independently
 // of the aggregate cache and cannot be read through the paid-link namespace.
-export async function advance(store, payTo, to, cursor, rpc = new RpcClient()) {
+export async function advance(store, payTo, to, cursor, rpc = new ScanRpc(null)) {
   const key = scanKey(payTo, to);
   const startBlock = to - DEFAULT_LOOKBACK_BLOCKS + 1;
   let state;
@@ -110,7 +117,26 @@ async function step(store, payTo, to, startBlock, state, rpc) {
   }
 
   if (!state.phase) {
-    if (!state.queue.length && state.next >= startBlock) {
+    if (rpc.alchemy && !state.queue.length && state.next >= startBlock) {
+      // One page of up to 1,000 incoming USDC transfers, newest first.
+      const page = await rpc.assetTransfers({
+        toAddress: payTo, fromBlock: startBlock, toBlock: to, pageKey: state.pageKey,
+      });
+      const funders = new Set(state.funders);
+      for (const t of page.transfers) {
+        const tr = transferFromAlchemy(t);
+        if (!tr?.timestamp || !tr.tx_hash || tr.pay_to !== payTo || ++state.count >= MAX_SETTLEMENTS) {
+          return null;
+        }
+        state.queue.push(tr);
+        funders.add(tr.payer);
+        state.next = Math.min(state.next, tr.block_number - 1);
+      }
+      state.pageKey = page.pageKey;
+      if (!page.pageKey) state.next = startBlock - 1;
+      state.funders = [...funders];
+      state.queue.sort((a, b) => b.block_number - a.block_number || b.log_index - a.log_index);
+    } else if (!state.queue.length && state.next >= startBlock) {
       const calls = [];
       while (state.next >= startBlock && calls.length < LOG_BATCH_CHUNKS * 2) {
         const from = Math.max(startBlock, state.next - CHUNK_BLOCKS + 1);
@@ -151,7 +177,7 @@ async function step(store, payTo, to, startBlock, state, rpc) {
     }
     if (state.queue.length) {
       // Keep every log of a transaction together for settlement deduplication.
-      const hashes = new Set(state.queue.slice(0, TX_BATCH_SIZE * 2).map((x) => x.tx_hash));
+      const hashes = new Set(state.queue.slice(0, rpc.alchemy ? ALCHEMY_TX_PER_STEP : TX_BATCH_SIZE * 2).map((x) => x.tx_hash));
       const group = state.queue.filter((x) => hashes.has(x.tx_hash));
       state.queue = state.queue.filter((x) => !hashes.has(x.tx_hash));
       state.settlements.push(...(await verifyTransfers(group, rpc)));
@@ -168,8 +194,14 @@ async function step(store, payTo, to, startBlock, state, rpc) {
       state.payers = uniquePayers;
       state.profiles = {};
       state.traceNext = maxSettlementBlock;
+      state.traceEnd = maxSettlementBlock;
       state.traceStart = traceStart;
-      state.traceTotalChunks = Math.max(1, Math.ceil((maxSettlementBlock - traceStart + 1) / CHUNK_BLOCKS));
+      state.traceTotalChunks = rpc.alchemy
+        ? TRACE_STEP_CHUNKS * Math.ceil((uniquePayers.length + 1) / ALCHEMY_TRACE_ADDRESSES)
+        : Math.max(1, Math.ceil((maxSettlementBlock - traceStart + 1) / CHUNK_BLOCKS));
+      state.traceAlchemy = rpc.alchemy;
+      if (rpc.alchemy) state.profileBatch = ALCHEMY_PROFILES_PER_STEP;
+      state.traceIndex = 0;
       state.traceDoneChunks = 0;
       state.payToFunded = [];
       state.payerFunders = {};
@@ -184,7 +216,7 @@ async function step(store, payTo, to, startBlock, state, rpc) {
 
   if (state.phase === "profiles") {
     const remaining = state.payers.filter((p) => !state.profiles[p]);
-    const batch = remaining.slice(0, PROFILE_BATCH_SIZE);
+    const batch = remaining.slice(0, profileBatch(state));
     if (batch.length) {
       const calls = [];
       for (const p of batch) {
@@ -202,6 +234,39 @@ async function step(store, payTo, to, startBlock, state, rpc) {
     if (Object.keys(state.profiles).length >= state.payers.length) {
       state.phase = "trace";
     }
+    return saveCursor(store, state, scanProgress(to, state));
+  }
+
+  if (state.phase === "trace" && state.traceAlchemy) {
+    if (!rpc.alchemy) throw Object.assign(new Error("Alchemy unavailable"), { code: "RATE_LIMITED" });
+    // Address 0 is payTo (outgoing transfers); the rest are payers (incoming transfers).
+    // Every page of every address is read; one step makes at most ALCHEMY_TRACE_ADDRESSES calls.
+    const addresses = [payTo, ...state.payers];
+    const range = { fromBlock: state.traceStart, toBlock: state.traceEnd };
+    const payToFunded = new Set(state.payToFunded);
+    for (let calls = 0; calls < ALCHEMY_TRACE_ADDRESSES && state.traceIndex < addresses.length; calls += 1) {
+      const address = addresses[state.traceIndex];
+      const outgoing = state.traceIndex === 0;
+      const page = await rpc.assetTransfers({
+        ...range, ...(outgoing ? { fromAddress: address } : { toAddress: address }), pageKey: state.tracePageKey,
+      });
+      for (const t of page.transfers) {
+        const frm = normalizeAddress(t.from);
+        const dst = normalizeAddress(t.to);
+        if (outgoing) {
+          if (dst) payToFunded.add(dst);
+        } else if (frm && dst === address) {
+          const list = state.payerFunders[dst] || (state.payerFunders[dst] = []);
+          if (!list.includes(frm)) list.push(frm);
+        }
+      }
+      state.tracePageKey = page.pageKey;
+      if (!page.pageKey) state.traceIndex += 1;
+    }
+    state.payToFunded = [...payToFunded];
+    state.traceDoneChunks = Math.min(state.traceTotalChunks - (state.traceIndex < addresses.length ? 1 : 0),
+      (state.traceDoneChunks || 0) + TRACE_STEP_CHUNKS);
+    if (state.traceIndex >= addresses.length) state.phase = "funders";
     return saveCursor(store, state, scanProgress(to, state));
   }
 
