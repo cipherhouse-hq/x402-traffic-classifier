@@ -1005,6 +1005,40 @@ h2 {
   margin-top: 2px;
 }
 
+/* Estimated organic share */
+.organic-figure {
+  margin: 12px 0 20px;
+  padding: 0;
+  border: 0;
+}
+
+.organic-table-title {
+  margin: 0 0 4px;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.organic-table {
+  max-width: 760px;
+}
+
+.organic-table th.sticky-col {
+  min-width: 164px;
+}
+
+@media (max-width: 640px) {
+  .organic-table th.sticky-col {
+    min-width: 128px;
+  }
+}
+
+.organic-note {
+  margin: 8px 0 0;
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+}
+
 /* Methodology */
 .method-columns {
   display: grid;
