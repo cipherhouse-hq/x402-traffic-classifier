@@ -134,6 +134,16 @@ def compute_funder_confounds(
     return out
 
 
+def unrelated_funded_payers(funded_payers, linked_payers, sample_payers) -> set[str]:
+    """Funded payers that are in the current sample and do not pay a linked seller.
+
+    A funded payer outside the current sample is unknown, not unrelated: it is ignored, so a
+    seller-funded wallet does not turn into a "faucet" as its older payers roll out of the window.
+    """
+    sample = set(sample_payers)
+    return {p for p in funded_payers if p in sample} - set(linked_payers)
+
+
 def evaluate_operator_test(
     payer: str,
     paid_pay_tos: set[str],
@@ -1020,7 +1030,9 @@ def resolve_operator_test_links(
             # Exclude shared/intermediary funders that funded > 20 unrelated addresses (payers outside the linked seller)
             linked_sellers = {pt for pt in qualifying_sellers if a in pay_to_funders_map.get(pt, set()) or a in pay_to_funded_map.get(pt, set())}
             linked_payers = set().union(*(by_seller_payers[pt] for pt in linked_sellers)) if linked_sellers else set()
-            unrelated_funded = funder_total_payers.get(a, set()) - linked_payers
+            unrelated_funded = unrelated_funded_payers(
+                funder_total_payers.get(a, set()), linked_payers, sample_payers=by_payer_sellers.keys()
+            )
             if len(unrelated_funded) > MAX_UNRELATED_FUNDER_FANOUT:
                 excluded_funders.add(a)
                 high_nonce_count += 1
