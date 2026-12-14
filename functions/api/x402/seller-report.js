@@ -3,9 +3,14 @@ import { decodePayment, decodePaymentV1, openOrder, finishOrder } from "../../..
 import { digest, terms } from "../../../src/report-payment.mjs";
 import { scanKey } from "../../../src/report-scan.mjs";
 import { validReport } from "../../../src/report-offer.mjs";
+import { RpcClient } from "../../../public/lookup/settlements.js";
 import {
-  DESCRIPTION, paymentRequired, resourceUrl, settlementHeader, v1Requirements,
+  DESCRIPTION, SCAN_NOTE, paymentRequired, resourceUrl, scanSteps, settlementHeader, v1Requirements,
 } from "../../../src/x402-seller-report.mjs";
+
+async function currentBlock() {
+  try { return Number(await new RpcClient().single("eth_blockNumber", [])); } catch { return null; }
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -57,9 +62,13 @@ export async function onRequest(ctx) {
   const to = Number(url.searchParams.get("to") || await store.get("latest:" + address));
   const report = Number.isSafeInteger(to) && to > 0 ? await store.get(scanKey(address, to), "json") : null;
   if (!validReport(report, address) || report.to !== to) {
+    // Name the exact free call, with a concrete block, before any money moves.
+    const block = Number.isSafeInteger(to) && to > 0 ? to : await currentBlock();
     return json({
       error: "report_not_ready",
-      message: "No completed scan for this address. Run the free scan, then retry. No payment was taken.",
+      charged: false,
+      message: "No finished scan for this address. No payment was taken. " + SCAN_NOTE,
+      scan: scanSteps(url.origin, address, block),
       lookup: url.origin + "/lookup/" + address + "/",
     }, 409);
   }

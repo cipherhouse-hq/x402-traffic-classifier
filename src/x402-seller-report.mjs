@@ -5,10 +5,39 @@ import { terms } from "./report-payment.mjs";
 export const X402_SELLER_REPORT_PATH = "/api/x402/seller-report";
 export const ASSET_CHECKSUM = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const PAY_TO_CHECKSUM = "0x9bf9be52795B16B15984Cb031bA26A8718a05737";
+export const FREE_SCAN_PATH = "/api/seller-report";
+
+// A cold scan takes 20-90 s over 15-31 requests and over 50 RPC subrequests for
+// a small seller, and longer for a busy one. That does not fit one paid request,
+// so buyers run the free scan first; an unscanned paid call returns 409, uncharged.
+export const SCAN_NOTE =
+  "Run the free scan first: POST " + FREE_SCAN_PATH + "?address=<payTo>&to=<current Base block>&event=offer " +
+  "with no body, then repeat with &cursor=<response body> while it returns 202. " +
+  "200 means the report is ready, 409 means the address is not eligible (over 300 payers, 5000+ transfers " +
+  "or under two weeks with 10+ payments), 503 means retry later. " +
+  "Then call this route with the same address and &to=<same block>. " +
+  "Without a finished scan the paid call returns 409 and no payment is taken.";
+
 export const DESCRIPTION =
   "CipherHouse seller report for a Base x402 payTo address: daily payer mix (human, agent, script, operator test), " +
-  "daily payment counts and payer funding sources from the full live scan of the last 30 days. " +
-  "Requires a completed free scan at /lookup/<address>/.";
+  "daily payment counts and payer funding sources from the full live scan of the last 30 days. " + SCAN_NOTE;
+
+// Exact free-scan steps for one address and block, returned in the 409 body.
+export function scanSteps(origin, address, to) {
+  const block = Number.isSafeInteger(to) && to > 0 ? String(to) : "<current Base block>";
+  const scan = origin + FREE_SCAN_PATH + "?address=" + address + "&to=" + block + "&event=offer";
+  return {
+    method: "POST",
+    url: scan,
+    body: "none",
+    repeat: "While the response is 202, POST again to " + scan + "&cursor=<response body text>",
+    done: "200: report ready. Retry the paid call at " + origin + X402_SELLER_REPORT_PATH +
+      "?address=" + address + "&to=" + block,
+    not_eligible: "409: no report can be made for this address, so do not pay",
+    retry_later: "503: scan source busy, retry the same request later",
+    browser: origin + "/lookup/" + address + "/",
+  };
+}
 
 const ADDRESS_FIELD = {
   type: "string",
@@ -23,7 +52,10 @@ export const OUTPUT_SCHEMA = {
   input: {
     type: "http",
     method: "GET",
-    queryParams: { address: ADDRESS_FIELD },
+    queryParams: {
+      address: ADDRESS_FIELD,
+      to: { type: "string", required: false, description: "Base block the free scan used (from POST " + FREE_SCAN_PATH + "). Defaults to the latest finished scan." },
+    },
   },
   output: {
     address: { type: "string", description: "The seller payTo address." },
@@ -97,20 +129,29 @@ export function v2Challenge(resource, error = "Payment required") {
                   type: "object",
                   properties: {
                     address: { type: "string", pattern: "^0x[a-fA-F0-9]{40}$", description: ADDRESS_FIELD.description },
+                    to: { type: "string", pattern: "^[0-9]+$", description: "Base block the free scan used." },
                   },
                   required: ["address"],
                 },
               },
               required: ["type", "method", "queryParams"],
             },
+            // Bazaar convention: output = { type, example }, the example being the response schema.
             output: {
               type: "object",
               properties: {
-                address: { type: "string" },
-                report_url: { type: "string" },
-                report: { type: "object" },
+                type: { type: "string", const: "json" },
+                example: {
+                  type: "object",
+                  properties: {
+                    address: { type: "string" },
+                    report_url: { type: "string" },
+                    report: { type: "object" },
+                  },
+                  required: ["address", "report_url", "report"],
+                },
               },
-              required: ["address", "report_url", "report"],
+              required: ["type"],
             },
           },
         },
@@ -152,6 +193,9 @@ export function discoveryManifest(origin) {
     homepage: origin + "/",
     facilitator: "https://facilitator.payai.network",
     resources: [origin + X402_SELLER_REPORT_PATH],
+    instructions: SCAN_NOTE,
+    prerequisite: { method: "POST", url: origin + FREE_SCAN_PATH + "?address=<payTo>&to=<current Base block>&event=offer",
+      note: SCAN_NOTE },
     endpoints: [
       {
         resource: origin + X402_SELLER_REPORT_PATH,
@@ -163,7 +207,7 @@ export function discoveryManifest(origin) {
         payTo: PAY_TO_CHECKSUM,
         maxAmountRequired: terms.amount,
         priceUsd: "1.00",
-        queryParams: { address: "0x..." },
+        queryParams: { address: "0x...", to: "<Base block used by the free scan>" },
       },
     ],
   };

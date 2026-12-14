@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { onRequest } from "../functions/api/x402/seller-report.js";
 import { onRequestGet as wellKnown } from "../functions/.well-known/x402.js";
 import { onRequest as middleware } from "../functions/_middleware.js";
+import { onRequestGet as openapi } from "../functions/openapi.json.js";
+import { openApiDocument } from "../src/openapi.mjs";
+import { SCAN_NOTE } from "../src/x402-seller-report.mjs";
 import { terms } from "../src/report-payment.mjs";
 import { validReport } from "../src/report-offer.mjs";
 import { scanKey } from "../src/report-scan.mjs";
@@ -207,18 +210,61 @@ test("facilitator rejection never settles and never returns the report", async t
 });
 
 test("invalid address with a payment is a 400; missing report is a 409 before any payment call", async t => {
-  const fetch = t.mock.method(globalThis, "fetch", async () => { throw Error("network must not be used"); });
+  const fetch = t.mock.method(globalThis, "fetch", async url => {
+    assert.doesNotMatch(String(url), /facilitator/);
+    throw Error("network must not be used");
+  });
   const bad = await get(HOST + PATH + "?address=0x123", { "X-PAYMENT": v1Header() }, readyEnv());
   assert.equal(bad.status, 400);
   assert.match(bad.headers.get("Content-Type"), /application\/json/);
   const missing = await get(HOST + PATH + "?address=" + payer, { "X-PAYMENT": v1Header() },
     { SELLER_REPORTS: kv(), REPORT_CLAIMS: d1() });
   assert.equal(missing.status, 409);
-  assert.equal((await missing.json()).error, "report_not_ready");
+  const body409 = await missing.json();
+  assert.equal(body409.error, "report_not_ready");
+  assert.equal(body409.charged, false);
+  assert.match(body409.message, /no payment was taken/i);
+  // RPC unavailable: the free URL still names every step, with a placeholder block.
+  assert.equal(body409.scan.url, HOST + "/api/seller-report?address=" + payer + "&to=<current Base block>&event=offer");
   const preview = await get("https://abc12345.cipherhouse-x402-classifier.pages.dev" + PATH + "?address=" + addr,
     { "X-PAYMENT": v1Header() }, readyEnv());
   assert.equal(preview.status, 503);
-  assert.equal(fetch.mock.callCount(), 0);
+  assert.ok(fetch.mock.calls.every(c => String(c.arguments[0]).startsWith("https://base-rpc.publicnode.com")));
+});
+
+test("409 names the exact free scan URL with the current block, and how to know it is done", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(String(url), "https://base-rpc.publicnode.com");
+    assert.equal(JSON.parse(init.body).method, "eth_blockNumber");
+    return Response.json({ jsonrpc: "2.0", id: 1, result: "0x431b2a0" });
+  });
+  const res = await get(HOST + PATH + "?address=" + payer, { "X-PAYMENT": v1Header() }, { SELLER_REPORTS: kv(), REPORT_CLAIMS: d1() });
+  assert.equal(res.status, 409);
+  const { scan, charged } = await res.json();
+  assert.equal(charged, false);
+  const block = String(0x431b2a0);
+  assert.deepEqual({ method: scan.method, url: scan.url }, { method: "POST",
+    url: HOST + "/api/seller-report?address=" + payer + "&to=" + block + "&event=offer" });
+  assert.match(scan.repeat, /202/);
+  assert.match(scan.repeat, /&cursor=/);
+  assert.equal(scan.done, "200: report ready. Retry the paid call at " + HOST + PATH + "?address=" + payer + "&to=" + block);
+  assert.match(scan.not_eligible, /^409/);
+  assert.equal(fetch.mock.callCount(), 1);
+  // An explicit &to= is echoed without an RPC call.
+  const pinned = await get(HOST + PATH + "?address=" + payer + "&to=123456789", { "X-PAYMENT": v1Header() },
+    { SELLER_REPORTS: kv(), REPORT_CLAIMS: d1() });
+  assert.match((await pinned.json()).scan.url, /&to=123456789&event=offer$/);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("402 description and discovery files carry the same free-scan note", async () => {
+  const body = await (await get(HOST + PATH)).json();
+  assert.ok(body.accepts[0].description.includes(SCAN_NOTE));
+  const wk = await (await wellKnown({ request: new Request(HOST + "/.well-known/x402.json") })).json();
+  assert.equal(wk.instructions, SCAN_NOTE);
+  assert.ok(wk.endpoints[0].description.includes(SCAN_NOTE));
+  const doc = openApiDocument(HOST);
+  assert.ok(doc.paths[PATH].get.description.includes(SCAN_NOTE));
 });
 
 test("settled and confirmed v1 payment returns the report JSON with X-PAYMENT-RESPONSE", async t => {
@@ -277,4 +323,40 @@ test("middleware keeps noindex on pages.dev for the x402 route", async () => {
   assert.ok(res.headers.get("PAYMENT-REQUIRED"));
   const custom = await middleware({ request: new Request(HOST + PATH), env: {}, next: () => get(HOST + PATH), waitUntil() {} });
   assert.equal(custom.headers.get("X-Robots-Tag"), null);
+});
+
+test("/openapi.json is OpenAPI 3.1 with x402scan's required fields and x-payment-info", async () => {
+  const res = await openapi({ request: new Request(HOST + "/openapi.json") });
+  assert.match(res.headers.get("Content-Type"), /^application\/json/);
+  const doc = await res.json();
+  assert.match(doc.openapi, /^3\.1\./);
+  for (const k of ["title", "version", "x-guidance"]) assert.equal(typeof doc.info[k], "string");
+  const op = doc.paths[PATH].get;
+  assert.deepEqual(op["x-payment-info"].price, { mode: "fixed", currency: "USD", amount: "1.000000" });
+  assert.deepEqual(op["x-payment-info"].protocols, [{ x402: {} }]);
+  assert.equal(op["x-payment-info"].payTo, "0x9bf9be52795B16B15984Cb031bA26A8718a05737");
+  assert.equal(op["x-payment-info"].asset, "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913");
+  assert.ok(op.responses[402]);
+  assert.ok(op.responses[409]);
+  assert.equal(op.parameters.find(p => p.name === "address").required, true);
+  assert.ok(op.responses[200].content["application/json"].schema.properties.report);
+  assert.deepEqual(doc.paths["/api/seller-report"].post.security, []);
+  assert.equal(doc.servers[0].url, HOST);
+});
+
+test("unknown /api/* and *.json paths get a JSON 404; real routes and pages pass through", async () => {
+  const html = async () => new Response("<html></html>", { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  const json = async () => Response.json({ ok: true });
+  const run = (path, next, method = "GET") => middleware({ request: new Request(HOST + path, { method }), env: {}, next, waitUntil() {} });
+  for (const path of ["/api/nope", "/api/x402/other", "/foo.json", "/data/missing.json", "/api/lookup-event"]) {
+    const res = await run(path, html);
+    assert.equal(res.status, 404, path);
+    assert.match(res.headers.get("Content-Type"), /application\/json/);
+    assert.deepEqual(await res.json(), { error: "not_found", path });
+  }
+  for (const path of ["/lookup/", "/lookup/0x1111111111111111111111111111111111111111/", "/report/sample"]) assert.equal((await run(path, html)).status, 200, path);
+  for (const path of ["/api/metrics", "/openapi.json", "/.well-known/x402.json", "/weekly/2026-50/data.json"])
+    assert.equal((await run(path, json)).status, 200, path);
+  // POST routes that answer with HTML (the seller step) are untouched.
+  assert.equal((await run("/api/seller-report", html, "POST")).status, 200);
 });

@@ -126,6 +126,15 @@ const BADGE_SVG_RE = /^\/badge\/0x[a-f0-9]{40}\.svg$/i;
 const WEEKLY_PAGE_RE = /^\/weekly(?:\/(?:\d{4}-\d{2}\/?)?)?(?:index\.html)?$/i;
 const LOOKUP_RESULT_RE = /^\/lookup\/0x[a-f0-9]{40}\/?(?:index\.html)?$/i;
 
+export const isMachinePath = path => path.startsWith("/api/") || /\.json$/i.test(path);
+
+export function jsonNotFound(path) {
+  return new Response(JSON.stringify({ error: "not_found", path }), {
+    status: 404,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+  });
+}
+
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
@@ -233,6 +242,13 @@ export async function onRequest(context) {
   }
 
   const response = await next();
+
+  // Unknown /api/* and *.json paths fall through to the static HTML fallback.
+  // Machine clients get a JSON 404 there instead of the page.
+  if (isMachinePath(path) && (request.method === "GET" || request.method === "HEAD") &&
+      response.status === 200 && (response.headers.get("content-type") || "").includes("text/html")) {
+    return withPagesNoindex(url, jsonNotFound(path));
+  }
 
   // Keep server-rendered "Data as of ..." badge in sync with GitHub-hosted JSON on production
   if (!preview && request.method === "GET" && (isHomePath || isSellersPath)) {
