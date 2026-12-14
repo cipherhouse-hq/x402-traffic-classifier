@@ -79,6 +79,61 @@ def report_exchange_candidates(nonces, funded_payers, outgoing, seller_funders, 
     return candidates
 
 
+# Known custodial / bridge funders (public BaseScan tags). Shared with seller_reports.
+# A common funder of this kind is a confound (arXiv 2607.12575: custodial agent-wallet
+# treasuries look like wash pools on the funding signal alone), never evidence of self-dealing.
+KNOWN_FUNDER_TAGS: dict[str, str] = {
+    "0x05e3a758fdd29d28435019ac453297ea37b61b62": "exchange",
+    "0x20fe51a9229eef2cf8ad9e89d91cab9312cf3b7a": "exchange",
+    "0x09aea4b2242abc8bb4bb78d537a67a245a7bec64": "bridge",
+}
+FUNDER_CONFOUND_MIN_PAYERS = 2
+
+
+def compute_funder_confounds(
+    payer_funders: dict[str, set[str]],
+    funder_total_payers: dict[str, set[str]],
+    facilitator_addresses: set[str],
+    custodial_or_router: set[str],
+    known_tags: dict[str, str] | None = None,
+    min_payers: int = FUNDER_CONFOUND_MIN_PAYERS,
+    seller_addresses: set[str] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Annotate payers whose common funder is a facilitator, exchange, bridge or custodial/router address.
+
+    Annotation only: it never changes a payer's class. A funder counts when it funded at least
+    ``min_payers`` distinct payers. Kinds, in priority order: facilitator, the public tag
+    (exchange / bridge), custodial_or_router (high nonce or high fan-out). Deterministic pick:
+    the funder with the most funded payers, then the smallest address. Seller payTo addresses are
+    never a confound: a seller funding its own payers stays operator evidence.
+    """
+    tags = KNOWN_FUNDER_TAGS if known_tags is None else known_tags
+    fac = {a.lower() for a in facilitator_addresses}
+    cust = {a.lower() for a in custodial_or_router}
+    sellers = {a.lower() for a in (seller_addresses or ())}
+    out: dict[str, dict[str, Any]] = {}
+    for payer, funders in payer_funders.items():
+        best: tuple[int, str, str] | None = None
+        for f in funders:
+            f = f.lower()
+            n = len(funder_total_payers.get(f, ()))
+            if n < min_payers or f in sellers:
+                continue
+            if f in fac:
+                kind = "facilitator"
+            elif f in tags:
+                kind = tags[f]
+            elif f in cust:
+                kind = "custodial_or_router"
+            else:
+                continue
+            if best is None or (-n, f) < (-best[0], best[1]):
+                best = (n, f, kind)
+        if best is not None:
+            out[payer.lower()] = {"funder": best[1], "kind": best[2], "payers_funded": best[0]}
+    return out
+
+
 def evaluate_operator_test(
     payer: str,
     paid_pay_tos: set[str],
@@ -970,7 +1025,22 @@ def resolve_operator_test_links(
                 excluded_funders.add(a)
                 high_nonce_count += 1
 
+    # Known exchange/bridge tags are never operator evidence, whatever their nonce.
+    excluded_funders.update(KNOWN_FUNDER_TAGS)
+
     save_funder_cache(cache_path, cache)
+
+    exchange_candidates = report_exchange_candidates(
+        nonce_cache, funder_total_payers, pay_to_funded_map, pay_to_funders_map,
+        {pt: by_seller_payers[pt] for pt in qualifying_sellers},
+    )
+    funder_confounds = compute_funder_confounds(
+        payer_funders={pr: payer_funders_map.get(pr, set()) for pr in scan_payers},
+        funder_total_payers=funder_total_payers,
+        facilitator_addresses=fac_addrs,
+        custodial_or_router=(excluded_funders - {ZERO_ADDRESS, USDC_BASE.lower()} - fac_addrs) | exchange_candidates,
+        seller_addresses=qualifying_set,
+    )
 
     matches: dict[str, OperatorTestMatch] = {}
     for pr in scan_payers:
@@ -1003,10 +1073,8 @@ def resolve_operator_test_links(
     return {
         "matches": matches,
         "incoming": {p: fs for p, fs in payer_funders_map.items() if payer_inc_cache.get(p, {}).get("ranges")},
-        "exchange_candidates": report_exchange_candidates(
-            nonce_cache, funder_total_payers, pay_to_funded_map, pay_to_funders_map,
-            {pt: by_seller_payers[pt] for pt in qualifying_sellers},
-        ),
+        "exchange_candidates": exchange_candidates,
+        "funder_confounds": funder_confounds,
         "scope_sellers": len(qualifying_sellers),
         "scope_payers": len(scope_payers),
         "excluded_high_nonce": high_nonce_count,

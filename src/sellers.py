@@ -178,6 +178,48 @@ def compute_top_payer_stats(
     return top_payer, top_count, round(top_count / total_settlements, 4)
 
 
+TOP_N_PAYER_SHARE_NS = (3, 10)
+
+
+def compute_top_n_payer_shares(
+    payer_settlement_counts: dict[str, int],
+    total_settlements: int,
+    ns: tuple[int, ...] = TOP_N_PAYER_SHARE_NS,
+) -> dict[str, float]:
+    """Return {"top3_payer_share": x, "top10_payer_share": y} for a payTo or the whole sample.
+
+    Same numerator unit and denominator as ``top_payer_share`` (settlements by the N busiest
+    payers / all settlements), so top1 <= top3 <= top10 <= 1 always holds.
+    """
+    counts = sorted((int(c) for c in payer_settlement_counts.values()), reverse=True)
+    out: dict[str, float] = {}
+    for n in ns:
+        if not counts or total_settlements <= 0:
+            out[f"top{n}_payer_share"] = 0.0
+        else:
+            out[f"top{n}_payer_share"] = round(sum(counts[:n]) / total_settlements, 4)
+    return out
+
+
+def overall_payer_concentration(settlements: Iterable[Any]) -> dict[str, Any]:
+    """Top-1/3/10 payer share of all sampled settlements (denominator = totals.total_payments)."""
+    counts: dict[str, int] = {}
+    total = 0
+    for s in settlements:
+        payer = str(_get_field(s, "payer", "") or "").lower()
+        if not payer:
+            continue
+        counts[payer] = counts.get(payer, 0) + 1
+        total += 1
+    _, top_count, top_share = compute_top_payer_stats(counts, total)
+    return {
+        "basis": "settlements",
+        "top_payer_settlements": top_count,
+        "top_payer_share": top_share,
+        **compute_top_n_payer_shares(counts, total),
+    }
+
+
 def aggregate_sellers(
     settlements: Iterable[Any],
     class_by_payer: dict[str, str],
@@ -307,6 +349,7 @@ def aggregate_sellers(
             "top_payer": top_payer,
             "top_payer_settlements": top_payer_settlements,
             "top_payer_share": top_payer_share,
+            **compute_top_n_payer_shares(b["payer_settlements"], total_settlements),
             "usdc_volume": round(b["usdc_volume"], 4),
             "first_seen": _format_iso_utc(b["first_ts"]),
             "last_seen": _format_iso_utc(b["last_ts"]),
