@@ -6,19 +6,37 @@ const hash = /^0x[0-9a-f]{64}$/i;
 const address = /^0x[0-9a-f]{40}$/i;
 const confirmations = 3;
 
+// Shared EIP-3009 authorization checks for v1 and v2 payloads.
+function validAuthorization(payload) {
+  const a = payload?.authorization, now = Math.floor(Date.now()/1000);
+  return !!a && /^0x[0-9a-f]{130}$/i.test(payload.signature) && address.test(a.from) &&
+    typeof a.to === "string" && a.to.toLowerCase() === terms.payTo && a.value === terms.amount && hash.test(a.nonce) &&
+    /^\d+$/.test(a.validAfter) && /^\d+$/.test(a.validBefore) &&
+    Number(a.validAfter) < now && Number(a.validBefore) > now && Number(a.validBefore) <= now+terms.maxTimeoutSeconds+30;
+}
+
 export function decodePayment(raw, resource) {
   if (!raw || raw.length > 16384) return null;
   try {
-    const p = JSON.parse(atob(raw)), a = p.payload.authorization;
-    const now = Math.floor(Date.now()/1000);
+    const p = JSON.parse(atob(raw));
     if (p.x402Version !== 2 || (p.resource && p.resource.url !== resource.url) ||
         !["scheme","network","asset","amount","payTo","maxTimeoutSeconds"].every(k=>p.accepted[k]===terms[k]) ||
-        !/^0x[0-9a-f]{130}$/i.test(p.payload.signature) || !address.test(a.from) ||
-        a.to.toLowerCase() !== terms.payTo || a.value !== terms.amount || !hash.test(a.nonce) ||
-        !/^\d+$/.test(a.validAfter) || !/^\d+$/.test(a.validBefore) ||
-        Number(a.validAfter)>=now || Number(a.validBefore)<=now || Number(a.validBefore)>now+terms.maxTimeoutSeconds+30)
+        !validAuthorization(p.payload))
       return null;
+    const a = p.payload.authorization;
     return {x402Version:2,resource,accepted:terms,payload:{signature:p.payload.signature,authorization:a}};
+  } catch { return null; }
+}
+
+// Legacy x402 v1 X-PAYMENT header: same USDC authorization, v1 envelope.
+export function decodePaymentV1(raw) {
+  if (!raw || raw.length > 16384) return null;
+  try {
+    const p = JSON.parse(atob(raw));
+    if (p.x402Version !== 1 || p.scheme !== "exact" || p.network !== "base" || !validAuthorization(p.payload))
+      return null;
+    const a = p.payload.authorization;
+    return {x402Version:1,scheme:"exact",network:"base",payload:{signature:p.payload.signature,authorization:a}};
   } catch { return null; }
 }
 
@@ -39,10 +57,11 @@ const authId = (from,nonce) => digest((from+":"+nonce).toLowerCase());
 
 // A public transaction hash is never a credential. Only the facilitator can
 // supply the transaction, and its USDC nonce must match the reserved signature.
-export async function openOrder(db, reportId, report, payment, recovery) {
+export async function openOrder(db, reportId, report, payment, recovery, requirements = terms) {
   const {from,nonce} = payment.payload.authorization;
   const id = await authId(from,nonce);
-  const body = {x402Version:2,paymentPayload:payment,paymentRequirements:terms};
+  const v1 = payment.x402Version === 1;
+  const body = {x402Version:v1 ? 1 : 2,paymentPayload:payment,paymentRequirements:requirements};
   let verification;
   try { verification = await post(facilitator+"/verify",body); }
   catch { return false; } // No settlement attempted.
@@ -51,7 +70,7 @@ export async function openOrder(db, reportId, report, payment, recovery) {
     .bind(id,reportId,recovery,JSON.stringify(report)).run();
   if (reserved.meta.changes !== 1) return false;
   const result = await post(facilitator+"/settle",body);
-  if (result.success !== true || result.network !== terms.network || !hash.test(result.transaction))
+  if (result.success !== true || result.network !== (v1 ? "base" : terms.network) || !hash.test(result.transaction))
     throw Error("Settlement not confirmed");
   await db.prepare("UPDATE report_orders SET tx_hash=? WHERE authorization_id=?")
     .bind(result.transaction.toLowerCase(),id).run();
