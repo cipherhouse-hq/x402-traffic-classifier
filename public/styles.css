@@ -1005,6 +1005,52 @@ h2 {
   margin-top: 2px;
 }
 
+/* Estimated organic share */
+.organic-figure {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 12px 0 20px;
+}
+
+.organic-value {
+  font-size: var(--t-lg);
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.organic-sub {
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.organic-table-title {
+  margin: 0 0 4px;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.organic-table th.sticky-col {
+  min-width: 164px;
+}
+
+@media (max-width: 640px) {
+  .organic-table th.sticky-col {
+    min-width: 128px;
+  }
+}
+
+.organic-note {
+  margin: 8px 0 0;
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+}
+
 /* Methodology */
 .method-columns {
   display: grid;

@@ -853,6 +853,70 @@
     });
   }
 
+  const ORGANIC_SIGNALS = [
+    { label: "Same tiny amount, repeated", prefixes: ["Uniform micropayments"] },
+    { label: "Pays one address in a loop", prefixes: ["Single-endpoint loop"] },
+    { label: "Payments under 90 s apart", prefixes: ["Rapid automated burst"] },
+    { label: "Fixed amount on a fixed schedule", prefixes: ["Cron-like hour concentration", "Regular fixed-amount single-payTo cadence"] },
+    { label: "Regular gaps (CV ≤ 0.45, 8+ payments)", prefixes: ["Mechanical cadence"] },
+  ];
+
+  function renderOrganicShare() {
+    const body = document.getElementById("organicSignalsBody");
+    if (!body) return;
+    const { meta, totals } = state.dashboard;
+    const c = totals.classes;
+    const organicPayers = Number(c.human.payers || 0) + Number(c.agent.payers || 0);
+    const organicShare = Number(c.human.payers_share || 0) + Number(c.agent.payers_share || 0);
+    const set = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    set("organicShare", fmtPct(organicShare));
+    set(
+      "organicSub",
+      `${fmtInt(organicPayers)} of ${fmtInt(totals.classified_payers)} classified payer addresses (${fmtInt(c.agent.payers)} agent, ${fmtInt(c.human.payers)} human), in our sample`
+    );
+
+    const classified = state.payers.filter((p) => p.class && p.class !== "insufficient_data");
+    const fired = (prefixes) =>
+      classified.filter((p) => (p.reasons || []).some((r) => prefixes.some((pre) => String(r).startsWith(pre)))).length;
+    const nearConstant =
+      meta.near_constant_cadence_payers != null
+        ? Number(meta.near_constant_cadence_payers)
+        : classified.filter((p) => p.gap_cv != null && Number(p.payments) >= 8 && Number(p.gap_cv) < 0.01).length;
+    const hasConfound = classified.some((p) => Object.prototype.hasOwnProperty.call(p, "funder_confound"));
+    const confound = hasConfound ? classified.filter((p) => p.funder_confound).length : null;
+    const conc = totals.payer_concentration;
+    let top10 = conc && conc.top10_payer_share != null ? Number(conc.top10_payer_share) : null;
+    if (top10 == null && state.payers.length) {
+      const counts = state.payers.map((p) => Number(p.payments || 0)).sort((a, b) => b - a);
+      top10 = counts.slice(0, 10).reduce((a, b) => a + b, 0) / Math.max(1, Number(totals.total_payments || 0));
+    }
+
+    const rows = [
+      ["Funding traces to the seller", fmtInt(c.operator_test?.payers || 0), "Counted out (operator test)", false],
+      ...ORGANIC_SIGNALS.map((s) => [s.label, fmtInt(fired(s.prefixes)), "Adds to the script score", false]),
+      ["Near-constant gaps (CV under 1%)", fmtInt(nearConstant), "Adds to the script score", false],
+      [
+        "Shared funder is an exchange, facilitator or router",
+        confound == null ? "–" : fmtInt(confound),
+        "Not counted out: custodial wallets fund many users",
+        true,
+      ],
+      ["Top 10 payers’ share of settlements", top10 == null ? "–" : fmtPct(top10), "Context only", true],
+    ];
+    body.innerHTML = rows
+      .map(
+        ([label, value, effect, muted]) => `<tr${muted ? ' class="row-muted"' : ""}>
+          <th scope="row" class="sticky-col">${esc(label)}</th>
+          <td class="num">${esc(value)}</td>
+          <td>${esc(effect)}</td>
+        </tr>`
+      )
+      .join("");
+  }
+
   function renderClassTable() {
     const tbody = document.getElementById("classTableBody");
     if (!tbody) return;
@@ -1092,6 +1156,7 @@
     renderHeaderAndStats();
     renderStackedChart();
     renderMonthlyChart();
+    renderOrganicShare();
     renderClassTable();
     renderFacilitatorsAndSellers();
     bindControls();
