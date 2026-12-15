@@ -6,6 +6,7 @@ import {offer, validReport} from "../../src/report-offer.mjs";
 import {scanKey} from "../../src/report-scan.mjs";
 import { isPreviewHost } from "../_middleware.js";
 import { renderNoDataLookupOgPng } from "./og-card.js";
+import { stripShareTags } from "../../src/share-tags.mjs";
 
 const ADDRESS_RE = /^0x[a-f0-9]{40}$/i;
 const STATIC_LOOKUP_FILES = new Set(["index.html", "lookup.js", "settlements.js", "classifier.js", "registry.js"]);
@@ -241,7 +242,7 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
     `<link rel="canonical" href="${esc(canonicalUrl)}" />`,
   ].join("\n  ");
 
-  let html = baseHtml
+  let html = stripShareTags(baseHtml)
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/i, `<meta name="description" content="${esc(description)}" />\n  ${metaTags}`)
     .replace(/<body class="lookup-page">/i, `<body class="lookup-page" data-lookup-address="${esc(payTo)}">`)
