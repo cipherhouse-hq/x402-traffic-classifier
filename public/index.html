@@ -411,6 +411,7 @@
         <div class="method-block">
           <h3>Operator-test bucket (checked first)</h3>
           <p>Before human, agent, or script scoring, payers whose public Base USDC funding traces to the seller's operator (funded by payTo, sharing a non-CEX funder with payTo, or single-seller with a shared first-hop funder) land in operator test. Scoped on public RPC to qualifying sellers with &ge; 5 distinct payers.</p>
+          <p>The same common-funder and circular-flow checks also split a seller's own or test traffic from third-party sales, which helps when reconciling revenue.</p>
         </div>
         <div class="method-block">
           <h3>Dependent-call proxy and timing/amount variance</h3>
