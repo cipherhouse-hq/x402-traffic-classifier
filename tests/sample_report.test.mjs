@@ -97,7 +97,8 @@ test("share tags: one set per page, production host only, none on paid reports",
   const sampleHtml = await (await sample({request:new Request("https://"+host+"/report/sample/"),env:{ASSETS:assets},waitUntil(){}})).text();
   assert.equal(count(sampleHtml, tags), 13);
   assert.match(sampleHtml, /<link rel="canonical" href="https:\/\/x402\.ratingplay\.cc\/report\/sample\/" \/>/);
-  assert.match(sampleHtml, /property="og:image" content="https:\/\/x402\.ratingplay\.cc\/og\.png"/);
+  assert.match(sampleHtml, /property="og:image" content="https:\/\/x402\.ratingplay\.cc\/report\/sample\/og\.png"/);
+  assert.match(sampleHtml, /name="twitter:image" content="https:\/\/x402\.ratingplay\.cc\/report\/sample\/og\.png"/);
   assert.doesNotMatch(sampleHtml.match(tags).join(""), /pages\.dev|\/lookup\//);
   const {renderStatement} = await import("../functions/report.js");
   const paid = await (await renderStatement({ASSETS:assets}, new URL("https://"+PROD_HOST+"/report"), report, {})).text();

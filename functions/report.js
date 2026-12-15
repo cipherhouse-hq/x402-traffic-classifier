@@ -196,9 +196,9 @@ export async function onRequestGet({request,env}) {
 }
 
 const SAMPLE_URL = "https://x402.ratingplay.cc/report/sample/";
-const SAMPLE_IMAGE = "https://x402.ratingplay.cc/og.png";
+const SAMPLE_IMAGE = "https://x402.ratingplay.cc/report/sample/og.png";
 const SAMPLE_TITLE = "Sample x402 seller report — CipherHouse";
-const SAMPLE_DESCRIPTION = "A sample seller report for one Base x402 payTo address: daily payment mix by payer class, funding sources, method notes and a daily appendix. Check your own payTo for free.";
+const SAMPLE_DESCRIPTION = "Sample report for one Base x402 payTo address: daily payment mix by payer class, funding sources and method notes. Check yours free.";
 const SAMPLE_TAGS = [
   `<meta name="description" content="${SAMPLE_DESCRIPTION}" />`,
   `<meta property="og:type" content="website" />`,
