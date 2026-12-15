@@ -85,3 +85,25 @@ test("sample form tags only valid lookup landings without a second submit event"
     delete globalThis.window;
   }
 });
+
+test("share tags: one set per page, production host only, none on paid reports", async t => {
+  t.mock.method(globalThis,"fetch",async()=>Response.json({sellers:[]}));
+  const count = (html, re) => (html.match(re) || []).length;
+  const tags = /<meta (?:property="og:|name="twitter:)[^>]*\/>|<link rel="canonical"[^>]*\/>|<meta name="description"[^>]*\/>/g;
+  const host = "preview-og.cipherhouse-x402-classifier.pages.dev";
+  const page = read("lookup/index.html");
+  assert.equal(count(page, tags), 13);
+  assert.match(page, /<link rel="canonical" href="https:\/\/x402\.ratingplay\.cc\/lookup\/" \/>/);
+  const sampleHtml = await (await sample({request:new Request("https://"+host+"/report/sample/"),env:{ASSETS:assets},waitUntil(){}})).text();
+  assert.equal(count(sampleHtml, tags), 13);
+  assert.match(sampleHtml, /<link rel="canonical" href="https:\/\/x402\.ratingplay\.cc\/report\/sample\/" \/>/);
+  assert.match(sampleHtml, /property="og:image" content="https:\/\/x402\.ratingplay\.cc\/og\.png"/);
+  assert.doesNotMatch(sampleHtml.match(tags).join(""), /pages\.dev|\/lookup\//);
+  const {renderStatement} = await import("../functions/report.js");
+  const paid = await (await renderStatement({ASSETS:assets}, new URL("https://"+PROD_HOST+"/report"), report, {})).text();
+  assert.equal(count(paid, tags), 0);
+  const dyn = await (await lookup({request:new Request("https://"+PROD_HOST+"/lookup/"+address+"/"),env:{ASSETS:assets},params:{path:[address]},waitUntil(){}})).text();
+  assert.equal(count(dyn, /property="og:url"/g), 1);
+  assert.equal(count(dyn, /rel="canonical"/g), 1);
+  assert.match(dyn, new RegExp(`rel="canonical" href="https://x402\\.ratingplay\\.cc/lookup/${address}/"`));
+});

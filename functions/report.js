@@ -1,6 +1,7 @@
 import {formatShareRoundHalfUp} from "../public/share-percent.js";
 import { reportStore } from "../src/stores.mjs";
 import { isProdHost } from "./_middleware.js";
+import { stripShareTags } from "../src/share-tags.mjs";
 import { validReport, preview } from "../src/report-offer.mjs";
 import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
 
@@ -194,9 +195,29 @@ export async function onRequestGet({request,env}) {
   return renderStatement(env,url,report,headers);
 }
 
+const SAMPLE_URL = "https://x402.ratingplay.cc/report/sample/";
+const SAMPLE_IMAGE = "https://x402.ratingplay.cc/og.png";
+const SAMPLE_TITLE = "Sample x402 seller report — CipherHouse";
+const SAMPLE_DESCRIPTION = "A sample seller report for one Base x402 payTo address: daily payment mix by payer class, funding sources, method notes and a daily appendix. Check your own payTo for free.";
+const SAMPLE_TAGS = [
+  `<meta name="description" content="${SAMPLE_DESCRIPTION}" />`,
+  `<meta property="og:type" content="website" />`,
+  `<meta property="og:url" content="${SAMPLE_URL}" />`,
+  `<meta property="og:title" content="${SAMPLE_TITLE}" />`,
+  `<meta property="og:description" content="${SAMPLE_DESCRIPTION}" />`,
+  `<meta property="og:image" content="${SAMPLE_IMAGE}" />`,
+  `<meta property="og:image:width" content="1200" />`,
+  `<meta property="og:image:height" content="630" />`,
+  `<meta name="twitter:card" content="summary_large_image" />`,
+  `<meta name="twitter:title" content="${SAMPLE_TITLE}" />`,
+  `<meta name="twitter:description" content="${SAMPLE_DESCRIPTION}" />`,
+  `<meta name="twitter:image" content="${SAMPLE_IMAGE}" />`,
+  `<link rel="canonical" href="${SAMPLE_URL}" />`,
+].join("\n  ");
+
 export async function renderStatement(env,url,report,headers,sample = false) {
   const base = await env.ASSETS.fetch(new Request(new URL("/lookup/index.html",url)));
-  const shell = (await base.text()).split("<main")[0].replace(/<title>.*?<\/title>/,`<title>${sample ? "Sample" : "Seller"} report | CipherHouse</title>`)
-    .replace(/<meta name="description".*?\/>/,"").replace('class="lookup-page"','class="report-page"');
+  const shell = stripShareTags((await base.text()).split("<main")[0]).replace(/<title>.*?<\/title>/,`<title>${sample ? "Sample" : "Seller"} report | CipherHouse</title>`)
+    .replace(/<meta name="description".*?\/>/,() => sample ? SAMPLE_TAGS : "").replace('class="lookup-page"','class="report-page"');
   return new Response(shell + statement(report.pay_to,report,sample), {headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
 }
