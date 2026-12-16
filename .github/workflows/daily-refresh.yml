@@ -70,6 +70,12 @@ jobs:
             --window-seconds "$WS" \
             --cache-file .cache/window_cache.json
 
+      # Site-wide share card from the data just built. Never fails the refresh:
+      # on a render error the previous og.png stays and a warning is logged.
+      - name: Render site share card (public/og.png)
+        continue-on-error: true
+        run: python -m src.site_og || echo "::warning::og.png render step failed; keeping the previous card."
+
       - name: Run Python unit tests
         run: python -m unittest discover -s tests -v
 
@@ -78,7 +84,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/seller_reports.json public/data/dashboard.json public/data/payers.json public/data/sellers.json public/data/monthly_history.json data/monthly_history.json public/index.html public/sellers/index.html public/sellers/og.png public/seller public/badge public/weekly
+          git add data/seller_reports.json public/data/dashboard.json public/data/payers.json public/data/sellers.json public/data/monthly_history.json data/monthly_history.json public/index.html public/og.png public/sellers/index.html public/sellers/og.png public/seller public/badge public/weekly
           if git diff --cached --quiet; then
             echo "No dataset changes to commit."
             exit 0
