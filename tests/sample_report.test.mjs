@@ -107,4 +107,22 @@ test("share tags: one set per page, production host only, none on paid reports",
   assert.equal(count(dyn, /property="og:url"/g), 1);
   assert.equal(count(dyn, /rel="canonical"/g), 1);
   assert.match(dyn, new RegExp(`rel="canonical" href="https://x402\\.ratingplay\\.cc/lookup/${address}/"`));
+
+  const jsonLdBlocks = html => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+  assert.equal(jsonLdBlocks(paid).length, 0);
+  for (const [html, expectedType, expectedUrl] of [
+    [read("sellers/index.html"), "Dataset", "https://x402.ratingplay.cc/sellers/"],
+    [page, "WebApplication", "https://x402.ratingplay.cc/lookup/"],
+    [sampleHtml, "Report", "https://x402.ratingplay.cc/report/sample/"],
+    [dyn, "WebApplication", `https://x402.ratingplay.cc/lookup/${address}/`],
+  ]) {
+    const blocks = jsonLdBlocks(html);
+    assert.equal(blocks.length, 1);
+    assert.equal(blocks[0]["@context"], "https://schema.org");
+    const node = blocks[0]["@graph"].find(n => n["@type"] === expectedType);
+    assert.equal(node.url, expectedUrl);
+  }
+  const sellersHtml = read("sellers/index.html");
+  assert.match(sellersHtml, /<meta property="og:url" content="https:\/\/x402\.ratingplay\.cc\/sellers\/" \/>/);
+  assert.match(sellersHtml, /<link rel="canonical" href="https:\/\/x402\.ratingplay\.cc\/sellers\/" \/>/);
 });

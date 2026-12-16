@@ -6,7 +6,7 @@ import {offer, validReport} from "../../src/report-offer.mjs";
 import {scanKey} from "../../src/report-scan.mjs";
 import { isPreviewHost } from "../_middleware.js";
 import { renderNoDataLookupOgPng } from "./og-card.js";
-import { stripShareTags } from "../../src/share-tags.mjs";
+import { stripShareTags, stripJsonLd } from "../../src/share-tags.mjs";
 
 const ADDRESS_RE = /^0x[a-f0-9]{40}$/i;
 const STATIC_LOOKUP_FILES = new Set(["index.html", "lookup.js", "settlements.js", "classifier.js", "registry.js"]);
@@ -242,9 +242,40 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
     `<link rel="canonical" href="${esc(canonicalUrl)}" />`,
   ].join("\n  ");
 
-  let html = stripShareTags(baseHtml)
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://x402.ratingplay.cc/#organization",
+        "name": "CipherHouse",
+        "url": "https://cipherhouse-hq.github.io/",
+        "email": "cipherhouse@ratingplay.cc",
+        "sameAs": [
+          "https://github.com/cipherhouse-hq",
+          "https://x.com/cipher__house",
+        ],
+      },
+      {
+        "@type": "WebApplication",
+        "@id": `${canonicalUrl}#webapp`,
+        "name": title,
+        "description": description,
+        "url": canonicalUrl,
+        "applicationCategory": "AnalyticsApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "isAccessibleForFree": true,
+        "creator": {
+          "@id": "https://x402.ratingplay.cc/#organization",
+        },
+      },
+    ],
+  }).replace(/<\//g, "<\\/");
+
+  let html = stripJsonLd(stripShareTags(baseHtml))
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*"\s*\/>/i, `<meta name="description" content="${esc(description)}" />\n  ${metaTags}`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/>/i, `<meta name="description" content="${esc(description)}" />\n  ${metaTags}\n  <script type="application/ld+json">${jsonLd}</script>`)
     .replace(/<body class="lookup-page">/i, `<body class="lookup-page" data-lookup-address="${esc(payTo)}">`)
     .replace(/(<input\b[^>]*\bid="addressInput"[^>]*)(>)/i, `$1 value="${esc(payTo)}"$2`);
 

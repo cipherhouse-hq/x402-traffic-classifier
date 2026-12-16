@@ -2,3 +2,7 @@
 export function stripShareTags(html) {
   return html.replace(/\s*<meta (?:property="og:|name="twitter:)[^>]*\/>|\s*<link rel="canonical"[^>]*\/>/g, "");
 }
+
+export function stripJsonLd(html) {
+  return html.replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "");
+}

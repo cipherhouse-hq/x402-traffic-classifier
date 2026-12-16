@@ -1,7 +1,7 @@
 import {formatShareRoundHalfUp} from "../public/share-percent.js";
 import { reportStore } from "../src/stores.mjs";
 import { isProdHost } from "./_middleware.js";
-import { stripShareTags } from "../src/share-tags.mjs";
+import { stripShareTags, stripJsonLd } from "../src/share-tags.mjs";
 import { validReport, preview } from "../src/report-offer.mjs";
 import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
 
@@ -213,11 +213,39 @@ const SAMPLE_TAGS = [
   `<meta name="twitter:description" content="${SAMPLE_DESCRIPTION}" />`,
   `<meta name="twitter:image" content="${SAMPLE_IMAGE}" />`,
   `<link rel="canonical" href="${SAMPLE_URL}" />`,
+  `<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://x402.ratingplay.cc/#organization",
+        "name": "CipherHouse",
+        "url": "https://cipherhouse-hq.github.io/",
+        "email": "cipherhouse@ratingplay.cc",
+        "sameAs": [
+          "https://github.com/cipherhouse-hq",
+          "https://x.com/cipher__house",
+        ],
+      },
+      {
+        "@type": "Report",
+        "@id": `${SAMPLE_URL}#report`,
+        "name": SAMPLE_TITLE,
+        "description": SAMPLE_DESCRIPTION,
+        "url": SAMPLE_URL,
+        "image": SAMPLE_IMAGE,
+        "isAccessibleForFree": true,
+        "creator": {
+          "@id": "https://x402.ratingplay.cc/#organization",
+        },
+      },
+    ],
+  })}</script>`,
 ].join("\n  ");
 
 export async function renderStatement(env,url,report,headers,sample = false) {
   const base = await env.ASSETS.fetch(new Request(new URL("/lookup/index.html",url)));
-  const shell = stripShareTags((await base.text()).split("<main")[0]).replace(/<title>.*?<\/title>/,`<title>${sample ? "Sample" : "Seller"} report | CipherHouse</title>`)
+  const shell = stripJsonLd(stripShareTags((await base.text()).split("<main")[0])).replace(/<title>.*?<\/title>/,`<title>${sample ? "Sample" : "Seller"} report | CipherHouse</title>`)
     .replace(/<meta name="description".*?\/>/,() => sample ? SAMPLE_TAGS : "").replace('class="lookup-page"','class="report-page"');
   return new Response(shell + statement(report.pay_to,report,sample), {headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
 }
