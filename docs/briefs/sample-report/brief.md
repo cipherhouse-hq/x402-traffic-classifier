@@ -2,7 +2,7 @@
 
 Base sellers can inspect a real statement before deciding whether to spend 1 USDC. Reuse the paid report, type, colors and charts. Clearly distinguish the sampled block window from a live scan. Keep only aggregate fields and the recipient address.
 
-Frozen from fec5c007, public/data/sellers.json rank 6 and the matching data/seller_reports.json entry. First and last are Unix seconds from first_seen and last_seen. Ranks 1–4 exceed 300 payers and rank 5 spans five UTC dates. Rank 6 passes both seven-day payment checks.
+Built by scripts/build_sample_report.py from public/data/sellers.json and data/seller_reports.json of one refresh (currently 2026-12-16T09:04Z, rank 7). First and last are Unix seconds from first_seen and last_seen. The 12-12 snapshot labelled its 24 classified payers agent; on 12-14 their 2026-11-14 payments to a second payTo left the rolling 30-day window and Method v2 scores them script. Rebuild the sample and og.png whenever tests/sample_report.test.mjs reports a class mismatch.
 
 Check the report at 1440 and 390, including table scrolling, copy, snapshot dates, and the form. Measure sample views and successful tagged lookup landings separately from paid report views. Preview only pending dated owner approval.
 

@@ -144,7 +144,7 @@ export function statement(address, report, sample = false) {
   return `<main class="statement">
   <style>@page { @top-left {content: "${address}    /    ${label}";font:9pt monospace;color:#171714} }</style>
   <div class="line"><h1>${sample ? "Sample report, snapshot " + generated.slice(0,10) : "Seller report"}</h1><button id="print">Print report</button></div>
-  ${sample ? `<p>Seller #${report.rank} ranked highest among eligible addresses in this sample. The first four had over 300 payers each. The fifth had only five days of data.</p>` : ""}
+  ${sample ? `<p>Seller #${report.rank} by distinct payers in the 30-day sample on the snapshot date.</p>` : ""}
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
   <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `${report.coverage}% of Base blocks sampled. Observed` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}<button class="print-link">Print report</button></div>

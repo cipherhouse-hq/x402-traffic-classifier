@@ -8,6 +8,8 @@ import {onRequest as lookup} from "../functions/lookup/[[path]].js";
 import {statement} from "../functions/report.js";
 import {PROD_HOST} from "../functions/_middleware.js";
 import report from "../src/sample-report.json" with {type:"json"};
+import sellers from "../public/data/sellers.json" with {type:"json"};
+import sellerReports from "../data/seller_reports.json" with {type:"json"};
 import {reportRows, trendReady} from "../public/live-report.js";
 
 const read = path => readFileSync("public/" + path, "utf8");
@@ -20,7 +22,7 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   const html = await (await sample({request:new Request("https://localhost/report/sample/"),env:{ASSETS:assets},waitUntil(){}})).text();
   const sections = body => body.split('<p class="answer">')[1].split("</section>").slice(0,4);
   assert.deepEqual(sections(html),sections(statement(address,report)));
-  assert.match(html,/Sample report, snapshot 2026-12-12/);
+  assert.match(html,/Sample report, snapshot 2026-12-16/);
   assert.match(html,/2026-11-20 03:06:25 to 2026-12-07 06:08:18 UTC/);
   assert.match(html,/444 payments from 120 payers/);
   assert.match(html,/Method v2.0.0/);
@@ -125,4 +127,22 @@ test("share tags: one set per page, production host only, none on paid reports",
   const sellersHtml = read("sellers/index.html");
   assert.match(sellersHtml, /<meta property="og:url" content="https:\/\/x402\.ratingplay\.cc\/sellers\/" \/>/);
   assert.match(sellersHtml, /<link rel="canonical" href="https:\/\/x402\.ratingplay\.cc\/sellers\/" \/>/);
+});
+
+test("sample snapshot uses the same classes as the published sellers.json row for its payTo", async () => {
+  const row = sellers.sellers.find(s => s.pay_to === address);
+  assert.ok(row, "sample payTo is no longer listed in public/data/sellers.json");
+  const seen = counts => Object.keys(counts).filter(k => counts[k] > 0).sort();
+  // A rolling 30-day window can flip a payer's class without a method change (Dec 2026:
+  // 24 payers went agent -> script). Rebuild with scripts/build_sample_report.py when this fails.
+  assert.deepEqual(seen(report.payer_counts), seen(row.payer_counts));
+  assert.equal(report.version, sellers.meta.heuristic_version);
+  if (Date.parse(sellers.meta.generated_at) === report.generated) {
+    assert.deepEqual(report.payer_counts, row.payer_counts);
+    assert.deepEqual(report.daily, sellerReports.reports[address].daily);
+  }
+  const html = statement(address, report);
+  const lead = Object.entries(row.payer_counts).filter(([k]) => k !== "insufficient_data").sort((a,b)=>b[1]-a[1])[0][0];
+  const subject = {human:"Human-like payers",agent:"Agents",script:"Scripts",operator_test:"Operator tests"}[lead];
+  assert.match(html, new RegExp('<p class="answer">' + subject + ' made '));
 });
