@@ -82,8 +82,29 @@ class SiteOgCardTest(unittest.TestCase):
                     self.assertNotIn(name, text)
 
     def test_font_sizes(self):
-        self.assertTrue(60 <= site_og.HEADLINE_PX <= 68)
-        self.assertGreaterEqual(site_og.BODY_PX, 32)
+        sizes = self.meta["spec"]["font_px"]
+        self.assertTrue(56 <= sizes["headline"] <= 68, sizes)
+        self.assertGreaterEqual(sizes["body"], 26, sizes)
+        self.assertEqual(len(self.meta["spec"]["headline"]), 2)
+
+    def test_every_element_inside_80px_safe_box(self):
+        safe = site_og.SAFE
+        self.assertEqual(safe, 80)
+        x_max, y_max = site_og.WIDTH - safe, site_og.HEIGHT - safe
+        boxes = []
+        site_og.render(self.meta["input"], boxes)
+        self.assertGreater(len(boxes), 20)
+        for name, (x0, y0, x1, y1) in boxes:
+            self.assertTrue(safe <= x0 and safe <= y0 and x1 <= x_max and y1 <= y_max,
+                            f"{name!r} at {(x0, y0, x1, y1)} leaves the {safe}px safe box")
+        # And in the shipped file: nothing but background outside the box.
+        with Image.open(OG) as img:
+            rgb = img.convert("RGB")
+        bg = Image.new("RGB", rgb.size, site_og.PALETTE["bg"])
+        inner = Image.new("L", rgb.size, 255)
+        inner.paste(0, (safe, safe, x_max, y_max))
+        outside = ImageChops.multiply(ImageChops.difference(rgb, bg).convert("L"), inner)
+        self.assertIsNone(outside.getbbox(), "pixels drawn outside the safe box")
 
 
 class SiteOgFailureTest(unittest.TestCase):

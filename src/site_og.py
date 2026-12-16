@@ -25,12 +25,15 @@ from PIL.PngImagePlugin import PngInfo
 ROOT = Path(__file__).resolve().parents[1]
 FONT_PATH = ROOT / "assets" / "fonts" / "InstrumentSans-Variable.ttf"
 META_KEY = "cipherhouse-og"
-SPEC_VERSION = 1
+SPEC_VERSION = 2
 
 WIDTH, HEIGHT = 1200, 630
-MARGIN = 64
-HEADLINE_PX = 64
+SAFE = 80  # designer-approved safe margin on all four sides
+HEADLINE_PX = 60
+HEADLINE_MIN_PX = 56
 BODY_PX = 32
+BODY_MIN_PX = 26
+MIN_CHART_W = 520
 
 PALETTE = {
     "bg": "#141413",
@@ -119,7 +122,7 @@ def card_spec(data: dict[str, Any]) -> dict[str, Any]:
     lead = ranked[0]
     first, last = data["days"][0]["date"], data["days"][-1]["date"]
     window_days = (date.fromisoformat(last) - date.fromisoformat(first)).days + 1
-    return {
+    spec = {
         "lead_class": lead,
         "headline": [SUBJECT[lead], f"made {fmt_pct(data['class_payments'][lead], total)} of payments"],
         "kicker": "Base x402, all sellers",
@@ -134,8 +137,9 @@ def card_spec(data: dict[str, Any]) -> dict[str, Any]:
         "last_day": last,
         "axis": [fmt_day(first), fmt_day(last)],
         "legend": [[k, LEGEND_NAME[k], fmt_pct(data["class_payments"][k], total)] for k in ranked],
-        "font_px": {"headline": HEADLINE_PX, "other_min": BODY_PX},
     }
+    spec["font_px"] = fit_sizes(spec)
+    return spec
 
 
 def spec_strings(spec: dict[str, Any]) -> list[str]:
@@ -171,48 +175,101 @@ def _swatch(draw: ImageDraw.ImageDraw, key: str, box: tuple[int, int, int, int])
         draw.rectangle(box, fill=PALETTE[key])
 
 
-def render(data: dict[str, Any]) -> Image.Image:
+def fit_sizes(spec: dict[str, Any]) -> dict[str, int]:
+    """Largest headline (60..56px) and body (32..26px) sizes that fit the safe box."""
+    probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    inner = WIDTH - 2 * SAFE
+    head = next(
+        (px for px in range(HEADLINE_PX, HEADLINE_MIN_PX - 1, -1)
+         if all(probe.textlength(t, font=_font(px, 600)) <= inner for t in spec["headline"])),
+        None,
+    )
+    if head is None:
+        raise ValueError(f"headline does not fit at {HEADLINE_MIN_PX}px: {spec['headline']!r}")
+    for body in range(BODY_PX, BODY_MIN_PX - 1, -1):
+        f = _font(body, 400)
+        legend_w = round(body * 1.125) + max(
+            probe.textlength(f"{name} {pct}", font=f) for _, name, pct in spec["legend"])
+        stats_w = probe.textlength(" · ".join(f"{n} {w}" for n, w in spec["stats"]), font=_font(body, 600))
+        top_w = probe.textlength(spec["kicker"], font=f) + probe.textlength(spec["brand"], font=f) + 80
+        if inner - legend_w - body >= MIN_CHART_W and stats_w <= inner and top_w <= inner:
+            return {"headline": head, "body": body}
+    raise ValueError("body text does not fit at the minimum size")
+
+
+def render(data: dict[str, Any], boxes: list | None = None) -> Image.Image:
+    """Draw the card. If boxes is a list, every drawn element's (name, bbox) is appended."""
     spec = card_spec(data)
+    sizes = spec["font_px"]
     img = Image.new("RGB", (WIDTH, HEIGHT), PALETTE["bg"])
     draw = ImageDraw.Draw(img)
-    regular = _font(BODY_PX, 400)
-    semibold = _font(BODY_PX, 600)
-    headline = _font(HEADLINE_PX, 600)
-    right = WIDTH - MARGIN
+    body = sizes["body"]
+    regular = _font(body, 400)
+    semibold = _font(body, 600)
+    headline = _font(sizes["headline"], 600)
+    left, right, top, bottom = SAFE, WIDTH - SAFE, SAFE, HEIGHT - SAFE
+    rec = boxes if boxes is not None else []
+
+    def text(xy, s, font, fill, anchor="ls"):
+        draw.text(xy, s, font=font, fill=fill, anchor=anchor)
+        rec.append((s, draw.textbbox(xy, s, font=font, anchor=anchor)))
+
+    def rect(name, box, key=None, fill=None):
+        if key:
+            _swatch(draw, key, box)
+        else:
+            draw.rectangle(box, fill=fill)
+        rec.append((name, tuple(box)))
+
+    # Body-text vertical metrics from the font: cap height and descender at this size.
+    cap = -draw.textbbox((0, 0), "H", font=regular, anchor="ls")[1]
+    desc = draw.textbbox((0, 0), "gpy", font=regular, anchor="ls")[3]
+    h_cap = -draw.textbbox((0, 0), "H", font=headline, anchor="ls")[1]
+    h_desc = draw.textbbox((0, 0), "gpy", font=headline, anchor="ls")[3]
 
     # Top row: what this is on the left, the mark on the right.
-    draw.text((MARGIN, 64), spec["kicker"], font=regular, fill=PALETTE["ink_muted"], anchor="ls")
-    brand_w = draw.textlength(spec["brand"], font=regular)
-    bx = right - brand_w
-    draw.text((bx, 64), spec["brand"], font=regular, fill=PALETTE["ink_muted"], anchor="ls")
-    sq, gap, mx = 10, 3, int(bx - 14 - 23)
-    my = 64 - 23
+    row1 = top + cap + 2
+    text((left, row1), spec["kicker"], regular, PALETTE["ink_muted"])
+    bx = right - draw.textlength(spec["brand"], font=regular)
+    text((bx, row1), spec["brand"], regular, PALETTE["ink_muted"])
+    sq, gap = round(body * 0.31), 3
+    mx, my = int(bx - 14 - (2 * sq + gap)), row1 - (2 * sq + gap)
     for (dx, dy), color in zip(
         [(0, 0), (sq + gap, 0), (0, sq + gap), (sq + gap, sq + gap)],
         [PALETTE["script"], PALETTE["agent"], PALETTE["human"], PALETTE["insuff_stripe"]],
     ):
-        draw.rectangle([mx + dx, my + dy, mx + dx + sq - 1, my + dy + sq - 1], fill=color)
+        rect("mark", [mx + dx, my + dy, mx + dx + sq - 1, my + dy + sq - 1], fill=color)
 
     # Headline: the overall finding, as an estimate.
+    pitch = round(sizes["headline"] * 1.1)
+    h1 = row1 + desc + 30 + h_cap
     for i, line in enumerate(spec["headline"]):
-        if draw.textlength(line, font=headline) > right - MARGIN:
-            raise ValueError(f"headline line too wide: {line!r}")
-        draw.text((MARGIN, 152 + i * 70), line, font=headline, fill=PALETTE["ink"], anchor="ls")
+        text((left, h1 + i * pitch), line, headline, PALETTE["ink"])
 
     # Stats: numbers in ink, units muted.
-    x = MARGIN
+    stats_y = h1 + pitch + h_desc + 14 + cap
+    x = left
     for i, (num, word) in enumerate(spec["stats"]):
         if i:
-            draw.text((x + 6, 278), "·", font=regular, fill=PALETTE["ink_muted"], anchor="ls")
+            text((x + 6, stats_y), "·", regular, PALETTE["ink_muted"])
             x += 6 + draw.textlength("·", font=regular) + 6
-        draw.text((x, 278), num, font=semibold, fill=PALETTE["ink"], anchor="ls")
+        text((x, stats_y), num, semibold, PALETTE["ink"])
         x += draw.textlength(num + " ", font=semibold)
-        draw.text((x, 278), word, font=regular, fill=PALETTE["ink_muted"], anchor="ls")
+        text((x, stats_y), word, regular, PALETTE["ink_muted"])
         x += draw.textlength(word, font=regular)
 
-    # Chart: daily payment mix, 100% stacked, legend order bottom-up.
+    # Legend column on the right, chart takes the rest of the width.
     order = [k for k, _, _ in spec["legend"]]
-    c_left, c_right, c_top, c_bottom = MARGIN, 744, 322, 520
+    sw = round(body * 0.7)
+    legend_w = round(body * 1.125) + max(
+        draw.textlength(f"{name} {pct}", font=regular) for _, name, pct in spec["legend"])
+    lx = round(right - legend_w)
+    c_left, c_right = left, lx - body
+    c_top = stats_y + desc + 28
+    axis_y = bottom - desc
+    c_bottom = axis_y - cap - 14
+
+    # Chart: daily payment mix, 100% stacked, legend order bottom-up.
     n = len(data["days"])
     slot = (c_right - c_left) / n
     for i, day in enumerate(data["days"]):
@@ -225,26 +282,25 @@ def render(data: dict[str, Any]) -> Image.Image:
             acc += day[k]
             y = c_bottom - round((c_bottom - c_top) * acc / day["total"])
             if y < y_prev:
-                _swatch(draw, k, (x0, y, x1, y_prev - (0 if y_prev == c_bottom else 1)))
+                rect(f"bar {day['date']} {k}", (x0, y, x1, y_prev - (0 if y_prev == c_bottom else 1)), key=k)
             y_prev = y
     draw.line([(c_left, c_bottom + 1), (c_right, c_bottom + 1)], fill=PALETTE["hairline_strong"], width=2)
+    rec.append(("baseline", (c_left, c_bottom, c_right, c_bottom + 2)))
 
     a_first, a_last = spec["axis"]
-    draw.text((c_left, 566), a_first, font=regular, fill=PALETTE["ink_muted"], anchor="ls")
-    draw.text((c_right, 566), a_last, font=regular, fill=PALETTE["ink_muted"], anchor="rs")
+    text((c_left, axis_y), a_first, regular, PALETTE["ink_muted"])
+    text((c_right, axis_y), a_last, regular, PALETTE["ink_muted"], anchor="rs")
 
-    # Legend with each class's share of all payments.
-    lx = 780
-    pitch = (c_bottom - c_top) / len(order)
+    # Legend with each class's share of all payments, spread from chart top to the axis row.
+    first_base, last_base = c_top + cap, axis_y
+    step = (last_base - first_base) / max(1, len(order) - 1)
     for i, (key, name, pct) in enumerate(spec["legend"]):
-        base = round(c_top + pitch * (i + 0.5) + 11)
-        _swatch(draw, key, (lx, base - 22, lx + 21, base - 1))
+        base = round(first_base + step * i)
+        rect(f"swatch {key}", (lx, base - sw, lx + sw - 1, base - 1), key=key)
         color = PALETTE["script"] if key == spec["lead_class"] else PALETTE["ink"]
-        draw.text((lx + 36, base), name, font=regular, fill=color, anchor="ls")
-        nx = lx + 36 + draw.textlength(name + " ", font=regular)
-        draw.text((nx, base), pct, font=regular, fill=PALETTE["ink_muted"], anchor="ls")
-        if nx + draw.textlength(pct, font=regular) > WIDTH - MARGIN:
-            raise ValueError(f"legend row too wide: {name} {pct}")
+        tx = lx + round(body * 1.125)
+        text((tx, base), name, regular, color)
+        text((tx + draw.textlength(name + " ", font=regular), base), pct, regular, PALETTE["ink_muted"])
     return img
 
 
