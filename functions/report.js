@@ -33,8 +33,9 @@ export function classTrend(rows, key) {
 }
 
 function finding(rows, report) {
-  const subjects = {human:"Human-like payers",agent:"Agents",script:"Scripts",
-    operator_test:"Operator tests",insufficient_data:"Payers with insufficient data"};
+  // Labels are estimates, so every behaviour class reads "<Class>-like payers", matching og.png.
+  const subjects = {human:"Human-like payers",agent:"Agent-like payers",script:"Script-like payers",
+    operator_test:"Operator-test-like payers",insufficient_data:"Payers with insufficient data"};
   const [key,count] = classes.map(([k])=>[k,sum(rows.map(r=>r[k]))]).sort((a,b)=>b[1]-a[1])[0];
   const days = Math.max(1,Math.round((report.last-report.first)/86400));
   const human = report.payer_counts.human;
@@ -49,8 +50,8 @@ function edgeLabels(rows) {
   const seen = classes.filter(([key])=>rows.some(row=>positive(row[key])));
   const absent = classes.filter(c=>!seen.includes(c));
   const swatch = (key,color) => `<i class="${key}" style="background-color:var(--${color})"></i>`;
-  const missing = absent.length ? `<div class="not-seen">Not seen: ${absent.map(([key,name,color])=>
-    `<span>${swatch(key,color)}${name}</span>`).join(", ")}</div>` : "";
+  const missing = absent.length ? `<div class="not-seen">Not seen: ${absent.map(([key,name,color],i)=>
+    `<span>${swatch(key,color)}${name}${i < absent.length-1 ? "," : ""}</span>`).join(" ")}</div>` : "";
 
   let top = 0;
   const bands = seen.map(([key,name,color]) => {

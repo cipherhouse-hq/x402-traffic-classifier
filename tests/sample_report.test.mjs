@@ -26,6 +26,7 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   assert.match(html,/2026-11-20 03:06:25 to 2026-12-07 06:08:18 UTC/);
   assert.match(html,/444 payments from 120 payers/);
   assert.match(html,/Method v2.0.0/);
+  assert.match(html,/<p class="answer">Script-like payers made 78\.4% of payments over these 17 days/);
   assert.match(html,/data-lookup-entry="sample"/);
   assert.doesNotMatch(html,/Full live scan of|top_payer|Why this label|payersTableBody/);
   assert.deepEqual([...new Set(html.match(/0x[a-f0-9]{40}/gi))],[address]);
@@ -143,6 +144,6 @@ test("sample snapshot uses the same classes as the published sellers.json row fo
   }
   const html = statement(address, report);
   const lead = Object.entries(row.payer_counts).filter(([k]) => k !== "insufficient_data").sort((a,b)=>b[1]-a[1])[0][0];
-  const subject = {human:"Human-like payers",agent:"Agents",script:"Scripts",operator_test:"Operator tests"}[lead];
+  const subject = {human:"Human",agent:"Agent",script:"Script",operator_test:"Operator-test"}[lead] + "-like payers";
   assert.match(html, new RegExp('<p class="answer">' + subject + ' made '));
 });

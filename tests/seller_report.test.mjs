@@ -278,6 +278,9 @@ test("unseen classes share a muted list in class order, distinct from earlier-on
   assert.equal(seen.replace(/<[^>]+>/g,""),"AgentInsufficient data");
   const absent = html.split('class="not-seen">')[1].split('</div>')[0];
   assert.equal(absent.replace(/<[^>]+>/g,""),"Not seen: Human, Script, Operator test");
+  // Commas sit inside each item, so no separator text lands between a swatch and the previous name.
+  assert.doesNotMatch(absent,/<\/span>,/);
+  assert.equal((absent.match(/<\/span> <span>/g)||[]).length,2);
   assert.equal(absent.match(/<i class=/g).length,3);
 });
 
@@ -312,7 +315,7 @@ test("headline compares the dominant payment class while human share counts paye
     {script:i<7?10:8,human:i<7?0:2,agent:0,operator_test:0,insufficient_data:0}]));
   const html = statement(address,{...r,daily,payer_counts:{human:1,script:3},
     funding_payers:{other:2,not_traced:2},funding:{...r.funding,other:210,not_traced:90}});
-  assert.match(html,/Scripts made 84.7% of payments over these 30 days, going from 100% in the first week to 80% in the last week. 25% of payers looked human/);
+  assert.match(html,/Script-like payers made 84.7% of payments over these 30 days, going from 100% in the first week to 80% in the last week. 25% of payers looked human/);
   assert.match(html,/Funding traced for 2 of 4 payers, covering 70% of payments/);
   const labels = html.split('class="labels">')[1].split('</div>')[0];
   assert.equal(labels.match(/<path data-class=/g).length,2);
