@@ -54,6 +54,9 @@
 .fund {display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
 .statement .fund thead th {padding-top:0}
 .strip {display:flex;height:20px}
+.statement section p.fund-caption {margin:8px 0 0;font-size:var(--t-xs);color:var(--ink-muted);max-width:60ch}
+.statement tr.zero th,.statement tr.zero td {color:var(--ink-muted)}
+.statement tr.zero i {opacity:.4}
 .statement table {border-collapse:collapse;width:100%;font-size:var(--t-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
 .statement :is(th,td) {font-weight:400;text-align:right;padding:5px 8px;border-bottom:1px solid var(--hairline)}
 .statement th:first-child {text-align:left;padding-left:0}

@@ -111,16 +111,35 @@ function charts(rows) {
   <div class="ticks">${ticks}</div></div></div></section>`;
 }
 
+// One generated line under the funding bar. "Other" makes no claim about the seller: the trace is
+// 1 hop, so it only says no exchange or bridge link was seen.
+export function fundingCaption(fund, total) {
+  if (!total) return "";
+  const [key,n] = Object.entries(fund).sort((a,b)=>b[1]-a[1])[0];
+  const all = `All ${num(total)} payments`;
+  if (n === total) return {
+    other: `${all} were funded from wallets with no exchange or bridge link; see the <a href="/#methodology">method note</a> on how many hops we trace.`,
+    exchange: `${all} were funded from exchange wallets.`,
+    bridge: `${all} were funded through a bridge.`,
+    seller: `${all} were funded from the seller’s own wallets.`,
+    not_traced: `Funding could not be traced for any of the ${num(total)} payments.`,
+  }[key] || "";
+  const name = Object.fromEntries(funding.map(([k,label])=>[k,label]))[key];
+  return `Largest source: ${name}, ${pct(n,total)} of payments.`;
+}
+
 function fundingSection(report, total) {
   const payers = sum(Object.values(report.funding_payers));
   const traced = payers - (report.funding_payers.not_traced || 0);
   const coverage = `Funding traced for ${num(traced)} of ${num(payers)} payers, covering ${pct(total-report.funding.not_traced,total)} of payments.`;
   const low = 2*(total-report.funding.not_traced) < total;
   const sources = funding.map(([key,name,color]) => ({key,name,color,n:report.funding[key]})).sort((a,b)=>b.n-a.n);
-  const table = `<table aria-label="Funding sources">${heads(["Source","Payments","Share"])}<tbody>${sources.map(s=>`<tr><th scope="row"><i class="${s.key}" style="background-color:var(--${s.color})"></i>${s.name}</th><td>${num(s.n)}</td><td>${pct(s.n,total)}</td></tr>`).join("")}</tbody></table>`;
+  // Zero rows stay listed, muted, with "–" for the share.
+  const table = `<table aria-label="Funding sources">${heads(["Source","Payments","Share"])}<tbody>${sources.map(s=>`<tr${s.n ? "" : ' class="zero"'}><th scope="row"><i class="${s.key}" style="background-color:var(--${s.color})"></i>${s.name}</th><td>${num(s.n)}</td><td>${s.n ? pct(s.n,total) : "–"}</td></tr>`).join("")}</tbody></table>`;
+  const caption = fundingCaption(report.funding, total);
   const section = `<section class="${low ? "fund-low" : "fund"}"><div><h2>Funding sources</h2>
   <p>${coverage}</p>
-  <div class="strip" role="img" aria-label="Funding shares by payment count">${sources.map(s=>`<div class="${s.key}" style="width:${100*s.n/total}%;background-color:var(--${s.color})"></div>`).join("")}</div></div>
+  <div class="strip" role="img" aria-label="Funding shares by payment count">${sources.map(s=>`<div class="${s.key}" style="width:${100*s.n/total}%;background-color:var(--${s.color})"></div>`).join("")}</div>${caption ? `<p class="fund-caption">${caption}</p>` : ""}</div>
   ${low ? "" : table}</section>`;
   return {section, appendix:low ? `<h3>Funding sources</h3>${table}` : ""};
 }

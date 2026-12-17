@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { verifyReceipt, terms, simulate } from "../src/report-payment.mjs";
 import { track, funnel, source } from "../src/report-metrics.mjs";
 import { offer, validReport } from "../src/report-offer.mjs";
-import { classTrend, statement, onRequestGet } from "../functions/report.js";
+import { classTrend, statement, onRequestGet, fundingCaption } from "../functions/report.js";
 import { onRequestPost } from "../functions/api/seller-report.js";
 import { unavailable, windowLabel } from "../public/live-report.js";
 import { lookupPayToAddress, padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
@@ -263,8 +263,24 @@ test("report shares round half up and omit trailing zeros without changing looku
   assert.equal(formatShareRoundHalfUp(1,1),"100.0%");
   const html = statement(address,{...r,payer_counts:{human:0,agent:1}});
   assert.match(html,/none of the payers looked human/);
-  assert.match(html,/<td>0%<\/td>/);
+  assert.match(html,/<tr class="zero"><th scope="row">[^]*?<\/th><td>0<\/td><td>–<\/td><\/tr>/);
   assert.doesNotMatch(html,/\.0%/);
+});
+
+test("funding: zero rows stay muted with a dash share; one generated caption under the bar",()=>{
+  const fund = (o) => ({exchange:0,bridge:0,seller:0,other:0,not_traced:0,...o});
+  assert.equal(fundingCaption(fund({other:444}),444),
+    'All 444 payments were funded from wallets with no exchange or bridge link; see the <a href="/#methodology">method note</a> on how many hops we trace.');
+  assert.doesNotMatch(fundingCaption(fund({other:444}),444),/seller/);
+  assert.equal(fundingCaption(fund({exchange:1200}),1200),"All 1,200 payments were funded from exchange wallets.");
+  assert.equal(fundingCaption(fund({seller:5}),5),"All 5 payments were funded from the seller’s own wallets.");
+  assert.equal(fundingCaption(fund({other:354,exchange:90}),444),"Largest source: Other, 79.7% of payments.");
+  assert.equal(fundingCaption(fund({}),0),"");
+  const html = statement(address,{...r,payer_counts:{human:0,agent:1}});
+  assert.equal((html.match(/class="fund-caption"/g)||[]).length,1);
+  assert.ok(html.indexOf('class="fund-caption"') > html.indexOf('class="strip"'));
+  for (const row of html.match(/<tr[^>]*><th scope="row"><i class="(exchange|bridge|seller|other|not_traced)"[^]*?<\/tr>/g))
+    assert.equal(/<td>0<\/td>/.test(row), row.startsWith('<tr class="zero">'), row);
 });
 
 test("unseen classes share a muted list in class order, distinct from earlier-only classes",()=>{
