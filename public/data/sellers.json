@@ -1,14 +1,14 @@
 {
   "meta": {
     "brand": "CipherHouse",
-    "generated_at": "2026-12-17T03:55:26+00:00",
+    "generated_at": "2026-12-17T09:06:32+00:00",
     "network": "Base Mainnet",
     "chain_id": 8453,
-    "latest_block": 71443660,
+    "latest_block": 71526407,
     "window_days": 30,
     "start_date": "2026-11-18",
     "end_date": "2026-12-17",
-    "coverage_pct": 1.17,
+    "coverage_pct": 1.16,
     "heuristic_version": "2.0.0",
     "min_payers": 5,
     "top_limit": 25,
@@ -52,29 +52,29 @@
       "payer_counts": {
         "operator_test": 768,
         "human": 1,
-        "agent": 299,
-        "script": 355,
+        "agent": 71,
+        "script": 583,
         "insufficient_data": 187
       },
       "payer_shares": {
         "operator_test": 0.477,
         "human": 0.0006,
-        "agent": 0.1857,
-        "script": 0.2205,
+        "agent": 0.0441,
+        "script": 0.3621,
         "insufficient_data": 0.1161
       },
       "settlement_counts": {
         "operator_test": 25131,
         "human": 3,
-        "agent": 3561,
-        "script": 18685,
+        "agent": 604,
+        "script": 21642,
         "insufficient_data": 213
       },
       "settlement_shares": {
         "operator_test": 0.528,
         "human": 0.0001,
-        "agent": 0.0748,
-        "script": 0.3926,
+        "agent": 0.0127,
+        "script": 0.4547,
         "insufficient_data": 0.0045
       },
       "rank": 1
@@ -217,29 +217,29 @@
       "payer_counts": {
         "operator_test": 0,
         "human": 0,
-        "agent": 284,
-        "script": 307,
+        "agent": 56,
+        "script": 535,
         "insufficient_data": 44
       },
       "payer_shares": {
         "operator_test": 0.0,
         "human": 0.0,
-        "agent": 0.4472,
-        "script": 0.4835,
+        "agent": 0.0882,
+        "script": 0.8425,
         "insufficient_data": 0.0693
       },
       "settlement_counts": {
         "operator_test": 0,
         "human": 0,
-        "agent": 1310,
-        "script": 1827,
+        "agent": 179,
+        "script": 2958,
         "insufficient_data": 44
       },
       "settlement_shares": {
         "operator_test": 0.0,
         "human": 0.0,
-        "agent": 0.4118,
-        "script": 0.5743,
+        "agent": 0.0563,
+        "script": 0.9299,
         "insufficient_data": 0.0138
       },
       "rank": 4
