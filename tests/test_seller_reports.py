@@ -50,7 +50,7 @@ class ReportTests(unittest.TestCase):
              "fresh_unrelated": set(range(21)), "fresh_large": {1}},
             {"large": set(range(501)), "limit": set(range(500)), "fresh_large": set(range(501))},
             {"seller": {"linked"}}, {"seller": {0}}, sample_payers=range(22))
-        self.assertEqual(candidates, {"high", "large", "unrelated"})
+        self.assertEqual(candidates, {"high", "large", "linked", "unrelated"})
 
     def test_snapshot_reconciles_and_contains_only_aggregates(self):
         reports = json.loads(Path("data/seller_reports.json").read_text())

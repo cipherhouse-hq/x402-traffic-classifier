@@ -67,32 +67,26 @@ def report_exchange_candidates(nonces, funded_payers, outgoing, seller_funders, 
 
     Never the payer itself. A funder counts with a high nonce (>= HIGH_NONCE_FUNDER_CUTOFF), or with
     wide fan-out (more than MAX_PAYTO_OUTGOING_RECIPIENTS observed recipients, or more than
-    MAX_UNRELATED_FUNDER_FANOUT funded payers unrelated to the sellers it is linked to) when it is an
-    established wallet (nonce >= MIN_ESTABLISHED_FUNDER_NONCE). A fresh distributor (nonce below that:
-    it moves USDC only by relayed authorizations, like the per-fleet distributors fed by one upstream)
-    never counts on fan-out alone: its wide fan-out is one operator's fleet, not a custodian's users.
+    MAX_UNRELATED_FUNDER_FANOUT funded payers in the sample) when it is an established wallet
+    (nonce >= MIN_ESTABLISHED_FUNDER_NONCE). A fresh distributor (nonce below that: it moves USDC only
+    by relayed authorizations, like a fleet's own per-group wallets fed by one upstream) never counts on
+    fan-out alone: its fan-out is one operator's fleet, not a custodian's users. An established
+    custodial funder counts even when a seller also funds it (the 0x3dd6 shape): the seller link
+    is operator evidence per payer (src.seller_reports.source_type checks it first), not per funder.
 
     Scope: funded payers are counted only inside the current sample (``sample_payers``, by default
-    every payer in ``seller_payers``), the same scope as the related-payer set they are compared
-    with. A cached payer that rolled out of the sample is unknown, not unrelated.
+    every payer in ``seller_payers``). A cached payer that rolled out of the sample is unknown.
+    ``seller_funders`` is kept for call compatibility.
     """
-    linked = defaultdict(set)
-    for seller in seller_payers:
-        for f in set(seller_funders.get(seller, ())) | set(outgoing.get(seller, ())):
-            linked[f].add(seller)
     sample = set().union(*seller_payers.values()) if sample_payers is None else set(sample_payers)
-
     candidates = set()
     for funder, payers in funded_payers.items():
         nonce = nonces.get(funder, 0)
         if nonce >= HIGH_NONCE_FUNDER_CUTOFF:
             candidates.add(funder)
-            continue
-        if nonce < MIN_ESTABLISHED_FUNDER_NONCE:
-            continue
-        related = set().union(*(seller_payers[s] for s in linked[funder]))
-        if (len(outgoing.get(funder, ())) > MAX_PAYTO_OUTGOING_RECIPIENTS or
-                len(unrelated_funded_payers(payers, related, sample)) > MAX_UNRELATED_FUNDER_FANOUT):
+        elif nonce >= MIN_ESTABLISHED_FUNDER_NONCE and (
+                len(outgoing.get(funder, ())) > MAX_PAYTO_OUTGOING_RECIPIENTS or
+                len(set(payers) & sample) > MAX_UNRELATED_FUNDER_FANOUT):
             candidates.add(funder)
     return candidates
 

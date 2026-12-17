@@ -97,10 +97,11 @@ class CandidateRuleTests(unittest.TestCase):
         self.assertEqual(report_exchange_candidates({HOT: 25_092}, {HOT: in_sample | rolled_out}, {}, {}, sp), set())
         self.assertEqual(wide_fanout_funders({HOT: in_sample | rolled_out}, in_sample), set())
 
-    def test_payers_of_linked_sellers_are_related(self):
+    def test_seller_funded_established_funder_still_counts(self):
+        # 0x3dd6 shape: a seller funds it, it funds the seller's payers; still a custodial funder.
         payers = {addr("7", i) for i in range(MAX_UNRELATED_FUNDER_FANOUT + 5)}
-        c = report_exchange_candidates({HOT: 25_092}, {HOT: payers}, {}, {SELLER: {HOT}}, {SELLER: payers})
-        self.assertEqual(c, set())
+        c = report_exchange_candidates({HOT: 25_092}, {HOT: payers}, {SELLER: {HOT}}, {}, {SELLER: payers})
+        self.assertEqual(c, {HOT})
 
 
 class TraceTests(unittest.TestCase):
