@@ -1,0 +1,204 @@
+"""Preview cadence + fleet rules (flag CADENCE_FLEET_RULE, default off)."""
+from __future__ import annotations
+
+import inspect
+import json
+import random
+import unittest
+from collections import Counter
+from pathlib import Path
+
+from src import cadence_fleet as cf
+
+ROOT = Path(__file__).resolve().parent.parent
+SELLER = "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d"
+CUSTODIAL = "0x3dd6f35c88f3ae22feccbde524caf9874aab1af7"
+EXCHANGE = "0x05e3a758fdd29d28435019ac453297ea37b61b62"
+T0 = 1_796_000_000
+
+
+def hourly(n=120, jitter=40, amount=0.02, downtime=(), seed=1, start=T0):
+    rng = random.Random(seed)
+    out, t = [], start
+    for i in range(n):
+        out.append((t, amount))
+        t += 3600 + rng.randint(-jitter, jitter) + (36_000 if i in downtime else 0)
+    return out
+
+
+def wallet(i):
+    return "0x" + f"{i:040x}"
+
+
+def row(addr, cls, payments=10):
+    return {"address": addr, "class": cls, "confidence": 0.5, "payments": payments, "reasons": ["r"], "scores": {}}
+
+
+class TestPairCadence(unittest.TestCase):
+    def test_hourly_with_downtime_passes(self):
+        st = cf.pair_cadence_stats(hourly(downtime=(10, 50, 90)))
+        self.assertTrue(cf.passes_cadence(st), st)
+        self.assertAlmostEqual(st["median_gap_sec"] / 3600, 1.0, places=1)
+
+    def test_sample_window_gaps_fail(self):
+        # What the 1% sample shows for an hourly payer: one payment per window, 12/15/96 h apart.
+        gaps = [12 * 3600, 15 * 3600, 96 * 3600, 12 * 3600, 15 * 3600, 12 * 3600]
+        ev, t = [], T0
+        for g in gaps:
+            ev.append((t, 0.02))
+            t += g
+        self.assertFalse(cf.passes_cadence(cf.pair_cadence_stats(ev)))
+
+    def test_burst_fails(self):
+        self.assertFalse(cf.passes_cadence(cf.pair_cadence_stats([(T0 + 5 * i, 0.02) for i in range(200)])))
+
+    def test_varied_amount_fails(self):
+        ev = [(t, 0.02 if i % 3 else 0.05) for i, (t, _) in enumerate(hourly())]
+        self.assertFalse(cf.passes_cadence(cf.pair_cadence_stats(ev)))
+
+    def test_short_span_fails(self):
+        self.assertFalse(cf.passes_cadence(cf.pair_cadence_stats(hourly(n=60))))  # 2.5 days
+
+    def test_irregular_fails(self):
+        rng = random.Random(3)
+        ev, t = [], T0
+        for _ in range(150):
+            ev.append((t, 0.02))
+            t += rng.randint(600, 14_400)
+        self.assertFalse(cf.passes_cadence(cf.pair_cadence_stats(ev)))
+
+
+class TestFleet(unittest.TestCase):
+    def _stats(self, n):
+        return {(wallet(i), SELLER): cf.pair_cadence_stats(hourly(seed=i, start=T0 + 97 * i)) for i in range(n)}
+
+    def test_custodial_funder_defines_fleet(self):
+        stats = self._stats(25)
+        funders = cf.eligible_fleet_funders({wallet(i): {CUSTODIAL} for i in range(25)}, {CUSTODIAL: "custodial_or_router"})
+        fleets = cf.detect_fleets(stats, funders)
+        self.assertEqual(len(fleets), 25)
+        info = fleets[wallet(0)]
+        self.assertEqual((info["funder"], info["seller"], info["amount_usdc"], info["wallets"]), (CUSTODIAL, SELLER, 0.02, 25))
+
+    def test_below_min_wallets_no_fleet(self):
+        stats = self._stats(cf.FLEET_MIN_WALLETS - 1)
+        funders = {wallet(i): {CUSTODIAL} for i in range(cf.FLEET_MIN_WALLETS - 1)}
+        self.assertEqual(cf.detect_fleets(stats, funders), {})
+
+    def test_exchange_and_facilitator_funders_never_define_fleet(self):
+        pf = {wallet(i): {EXCHANGE} for i in range(25)}
+        self.assertEqual(cf.eligible_fleet_funders(pf, {EXCHANGE: "exchange"}), {})
+        self.assertEqual(cf.eligible_fleet_funders(pf, {}, blocked={EXCHANGE}), {})
+
+    def test_different_schedule_not_in_fleet(self):
+        stats = self._stats(25)
+        two_hourly = [(T0 + 7200 * i, 0.02) for i in range(60)]
+        self.assertTrue(cf.passes_cadence(cf.pair_cadence_stats(two_hourly)))
+        stats[(wallet(99), SELLER)] = cf.pair_cadence_stats(two_hourly)
+        funders = {wallet(i): {CUSTODIAL} for i in list(range(25)) + [99]}
+        fleets = cf.detect_fleets(stats, funders)
+        self.assertNotIn(wallet(99), fleets)
+
+    def test_overlay_moves_agent_only(self):
+        stats = self._stats(25)
+        funders = {wallet(i): {CUSTODIAL} for i in range(25)}
+        fleets = cf.detect_fleets(stats, funders)
+        rows = [row(wallet(0), "agent"), row(wallet(1), "human"), row(wallet(2), "script"),
+                row(wallet(3), "operator_test"), row(wallet(4), "insufficient_data", 2)]
+        out = {r["address"]: r for r in cf.apply_overlay(rows, stats, fleets, {}, enabled=True)}
+        self.assertEqual(out[wallet(0)]["class"], "script")
+        self.assertEqual(out[wallet(1)]["class"], "script")
+        self.assertEqual(out[wallet(2)]["class"], "script")
+        self.assertEqual(out[wallet(3)]["class"], "operator_test")
+        self.assertEqual(out[wallet(4)]["class"], "insufficient_data")
+        self.assertEqual(out[wallet(0)]["cadence_fleet"]["class_before"], "agent")
+        self.assertTrue(out[wallet(0)]["reasons"][0].startswith("Same-funder fleet"))
+
+    def test_cadence_without_fleet_needs_dominant_pair(self):
+        a = wallet(7)
+        stats = {(a, SELLER): cf.pair_cadence_stats(hourly())}
+        rows = [row(a, "agent", payments=10)]
+        minor = cf.apply_overlay(rows, stats, {}, {(a, SELLER): 2}, enabled=True)[0]
+        self.assertEqual(minor["class"], "agent")  # scheduled job inside a multi-seller payer: annotate only
+        self.assertIn("cadence_fleet", minor)
+        major = cf.apply_overlay(rows, stats, {}, {(a, SELLER): 6}, enabled=True)[0]
+        self.assertEqual(major["class"], "script")
+
+    def test_overlay_does_not_mutate_input(self):
+        rows = [row(wallet(0), "agent")]
+        before = json.dumps(rows, sort_keys=True)
+        cf.apply_overlay(rows, self._stats(25), cf.detect_fleets(self._stats(25), {wallet(i): {CUSTODIAL} for i in range(25)}), {}, enabled=True)
+        self.assertEqual(json.dumps(rows, sort_keys=True), before)
+
+
+class TestFlagOffGuard(unittest.TestCase):
+    """The live output must not change unless CADENCE_FLEET_RULE is enabled."""
+
+    def test_flag_default_off(self):
+        self.assertFalse(cf.flag_enabled({}))
+        self.assertFalse(cf.flag_enabled({cf.FLAG_ENV: "0"}))
+        self.assertTrue(cf.flag_enabled({cf.FLAG_ENV: "1"}))
+
+    def test_flag_off_output_identical_to_current_payers_json(self):
+        path = ROOT / "public" / "data" / "payers.json"
+        raw = path.read_text(encoding="utf-8")
+        payers = json.loads(raw)["payers"]
+        # Real-looking inputs that WOULD move payers if the flag were on.
+        agents = [p["address"] for p in payers if p["class"] == "agent"][:30]
+        stats = {(a, SELLER): cf.pair_cadence_stats(hourly(seed=i)) for i, a in enumerate(agents)}
+        fleets = cf.detect_fleets(stats, {a: {CUSTODIAL} for a in agents})
+        out = cf.apply_overlay(payers, stats, fleets, Counter(), enabled=False)
+        self.assertEqual(json.dumps(out, sort_keys=True), json.dumps(payers, sort_keys=True))
+        if len(agents) >= cf.FLEET_MIN_WALLETS:
+            on = cf.apply_overlay(payers, stats, fleets, Counter(), enabled=True)
+            self.assertNotEqual(json.dumps(on, sort_keys=True), json.dumps(payers, sort_keys=True))
+
+    def test_indexer_hook_is_gated_and_ci_does_not_enable_it(self):
+        from src import indexer
+
+        src = inspect.getsource(indexer.run_index)
+        hook = src.index("cadence_fleet.run_preview(")
+        gate = src.rfind("if cadence_fleet.flag_enabled():", 0, hook)
+        self.assertGreater(gate, 0)
+        self.assertNotIn(cf.FLAG_ENV, (ROOT / ".github" / "workflows" / "daily-refresh.yml").read_text(encoding="utf-8"))
+        self.assertNotIn(cf.FLAG_ENV, (ROOT / "scripts" / "refresh.py").read_text(encoding="utf-8"))
+
+
+class FakeRpc:
+    """eth_getLogs over an in-memory list of (payer, seller, block, ts, amount) transfers."""
+
+    def __init__(self, transfers):
+        self.transfers = transfers
+        self.calls = 0
+
+    def single(self, method, params):
+        self.calls += 1
+        q = params[0]
+        frm = {t[-40:] for t in (q["topics"][1] if isinstance(q["topics"][1], list) else [q["topics"][1]])}
+        to = {t[-40:] for t in (q["topics"][2] if isinstance(q["topics"][2], list) else [q["topics"][2]])}
+        lo, hi = int(q["fromBlock"], 16), int(q["toBlock"], 16)
+        return [{"topics": ["0x0", "0x" + "0" * 24 + p[2:], "0x" + "0" * 24 + s[2:]], "blockNumber": hex(b),
+                 "blockTimestamp": hex(ts), "data": hex(int(round(a * 1e6))), "transactionHash": "0x1", "logIndex": "0x0"}
+                for p, s, b, ts, a in self.transfers if p[2:] in frm and s[2:] in to and lo <= b <= hi]
+
+
+class TestRunPreview(unittest.TestCase):
+    def test_pipeline_glue_end_to_end(self):
+        latest = 2_000_000
+        transfers, sett, rows = [], [], []
+        for i in range(22):
+            a = wallet(i)
+            for k, (ts, amt) in enumerate(hourly(seed=i, start=T0 + 50 * i)):
+                transfers.append((a, SELLER, latest - 1_000_000 + k * 3600, ts, amt))
+            sett += [{"payer": a, "pay_to": SELLER, "amount_usdc": 0.02, "timestamp": T0 + d * 43200} for d in range(3)]
+            rows.append(row(a, "agent" if i % 2 else "script", payments=3))
+        rpc = FakeRpc(transfers)
+        out = cf.run_preview(rpc, rows, sett, {wallet(i): {CUSTODIAL} for i in range(22)},
+                             {CUSTODIAL: "custodial_or_router"}, blocked_funders=set(), latest_block=latest, blocks_per_sec=5.0)
+        self.assertGreater(rpc.calls, 0)
+        self.assertEqual(Counter(r["class"] for r in out), Counter({"script": 22}))
+        self.assertEqual(out[1]["cadence_fleet"]["fleet"]["wallets"], 22)
+
+
+if __name__ == "__main__":
+    unittest.main()

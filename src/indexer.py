@@ -41,7 +41,8 @@ from src.classifier import (
     extract_payer_features,
     hour_spread_threshold,
 )
-from src.funding import funding_partial_reason, resolve_operator_test_links
+from src import cadence_fleet
+from src.funding import KNOWN_FUNDER_TAGS, funding_partial_reason, resolve_operator_test_links
 from src.log_parser import (
     TOPIC_AUTHORIZATION_USED,
     USDC_BASE,
@@ -993,6 +994,22 @@ def run_index(
         d["funder_confound"] = funder_confounds.get(addr)
         classified_list.append(d)
         class_by_payer[addr] = d["class"]
+
+    if cadence_fleet.flag_enabled():
+        # Preview only (CADENCE_FLEET_RULE=1): full-chain pair cadence + same-funder fleet rule.
+        # Off by default; when off this block never runs and the output is unchanged.
+        conf_kinds = {v["funder"]: v["kind"] for v in funder_confounds.values() if v}
+        classified_list = cadence_fleet.run_preview(
+            rpc=rpc,
+            classified=classified_list,
+            settlements=[x for xs in by_payer.values() for x in xs],
+            payer_funders=op_result.get("incoming", {}),
+            funder_kinds=conf_kinds,
+            blocked_funders=set(fac_map) | set(KNOWN_FUNDER_TAGS),
+            latest_block=latest_block,
+            blocks_per_sec=1.0 / local_block_time,
+        )
+        class_by_payer = {p["address"]: p["class"] for p in classified_list}
 
     classified_list.sort(key=lambda x: (-x["payments"], -x["usdc_volume"], x["address"]))
     hour_spread_fired_payers = sum(
