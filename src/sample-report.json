@@ -142,14 +142,13 @@
     }
   },
   "funding": {
-    "exchange": 90,
+    "exchange": 0,
     "bridge": 0,
     "seller": 0,
-    "other": 354,
+    "other": 444,
     "not_traced": 0
   },
   "funding_payers": {
-    "other": 30,
-    "exchange": 90
+    "other": 120
   }
 }

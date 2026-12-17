@@ -26,6 +26,12 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   assert.match(html,/2026-11-20 03:06:25 to 2026-12-07 06:08:18 UTC/);
   assert.match(html,/444 payments from 120 payers/);
   assert.match(html,/Method v2.0.0/);
+  // Funding fields recomputed with the item 768 labeler over the same frozen 120 payers / 444 payments.
+  assert.deepEqual(report.funding,{exchange:0,bridge:0,seller:0,other:444,not_traced:0});
+  assert.deepEqual(report.funding_payers,{other:120});
+  assert.match(html,/<p class="fund-caption">All 444 payments were funded from wallets with no exchange or bridge link; /);
+  assert.match(html,/<tr class="zero"><th scope="row"><i class="exchange"[^>]*><\/i>Exchange<\/th><td>0<\/td><td>–<\/td>/);
+  assert.match(html,/<i class="other"[^>]*><\/i>Other<\/th><td>444<\/td><td>100%<\/td>/);
   assert.match(html,/<p class="answer">Script-like payers made 78\.4% of payments over these 17 days/);
   assert.match(html,/data-lookup-entry="sample"/);
   assert.doesNotMatch(html,/Full live scan of|top_payer|Why this label|payersTableBody/);
