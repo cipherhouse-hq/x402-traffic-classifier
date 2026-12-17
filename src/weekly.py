@@ -879,6 +879,10 @@ def render_weekly_page_html(
 
     status_note = "Frozen completed week" if win["is_complete"] else "Open week (updates daily)"
 
+    rules_note_html = (
+        f'\n      <p class="method-note">{html.escape(FLEET_RULE_NOTE)}</p>' if "fleet_rule" in (meta.get("rules") or []) else ""
+    )
+
     # Archive links if multiple weeks exist
     week_nav_links = " &middot; ".join(
         f'<a href="/weekly/{html.escape(w["week"])}/"{" class=\"active-week\"" if w["week"] == week_key else ""}>{html.escape(w["week"])}</a>'
@@ -969,8 +973,7 @@ def render_weekly_page_html(
         </div>
         <a class="section-link" href="{data_rel_url}" target="_blank" rel="noopener">Verify in data.json &rarr;</a>
       </div>
-      <p class="weekly-finding">{html.escape(payload["finding"])}</p>
-{('      <p class="method-note">' + html.escape(FLEET_RULE_NOTE) + '</p>') if "fleet_rule" in (meta.get("rules") or []) else ""}
+      <p class="weekly-finding">{html.escape(payload["finding"])}</p>{rules_note_html}
     </section>
 
     <section class="data-section" aria-label="Daily settlements chart">
