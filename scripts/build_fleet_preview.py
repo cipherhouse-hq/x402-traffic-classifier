@@ -12,7 +12,7 @@ Inputs from the offline study (not in the repo): the rebuilt CI sample (settleme
 logs (progress.json) and the funder cache. Every moved payer's rebuilt sample must match its CI payment
 count exactly, or the build stops.
 
-usage: python -I scripts/build_fleet_preview.py --site-root <repo copy> --artifacts <dir> --out <changes.json>
+usage: python scripts/build_fleet_preview.py --site-root <repo copy> --artifacts <dir> --out <changes.json>
 """
 from __future__ import annotations
 
@@ -97,9 +97,17 @@ def main() -> int:
     assert all(P[x]["class"] in cf.RECLASSIFIABLE and ON[x]["class"] == "script" for x in moved)
     assert all((ON[x].get("cadence_fleet") or {}).get("fleet") for x in moved), "a move without a fleet"
 
-    msett = [s for s in sett if s["payer"] in set(moved)]
+    # The rebuild can hold an extra boundary-block tx at a window edge; keep each moved payer's rows
+    # inside its CI first_seen..last_seen, then require exact CI payment count and volume.
+    def _ts(iso: str) -> int:
+        return int(datetime.fromisoformat(iso).timestamp())
+    span = {x: (_ts(P[x]["first_seen"]), _ts(P[x]["last_seen"])) for x in moved}
+    msett = [s for s in sett if s["payer"] in span and span[s["payer"]][0] <= s["timestamp"] <= span[s["payer"]][1]]
     cnt = Counter(s["payer"] for s in msett)
-    bad = [x for x in moved if cnt[x] != P[x]["payments"]]
+    vol: dict[str, float] = defaultdict(float)
+    for s in msett:
+        vol[s["payer"]] += s["amount_usdc"]
+    bad = [x for x in moved if cnt[x] != P[x]["payments"] or abs(vol[x] - P[x]["usdc_volume"]) > 1e-6]
     assert not bad, f"rebuilt sample differs from CI for moved payers: {bad[:5]}"
     old_cls = {x: P[x]["class"] for x in moved}
 

@@ -116,6 +116,14 @@ class TestFleet(unittest.TestCase):
         self.assertEqual(out[wallet(0)]["cadence_fleet"]["class_before"], "agent")
         self.assertTrue(out[wallet(0)]["reasons"][0].startswith("Same-funder fleet"))
 
+    def test_overlay_keeps_every_prior_reason(self):
+        stats = self._stats(25)
+        fleets = cf.detect_fleets(stats, {wallet(i): {CUSTODIAL} for i in range(25)})
+        r = row(wallet(0), "agent")
+        r["reasons"] = [f"signal {i}" for i in range(7)] + ["Dependent-call proxy: x"]
+        out = cf.apply_overlay([r], stats, fleets, enabled=True)[0]
+        self.assertEqual(out["reasons"][1:], r["reasons"])
+
     def test_cadence_without_fleet_never_moves(self):
         # All four conditions are required together: a fixed schedule alone (no shared-funder fleet)
         # is annotated only, even when that pair is all of the payer's sampled payments.

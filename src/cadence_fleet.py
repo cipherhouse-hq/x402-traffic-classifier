@@ -182,7 +182,7 @@ def apply_overlay(classified: list[dict[str, Any]], pair_stats: dict[tuple[str, 
             reason = (f"Same-funder fleet: {fleet['wallets']} wallets funded by {fleet['funder'][:10]} pay "
                       f"{fleet['seller'][:10]} ${fleet['amount_usdc']:g} every ~{fleet['median_gap_sec'] / 3600:.2f}h (full chain)")
             r["confidence"] = max(float(r.get("confidence", 0.0)), 0.80)
-            r["reasons"] = [reason] + list(r.get("reasons", []))[:5]
+            r["reasons"] = [reason] + list(r.get("reasons", []))  # keep every fired signal for the signal counts
         out.append(r)
     return out
 
