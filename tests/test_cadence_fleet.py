@@ -179,7 +179,8 @@ class TestFlagOffGuard(unittest.TestCase):
 
         src = inspect.getsource(indexer.run_index)
         hook = src.index("cadence_fleet.run_preview(")
-        gate = src.rfind("if cadence_fleet.flag_enabled():", 0, hook)
+        gate = src.rfind("if fleet_rule_on:", 0, hook)
+        self.assertIn("fleet_rule_on = cadence_fleet.flag_enabled()", src)
         self.assertGreater(gate, 0)
         self.assertNotIn(cf.FLAG_ENV, (ROOT / ".github" / "workflows" / "daily-refresh.yml").read_text(encoding="utf-8"))
         self.assertNotIn(cf.FLAG_ENV, (ROOT / "scripts" / "refresh.py").read_text(encoding="utf-8"))

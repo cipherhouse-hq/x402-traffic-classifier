@@ -50,6 +50,16 @@ class TestIndexFlagOffE2E(unittest.TestCase):
             classes[p["class"]] = classes.get(p["class"], 0) + 1
         self.assertLess(classes.get("agent", 0), self.golden["classes"]["agent"])
 
+    def test_flag_on_keeps_monthly_bars_on_one_method_and_records_the_rule(self):
+        off = json.loads(_run(None)["dashboard.json"])
+        on_out = _run("1")
+        on = json.loads(on_out["dashboard.json"])
+        self.assertEqual(on["monthly_trend"], off["monthly_trend"])  # bars stay on the earlier method
+        self.assertEqual(on["meta"]["rules"], ["fleet_rule"])
+        self.assertNotIn("rules", off["meta"])
+        weeks = json.loads(on_out["weekly_source.json"])["weeks"]
+        self.assertTrue(all(w["meta"].get("rules") == ["fleet_rule"] for w in weeks.values()))
+
 
 if __name__ == "__main__":
     unittest.main()

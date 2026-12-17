@@ -509,66 +509,44 @@
 
     const takeawayEl = document.getElementById("monthlyTrendTakeaway");
     const octNoteEl = document.getElementById("monthlyOctNote");
-    if (takeawayEl) {
-      const octM = months.find((m) => m.month === "2026-10");
-      const sepM = months.find((m) => m.month === "2026-09");
-      const novM = months.find((m) => m.month === "2026-11");
-      const octRealDip =
-        octM &&
-        sepM &&
-        novM &&
-        !intervalsOverlap(
-          getMonthCi95(octM, "agent", "payer_shares_classified"),
-          getMonthCi95(sepM, "agent", "payer_shares_classified")
-        ) &&
-        !intervalsOverlap(
-          getMonthCi95(octM, "agent", "payer_shares_classified"),
-          getMonthCi95(novM, "agent", "payer_shares_classified")
-        );
-      const nonOctPayerAgent = months
-        .filter((m) => m.month !== "2026-10")
-        .map((m) => Number((m.payer_shares_classified || {}).agent || 0) * 100);
-      const pMin = nonOctPayerAgent.length ? Math.round(Math.min(...nonOctPayerAgent)) : 18;
-      const pMax = nonOctPayerAgent.length ? Math.round(Math.max(...nonOctPayerAgent)) : 20;
-      const octAgentPct = octM ? (Number((octM.payer_shares_classified || {}).agent || 0) * 100).toFixed(1) : "9.1";
-      const stlAgentVals = months.map((m) => Number((m.settlement_shares_all || {}).agent || 0) * 100);
-      const sMin = stlAgentVals.length ? Math.min(...stlAgentVals).toFixed(1) : "1.0";
-      const sMax = stlAgentVals.length ? Math.max(...stlAgentVals).toFixed(1) : "11.2";
-
-      if (isPayers) {
-        const octClause = octRealDip
-          ? `Oct lower at ${octAgentPct}%, outside Sep and Nov intervals`
-          : `Oct ${octAgentPct}%, within sampling intervals`;
-        takeawayEl.textContent =
-          `Agent-like payer addresses: ${pMin}–${pMax}% in most months (${octClause}); no clear month-to-month trend. ` +
-          `Agent share of settlements ranges ${sMin}–${sMax}% with wide intervals, so a rise since Sep is suggested, not established.`;
-        if (octNoteEl) {
-          const topScript = octM?.top_pay_to_by_class?.script?.[0] || null;
-          const scriptTotal = Number(octM?.payer_counts?.script || 0);
-          const topCount = Number(topScript?.payer_count || 0);
-          const topSharePct = scriptTotal > 0 ? Math.round((topCount / scriptTotal) * 100) : 0;
-          const modalAmt = Number(topScript?.modal_amount || 0);
-          const modalShare = Number(topScript?.modal_amount_share || 0);
-          if (octRealDip && topScript && scriptTotal > 0 && topCount > 0 && topCount / scriptTotal >= 0.25) {
-            const amtLabel = fmtUsd(modalAmt);
-            const modalPhrase =
-              modalShare >= 0.95
-                ? `fixed ${amtLabel}`
-                : `modal ${amtLabel} (${Math.round(modalShare * 100)}% of that seller's script payers)`;
-            octNoteEl.textContent =
-              `Oct difference: ${fmtInt(topCount)} of ${fmtInt(scriptTotal)} script-like payers (${topSharePct}%) ` +
-              `sent ${modalPhrase} payments to one seller.`;
-            octNoteEl.hidden = false;
-          } else {
-            octNoteEl.hidden = true;
-          }
+    const MT = window.MonthlyText;
+    if (takeawayEl && MT) {
+      // Generated from monthly_trend only: range, outlier months, trend and method changes.
+      const tk = MT.takeaway(months, isPayers, getMonthCi95);
+      takeawayEl.textContent = tk.text;
+      if (octNoteEl) {
+        const om = isPayers && tk.outlier && tk.outlier.dir === "lower" ? tk.outlier.month : null;
+        const topScript = om?.top_pay_to_by_class?.script?.[0] || null;
+        const scriptTotal = Number(om?.payer_counts?.script || 0);
+        const topCount = Number(topScript?.payer_count || 0);
+        if (om && topScript && scriptTotal > 0 && topCount > 0 && topCount / scriptTotal >= 0.25) {
+          const topSharePct = Math.round((topCount / scriptTotal) * 100);
+          const amtLabel = fmtUsd(Number(topScript.modal_amount || 0));
+          const modalShare = Number(topScript.modal_amount_share || 0);
+          const modalPhrase =
+            modalShare >= 0.95
+              ? `fixed ${amtLabel}`
+              : `modal ${amtLabel} (${Math.round(modalShare * 100)}% of that seller's script payers)`;
+          octNoteEl.textContent =
+            `${MT.monthLabel(om)} difference: ${fmtInt(topCount)} of ${fmtInt(scriptTotal)} script-like payers (${topSharePct}%) ` +
+            `sent ${modalPhrase} payments to one seller.`;
+          octNoteEl.hidden = false;
+        } else {
+          octNoteEl.hidden = true;
         }
-      } else {
-        takeawayEl.textContent =
-          `Agent share of settlements ranges ${sMin}–${sMax}% with wide payer-clustered intervals, so a rise since Sep is suggested, not established. ` +
-          `Payer-address share stays near ${pMin}–${pMax}% in most months (Oct ${octAgentPct}%).`;
-        if (octNoteEl) octNoteEl.hidden = true;
       }
+    }
+    const methodBounds = MT ? MT.boundaries(months) : [];
+    const headRules = (state.dashboard.meta && state.dashboard.meta.rules) || [];
+    const headMissing = MT ? MT.notInBars(months, headRules) : [];
+    const methodNoteEl = document.getElementById("monthlyMethodNote");
+    if (methodNoteEl) {
+      const notes = methodBounds.map(
+        (b) => `Dashed line: method change between ${MT.monthLabel(b.prev)} and ${MT.monthLabel(b.cur)} (${MT.monthLabel(b.cur)} ${b.change}). Bars on either side are not compared.`
+      );
+      if (headMissing.length) notes.push(MT.headlineNote(months, headRules));
+      methodNoteEl.textContent = notes.join(" ");
+      methodNoteEl.hidden = notes.length === 0;
     }
 
     const latest = months[months.length - 1];
@@ -594,7 +572,14 @@
     const momRow = document.getElementById("monthlyMomRow");
     const momNote = document.getElementById("monthlyMomNote");
     if (momRow) {
-      if (months.length >= 2) {
+      if (months.length >= 2 && MT && !MT.comparable(months[months.length - 2], latest)) {
+        const prevM = months[months.length - 2];
+        const curLbl = fmtMonthShort(latest.month, latest.is_partial, false);
+        const prevLbl = fmtMonthShort(prevM.month, prevM.is_partial, false);
+        momRow.innerHTML = `<span class="monthly-mom-label">vs prior month (${esc(curLbl)} vs ${esc(prevLbl)}):</span><span class="monthly-mom-item">not compared, method change (${esc(curLbl)} ${esc(MT.methodChange(prevM, latest))})</span>`;
+        momRow.hidden = false;
+        if (momNote) momNote.hidden = true;
+      } else if (months.length >= 2) {
         const prevM = months[months.length - 2];
         const prevShares = prevM[sharesKey] || {};
         const curLbl = fmtMonthShort(latest.month, latest.is_partial, false);
@@ -641,6 +626,7 @@
       const partialLbl = partial ? fmtMonthShort(partial.month, true, false) : "Dec*";
       footEl.textContent =
         `Method v2, Dec 2026: all months use v2 rules and block-header timestamps. ` +
+        (MT && MT.allHave(months, "fleet_rule") ? `The same-funder fleet rule is applied to every month. ` : "") +
         `95% intervals use a payer-clustered bootstrap (2,000 reps) for settlement shares and Wilson intervals over classified payers for payer-address shares; ` +
         `${partialLbl} is month-to-date. Heuristic estimate, not an accusation.`;
     }
@@ -803,6 +789,15 @@
       </defs>
       ${gridLines}
       ${barGroups}
+      ${methodBounds
+        .map((b) => {
+          const xb = (margin.left + slotW * b.index).toFixed(1);
+          return `<line class="monthly-method-line" x1="${xb}" y1="${margin.top - 6}" x2="${xb}" y2="${margin.top + plotH + 4}" stroke="#EDEAE2" stroke-width="1.5" stroke-dasharray="4 4"><title>Method change: ${esc(MT.monthLabel(b.cur))} ${esc(b.change)}</title></line>`;
+        })
+        .join("")}
+      ${headMissing.length
+        ? `<line class="monthly-method-line" x1="${(W - margin.right + (isPhone ? 0 : 6)).toFixed(1)}" y1="${margin.top - 6}" x2="${(W - margin.right + (isPhone ? 0 : 6)).toFixed(1)}" y2="${margin.top + plotH + 4}" stroke="#EDEAE2" stroke-width="1.5" stroke-dasharray="4 4"><title>Method change after the last bar: the 30-day figures add the ${esc(headMissing.map((r) => MT.RULE_LABELS[r] || r).join(", "))}</title></line>`
+        : ""}
       ${rightLabels}
     </svg>`;
 
@@ -822,7 +817,11 @@
         .map((id) => {
           const allPct = fmtPct(shares[id] || 0);
           const cnt = fmtInt(counts[id] || 0);
-          const delta = prevShares ? ` (${fmtPpDelta(shares[id], prevShares[id])} vs prior mo)` : " (first month)";
+          const delta = !prevShares
+            ? " (first month)"
+            : MT && !MT.comparable(prevM, m)
+              ? " (method change, not compared)"
+              : ` (${fmtPpDelta(shares[id], prevShares[id])} vs prior mo)`;
           const clsExtra = id !== "insufficient_data" ? ` · ${fmtPct(clsShares[id] || 0)} cls` : "";
           return `<div>${CLASS_META[id].label}: ${allPct}${delta} · ${cnt} ${unit}${clsExtra}</div>`;
         })
@@ -898,6 +897,10 @@
       ["Funding traces to the seller", fmtInt(c.operator_test?.payers || 0), "Counted out (operator test)", false],
       ...ORGANIC_SIGNALS.map((s) => [s.label, fmtInt(fired(s.prefixes)), "Adds to the script score", false]),
       ["Near-constant gaps (CV under 1%)", fmtInt(nearConstant), "Adds to the script score", false],
+      // Shown only when the fleet rule ran (preview flag); counts payers it moved.
+      ...(fired(["Same-funder fleet"]) > 0
+        ? [["Wallet group with one funder, seller, amount and schedule", fmtInt(fired(["Same-funder fleet"])), "Moves agent to script", false]]
+        : []),
       [
         "Shared funder is an exchange, facilitator or router",
         confound == null ? "–" : fmtInt(confound),

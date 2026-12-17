@@ -1,12 +1,14 @@
-"""Offline flag-ON preview build for CADENCE_FLEET_RULE. Never publishes, never touches RPC.
+"""Offline flag-ON preview build for CADENCE_FLEET_RULE. Never publishes; the only RPC use is read-only block headers for --weekly.
 
 Takes a copy of the repo whose public/ holds the latest CI output (flag off) and rewrites that copy's
 public/ as if the CI run had the flag on:
   - payers.json: src.cadence_fleet.apply_overlay over the CI payers (same code path as the indexer hook);
-  - dashboard.json, sellers.json, monthly_history.json: the CI numbers with each moved payer's sampled
+  - dashboard.json, sellers.json: the CI numbers with each moved payer's sampled
     settlements shifted from its old class to script (only class-dependent fields change);
   - seller pages, badges and OG images (src.seller_pages), index.html KPIs (refresh.sync_index_html_from_dashboard);
-  - one method-log line in the home methodology section.
+  - one method-log line in the home and /sellers/ methodology sections;
+  - monthly bars unchanged (one method for every month; dashboard meta.rules marks the headline rule);
+  - --weekly <week>: the open week page rebuilt with flag-on classes (src.weekly).
 
 Inputs from the offline study (not in the repo): the rebuilt CI sample (settlements.json), full-chain pair
 logs (progress.json) and the funder cache. Every moved payer's rebuilt sample must match its CI payment
@@ -40,6 +42,7 @@ def main() -> int:
     ap.add_argument("--site-root", type=Path, required=True)
     ap.add_argument("--artifacts", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--weekly", default="", help="ISO week to rebuild with flag-on classes (needs RPC for block bounds)")
     a = ap.parse_args()
     root = a.site_root.resolve()
     sys.path.insert(0, str(root))
@@ -54,7 +57,6 @@ def main() -> int:
     pj = json.loads((data / "payers.json").read_text(encoding="utf-8"))
     dash = json.loads((data / "dashboard.json").read_text(encoding="utf-8"))
     sj = json.loads((data / "sellers.json").read_text(encoding="utf-8"))
-    mh = json.loads((data / "monthly_history.json").read_text(encoding="utf-8"))
     payers = pj["payers"]
     P = {p["address"]: p for p in payers}
 
@@ -187,64 +189,10 @@ def main() -> int:
     m["dependent_call_fired_payers"] = sum(1 for p in on if any(r.startswith("Dependent-call proxy") for r in p["reasons"]))
     m["near_constant_cadence_payers"] = sum(1 for p in on if is_near_constant_cadence(p))
 
-    # monthly: open month re-uses rolling classes for payers with >= 3 MTD payments (src/monthly.py)
-    cur = d["monthly_trend"][-1]
-    assert cur["is_partial"] and cur == mh["months"][cur["month"]]
-    mstart = int(datetime.strptime(cur["month"] + "-01", "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
-    mtd = Counter(s["payer"] for s in msett if s["timestamp"] >= mstart)
-    min_n = int(pj["meta"]["min_payments_for_classification"])
-    month_payer_moves = Counter()
-    month_sett_moves = Counter()
-    for x, n in mtd.items():
-        if n >= min_n:
-            month_payer_moves[old_cls[x]] += 1
-            month_sett_moves[old_cls[x]] += n
-    month_before = copy.deepcopy(cur)
-    for c, v in month_payer_moves.items():
-        cur["payer_counts"][c] -= v
-        cur["payer_counts"]["script"] += v
-    for c, v in month_sett_moves.items():
-        cur["settlement_counts"][c] -= v
-        cur["settlement_counts"]["script"] += v
-    up, cpm = cur["unique_payers"], cur["classified_payers"]
-    tp, cpy = cur["total_payments"], cur["classified_payments"]
-    for c in CLASSES:
-        cur["payer_shares_all"][c] = r4(cur["payer_counts"][c] / up)
-        cur["settlement_shares_all"][c] = r4(cur["settlement_counts"][c] / tp)
-    for c in BEHAVIORAL:
-        cur["payer_shares_classified"][c] = r4(cur["payer_counts"][c] / cpm)
-        if "settlement_shares_classified" in cur:
-            cur["settlement_shares_classified"][c] = r4(cur["settlement_counts"][c] / cpy)
-    # ci_95 and top_pay_to_by_class: rerun src.monthly on the rebuilt MTD sample with flag-off and
-    # flag-on classes; top_pay_to_by_class is taken when the flag-off rerun equals CI, and each ci_95
-    # bound moves by (on - off) so the flag-off value stays exactly the CI value.
-    from src.log_parser import Settlement
-    from src.monthly import aggregate_month_from_settlements
-    S = [Settlement(**{k: s[k] for k in Settlement.__dataclass_fields__}) for s in sett if s["timestamp"] >= mstart]
-    mcount = Counter(s.payer for s in S)
-
-    def month_cls(classes: dict[str, str]) -> dict[str, str]:
-        return {x: ("operator_test" if classes.get(x) == "operator_test" else classes.get(x, "insufficient_data")
-                    if n >= min_n else "insufficient_data") for x, n in mcount.items()}
-
-    def agg(classes: dict[str, str]) -> dict:
-        return aggregate_month_from_settlements(cur["month"], S, month_cls(classes), cur["blocks_sampled"], cur["blocks_sampled"],
-                                                True, cur["method"], seconds_sampled=cur.get("seconds_sampled"))
-    e_off = agg({p["address"]: p["class"] for p in payers})
-    e_on = agg({p["address"]: p["class"] for p in on})
-    assert e_off["top_pay_to_by_class"] == month_before["top_pay_to_by_class"]
-    cur["top_pay_to_by_class"] = e_on["top_pay_to_by_class"]
-
-    def shift(ci: dict, off_ci: dict, on_ci: dict) -> None:
-        for k, v in ci.items():
-            if isinstance(v, dict):
-                shift(v, off_ci[k], on_ci[k])
-            elif k in ("low", "high", "half_width") and isinstance(v, (int, float)):
-                ci[k] = r4(v + on_ci[k] - off_ci[k])
-    shift(cur["ci_95"], e_off["ci_95"], e_on["ci_95"])
-    mh["months"][cur["month"]] = cur
+    # Monthly bars stay on the earlier method (src/indexer.py passes pre-overlay classes to src/monthly.py
+    # when the flag is on), so monthly_history.json is unchanged; the headline records the rule it uses.
+    m["rules"] = ["fleet_rule"]
     (data / "dashboard.json").write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
-    (data / "monthly_history.json").write_text(json.dumps(mh, indent=2) + "\n", encoding="utf-8")
 
     # ---------------- sellers.json ----------------
     s_on = copy.deepcopy(sj)
@@ -274,6 +222,15 @@ def main() -> int:
     assert html.count(anchor) == 1
     html = html.replace(anchor, anchor + METHOD_LINE)
     idx.write_text(html, encoding="utf-8")
+    sidx = root / "public" / "sellers" / "index.html"
+    shtml = sidx.read_text(encoding="utf-8")
+    assert shtml.count(anchor) == 1
+    sidx.write_text(shtml.replace(anchor, anchor + METHOD_LINE), encoding="utf-8")
+
+    weekly_res = None
+    if a.weekly:
+        weekly_res = rebuild_week(root, a.weekly, sett, {p["address"]: p["class"] for p in payers},
+                                  {p["address"]: p["class"] for p in on}, d["meta"], art)
 
     res = {
         "moved": len(moved), "moved_from": dict(Counter(old_cls.values())), "fleets": len({v["funder"] for v in fleets.values()}),
@@ -281,14 +238,98 @@ def main() -> int:
         "classes_before": dash["totals"]["classes"], "classes_after": t["classes"],
         "meta_before": {k: dash["meta"][k] for k in ("hour_spread_fired_payers", "dependent_call_fired_payers", "near_constant_cadence_payers")},
         "meta_after": {k: m[k] for k in ("hour_spread_fired_payers", "dependent_call_fired_payers", "near_constant_cadence_payers")},
-        "month_before": month_before, "month_after": cur, 
+
         "sellers_changed": {pt: {"payer_moves": dict(pt_payer_moves[pt]), "settlement_moves": dict(pt_moves[pt])} for pt in pt_moves},
         "facilitators_changed": {k: dict(v) for k, v in fac_moves.items()},
         "daily_changed_days": sorted(day_moves),
+        "weekly": weekly_res,
     }
     a.out.write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
     print(json.dumps({k: res[k] for k in ("moved", "moved_from", "fleets", "fleet_members", "logs_without_ts")}, indent=1))
     return 0
+
+
+def _delta(ci, off, on, path=""):
+    """CI value moved by (flag-on - flag-off) of the rebuilt sample; equal on/off leaves CI untouched."""
+    if isinstance(ci, dict):
+        # Text derived from the numbers is rebuilt afterwards (_rederive), not shifted.
+        return {k: (_delta(v, off[k], on[k], f"{path}/{k}") if k in off and k in on and k not in ("display_value", "finding", "window", "sampled_windows")
+                    else v) for k, v in ci.items()}
+    if isinstance(ci, list):
+        if ci and isinstance(ci[0], dict) and "pay_to" in ci[0]:
+            ob = {x["pay_to"]: x for x in off}
+            nb = {x["pay_to"]: x for x in on}
+            assert [x["pay_to"] for x in off] == [x["pay_to"] for x in on], f"order changes at {path}"
+            return [_delta(x, ob[x["pay_to"]], nb[x["pay_to"]], path) if x["pay_to"] in ob else x for x in ci]
+        assert len(ci) == len(off) == len(on), f"length differs at {path}"
+        return [_delta(x, y, z, f"{path}[{i}]") for i, (x, y, z) in enumerate(zip(ci, off, on))]
+    if on == off or (isinstance(on, float) and abs(on - off) < 1.5e-4):  # equal, or float rounding noise
+        return ci
+    assert isinstance(ci, (int, float)) and not isinstance(ci, bool), f"non-numeric change at {path}: {off!r} -> {on!r}"
+    v = ci + (on - off)
+    return int(round(v)) if isinstance(ci, int) and isinstance(on, int) else round(v, 4)
+
+
+def _rederive(data: dict) -> dict:
+    """Recompute metric values, display strings and the finding sentence from the (shifted) numbers."""
+    import re
+    from src.weekly import build_finding_text, fmt_pct
+    for m in data["metrics"]:
+        m["value"] = round(m["numerator"] / m["denominator"], 4) if m["denominator"] else 0.0
+        m["display_value"] = fmt_pct(m["value"], 1)
+    mt = {m["id"]: m for m in data["metrics"]}
+    sellers = int(re.search(r"across ([\d,]+) observed sellers", data["finding"]).group(1).replace(",", ""))
+    a, b, c = mt["script_payment_share"], mt["top3_seller_settlement_share"], mt["script_usdc_share"]
+    data["finding"] = build_finding_text(
+        week_key=data["meta"]["week"], script_payment_share=a["value"], script_payments=a["numerator"],
+        classified_payments=a["denominator"], top3_share=b["value"], top3_settlements=b["numerator"],
+        total_payments=b["denominator"], script_usdc_share=c["value"], script_volume=c["numerator"],
+        total_volume=c["denominator"], total_sellers=sellers, window_summary=a["window_summary"])
+    return data
+
+
+def rebuild_week(root: Path, week: str, sett: list, cls_off: dict, cls_on: dict, meta: dict, art: Path) -> dict:
+    """Rebuild one open ISO week. The rebuilt sample differs slightly from CI's (window edges, remote
+    seller names), so every value that the flag moves is shifted by (flag-on - flag-off) of that rebuild
+    and everything else stays as CI wrote it; the page is then rendered by src.weekly."""
+    import shutil
+    import tempfile
+    from src.indexer import BlockTimeIndex, RpcClient
+    from src.log_parser import Settlement
+    from src.sellers import resolve_seller_directory
+    from src.weekly import build_weekly_source_from_index, generate_weekly_assets, iso_week_key
+
+    swin = json.loads((art / "settlements.json").read_text(encoding="utf-8"))["windows"]
+    rpc = RpcClient()
+    bidx = BlockTimeIndex(rpc, latest_block=int(meta["latest_block"]),
+                          latest_ts=int(datetime.fromisoformat(meta["generated_at"]).timestamp()))
+    tws = [tuple(w) for w in swin if iso_week_key(datetime.fromtimestamp(w[0], tz=timezone.utc)) == week]
+    resolved = bidx.resolve_time_windows(tws)
+    S = [Settlement(**{k: s[k] for k in Settlement.__dataclass_fields__}) for s in sett]
+    S = [s for s in S if iso_week_key(datetime.fromtimestamp(s.timestamp, tz=timezone.utc)) == week]
+    directory = resolve_seller_directory(sorted({s.pay_to for s in S}), local_directory_path=root / "data" / "sellers_directory.json",
+                                         enable_remote=False)
+    wdir = root / "public" / "weekly" / week
+    ci_data = json.loads((wdir / "data.json").read_text(encoding="utf-8"))
+    pay = {}
+    for tag, cls in (("off", cls_off), ("on", cls_on)):
+        src = build_weekly_source_from_index(S, [(r[0], r[1]) for r in resolved], [(r[2], r[3]) for r in resolved],
+                                             cls, directory, meta, block_time_index=bidx)
+        pay[tag] = json.loads(json.dumps(src["weeks"][week]))
+    control = _rederive(json.loads(json.dumps(ci_data)))
+    assert control == ci_data, "re-deriving CI's own text and values does not reproduce CI data.json"
+    new_data = _rederive(_delta(ci_data, pay["off"], pay["on"]))
+    new_data["meta"] = {**new_data["meta"], **({"rules": list(meta["rules"])} if meta.get("rules") else {})}
+    with tempfile.TemporaryDirectory() as td:
+        pub = Path(td) / "public"
+        shutil.copytree(root / "public" / "weekly", pub / "weekly")
+        # Control: re-rendering CI's own payload must give CI's page, so only the data changes the page.
+        generate_weekly_assets({"generated_at": meta["generated_at"], "weeks": {week: ci_data}}, pub, target_weeks=[week], force=True)
+        same = (pub / "weekly" / week / "index.html").read_bytes().replace(b"\r\n", b"\n") == \
+            (wdir / "index.html").read_bytes().replace(b"\r\n", b"\n")
+        generate_weekly_assets({"generated_at": meta["generated_at"], "weeks": {week: new_data}}, root / "public",
+                               target_weeks=[week], force=True)
+    return {"week": week, "ci_page_rerender_identical": same, "before": ci_data, "after": new_data}
 
 
 if __name__ == "__main__":

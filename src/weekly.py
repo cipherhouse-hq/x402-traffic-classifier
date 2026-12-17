@@ -461,6 +461,7 @@ def build_weekly_payload(
             "data_url": data_url,
             "chart_url": chart_url,
             "caveat": STANDING_CAVEAT,
+            **({"rules": list(meta["rules"])} if meta.get("rules") else {}),
         },
         "window": {
             "iso_week": week_key,
@@ -566,6 +567,13 @@ def build_weekly_payload(
         "top_sellers": top_sellers,
         "sampled_windows": ordered_windows,
     }
+
+
+FLEET_RULE_NOTE = (
+    "Groups of 20 or more wallets that share one funder and pay one seller the same amount on a fixed "
+    "schedule count as script from this week on. Earlier weekly snapshots were classified without that rule, "
+    "so their script shares are not directly comparable."
+)
 
 
 def build_finding_text(
@@ -962,6 +970,7 @@ def render_weekly_page_html(
         <a class="section-link" href="{data_rel_url}" target="_blank" rel="noopener">Verify in data.json &rarr;</a>
       </div>
       <p class="weekly-finding">{html.escape(payload["finding"])}</p>
+{('      <p class="method-note">' + html.escape(FLEET_RULE_NOTE) + '</p>') if "fleet_rule" in (meta.get("rules") or []) else ""}
     </section>
 
     <section class="data-section" aria-label="Daily settlements chart">
@@ -1133,15 +1142,18 @@ def render_weekly_index_html(
         "top-3 seller concentration, and USDC volume breakdown with verifiable JSON."
     )
 
+    # Weeks classified with different rules are marked, so their script shares are not read as a trend.
+    mixed_rules = len({tuple(w.get("rules") or []) for w in ordered}) > 1
     rows_parts: list[str] = []
     for w in ordered:
         wk = w["week"]
         status = "Frozen" if w.get("is_complete") else "Open"
+        mark = " &dagger;" if mixed_rules and "fleet_rule" in (w.get("rules") or []) else ""
         rows_parts.append(
             "            <tr>\n"
             f'              <td class="mono cell-primary" data-label="ISO week"><a href="/weekly/{html.escape(wk)}/"><strong>{html.escape(wk)}</strong></a></td>\n'
             f'              <td data-label="Dates (UTC)">{html.escape(w["week_start_date"])} &ndash; {html.escape(w["week_end_date"])}</td>\n'
-            f'              <td class="num" data-label="Script % (cls.)">{html.escape(w["script_payment_share_display"])}</td>\n'
+            f'              <td class="num" data-label="Script % (cls.)">{html.escape(w["script_payment_share_display"])}{mark}</td>\n'
             f'              <td class="num" data-label="Top-3 sellers">{html.escape(w["top3_seller_share_display"])}</td>\n'
             f'              <td class="num" data-label="Script USDC %">{html.escape(w["script_usdc_share_display"])}</td>\n'
             f'              <td class="num" data-label="Settlements">{fmt_int(w["total_payments"])}</td>\n'
@@ -1150,6 +1162,8 @@ def render_weekly_index_html(
             "            </tr>"
         )
     rows_html = "\n".join(rows_parts)
+    rules_note = (f'      <p class="method-note">&dagger; {html.escape(FLEET_RULE_NOTE)}</p>\n'
+                  if any("fleet_rule" in (w.get("rules") or []) for w in ordered) and mixed_rules else "")
 
     latest_cta = (
         f'<a class="btn-primary" href="/weekly/{html.escape(ordered[0]["week"])}/">Latest: {html.escape(ordered[0]["week"])}</a>'
@@ -1238,7 +1252,7 @@ def render_weekly_index_html(
           </tbody>
         </table>
       </div>
-      <p class="method-note">
+{rules_note}      <p class="method-note">
         {STANDING_CAVEAT} Every weekly page publishes its exact sampled block headers and checkable JSON rows.
       </p>
     </section>
@@ -1284,6 +1298,7 @@ def _summarize_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "script_payment_share_display": metrics_by_id["script_payment_share"]["display_value"],
         "top3_seller_share_display": metrics_by_id["top3_seller_settlement_share"]["display_value"],
         "script_usdc_share_display": metrics_by_id["script_usdc_share"]["display_value"],
+        "rules": list(payload["meta"].get("rules") or []),
     }
 
 

@@ -995,7 +995,11 @@ def run_index(
         classified_list.append(d)
         class_by_payer[addr] = d["class"]
 
-    if cadence_fleet.flag_enabled():
+    # Monthly bars keep the pre-preview classes so every month uses one method; the preview flag is
+    # recorded in dashboard meta "rules" and the chart marks the difference instead of showing a trend.
+    monthly_class_by_payer = dict(class_by_payer)
+    fleet_rule_on = cadence_fleet.flag_enabled()
+    if fleet_rule_on:
         # Preview only (CADENCE_FLEET_RULE=1): full-chain pair cadence + same-funder fleet rule.
         # Off by default; when off this block never runs and the output is unchanged.
         conf_kinds = {v["funder"]: v["kind"] for v in funder_confounds.values() if v}
@@ -1203,7 +1207,7 @@ def run_index(
         latest_block=latest_block,
         latest_ts=latest_ts,
         rolling_settlements=settlements,
-        rolling_class_by_payer=class_by_payer,
+        rolling_class_by_payer=monthly_class_by_payer,
         rolling_windows=windows,
         rolling_window_time_bounds=window_time_bounds,
         block_time_index=block_index,
@@ -1257,6 +1261,7 @@ def run_index(
             "facilitator_source": "Merit-Systems/x402scan (public GitHub registry)",
             "heuristic_version": HEURISTIC_VERSION,
             "method_version_note": METHOD_VERSION_NOTE,
+            **({"rules": ["fleet_rule"]} if fleet_rule_on else {}),
             "disclaimer": (
                 "Behavioral heuristic classification derived solely from public Base onchain data. "
                 "Operator-test funding traces are checked first for qualifying sellers (>= 5 payers). "
