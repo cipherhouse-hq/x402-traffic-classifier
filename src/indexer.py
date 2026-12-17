@@ -1000,8 +1000,8 @@ def run_index(
     monthly_class_by_payer = dict(class_by_payer)
     fleet_rule_on = cadence_fleet.flag_enabled()
     if fleet_rule_on:
-        # Preview only (CADENCE_FLEET_RULE=1): full-chain pair cadence + same-funder fleet rule.
-        # Off by default; when off this block never runs and the output is unchanged.
+        # CADENCE_FLEET_RULE=1 (set by the production daily refresh): full-chain pair cadence +
+        # same-funder fleet rule. Off by default; when off this block never runs and the output is unchanged.
         conf_kinds = {v["funder"]: v["kind"] for v in funder_confounds.values() if v}
         classified_list = cadence_fleet.run_preview(
             rpc=rpc,

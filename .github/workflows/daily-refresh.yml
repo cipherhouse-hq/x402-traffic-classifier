@@ -29,7 +29,10 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 90, not 45: the fleet rule's 30-day full-chain fetch adds ~30 min (AX1 Console alone was ~3.9M
+    # logs in ~33 min from a local machine on 2026-12-17). A timeout fails the run before the commit
+    # step, so production keeps the previous build.
+    timeout-minutes: 90
     env:
       FUNDING_MAX_SECONDS: "1800"
 
@@ -59,7 +62,13 @@ jobs:
             x402-cache-v3-
             x402-cache-v2-
 
+      # Same-funder fleet rule is live in production (owner OK 2026-12-17, item 755). Set on this
+      # step only, so the unit tests below (including the flag-off golden test) run with the flag off.
+      # Its full-chain pair history is read with eth_getLogs over the 30-day window from the same free
+      # RPC list (publicnode serves ~31 days without a token); missing blockTimestamp is filled from headers.
       - name: Run x402 Base indexer and validate output
+        env:
+          CADENCE_FLEET_RULE: "1"
         run: |
           DAYS="${{ github.event.inputs.days || '30' }}"
           WPD="${{ github.event.inputs.windows_per_day || '2' }}"

@@ -174,7 +174,7 @@ class TestFlagOffGuard(unittest.TestCase):
             on = cf.apply_overlay(payers, stats, fleets, enabled=True)
             self.assertNotEqual(json.dumps(on, sort_keys=True), json.dumps(payers, sort_keys=True))
 
-    def test_indexer_hook_is_gated_and_ci_does_not_enable_it(self):
+    def test_indexer_hook_is_gated_and_ci_enables_it_only_on_the_indexer_step(self):
         from src import indexer
 
         src = inspect.getsource(indexer.run_index)
@@ -182,7 +182,15 @@ class TestFlagOffGuard(unittest.TestCase):
         gate = src.rfind("if fleet_rule_on:", 0, hook)
         self.assertIn("fleet_rule_on = cadence_fleet.flag_enabled()", src)
         self.assertGreater(gate, 0)
-        self.assertNotIn(cf.FLAG_ENV, (ROOT / ".github" / "workflows" / "daily-refresh.yml").read_text(encoding="utf-8"))
+        # Production turns the rule on for the indexer step only: not job-wide, so the unit tests
+        # (including the flag-off golden test) never see it; refresh.py never sets it itself.
+        wf = (ROOT / ".github" / "workflows" / "daily-refresh.yml").read_text(encoding="utf-8")
+        self.assertEqual(wf.count(cf.FLAG_ENV), 1)
+        steps = wf.split("      - name: ")
+        with_flag = [st.splitlines()[0] for st in steps if cf.FLAG_ENV in st]
+        self.assertEqual(with_flag, ["Run x402 Base indexer and validate output"])
+        self.assertIn(f'{cf.FLAG_ENV}: "1"', wf)
+        self.assertNotIn(cf.FLAG_ENV, wf.split("steps:")[0])
         self.assertNotIn(cf.FLAG_ENV, (ROOT / "scripts" / "refresh.py").read_text(encoding="utf-8"))
 
 
@@ -248,6 +256,22 @@ class TestRunPreview(unittest.TestCase):
         self.assertIn((ev[0][0], 0.02), hist[(a, SELLER)])
         self.assertEqual(rpc.header_calls, 3)
         self.assertIn("3 pair logs had no blockTimestamp; 2 filled from block headers, 1 dropped", buf.getvalue())
+
+    def test_small_sellers_share_one_query_and_unwanted_pairs_are_dropped(self):
+        big = [wallet(i) for i in range(1, 23)]
+        smalls = ["0x" + f"{0xA0 + k:040x}" for k in range(3)]
+        lone = [wallet(100 + k) for k in range(3)]
+        ev = hourly(n=10)
+        transfers = [(a, SELLER, 1000 + j, ts, amt) for a in big for j, (ts, amt) in enumerate(ev)]
+        transfers += [(lone[k], smalls[k], 2000 + j, ts, amt) for k in range(3) for j, (ts, amt) in enumerate(ev)]
+        transfers += [(lone[0], smalls[1], 3000, ev[0][0], 1.0)]  # payer and seller both wanted, pair not
+        pairs = {(a, SELLER) for a in big} | {(lone[k], smalls[k]) for k in range(3)}
+        rpc = FakeRpc(transfers)
+        hist = cf.fetch_pair_histories(rpc, pairs, 0, 9999, chunk_blocks=10_000)
+        self.assertEqual(rpc.calls, 2)  # one query for SELLER (22 payers), one shared by the three small sellers
+        self.assertEqual(set(hist), pairs)
+        self.assertTrue(all(len(v) == 10 for v in hist.values()))
+        self.assertNotIn((lone[0], smalls[1]), hist)
 
 
 if __name__ == "__main__":

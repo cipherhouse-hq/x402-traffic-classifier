@@ -232,7 +232,7 @@ def select_candidate_pairs(classified: list[dict[str, Any]], settlements: Iterab
 
 
 def fetch_pair_histories(rpc: Any, pairs: set[tuple[str, str]], start_block: int, end_block: int,
-                         chunk_blocks: int = 48_000) -> dict[tuple[str, str], list[tuple[int, float]]]:
+                         chunk_blocks: int = 48_000, own_query_min_payers: int = 20) -> dict[tuple[str, str], list[tuple[int, float]]]:
     """USDC Transfer(from=payer, to=seller) logs over every block in [start_block, end_block].
 
     A log without blockTimestamp (some providers omit it) gets its block's header timestamp. Logs whose
@@ -242,14 +242,30 @@ def fetch_pair_histories(rpc: Any, pairs: set[tuple[str, str]], start_block: int
     by_seller: dict[str, list[str]] = defaultdict(list)
     for p, t in sorted(pairs):
         by_seller[t].append(p)
+    # One query per large seller; every small seller shares one query (payers OR-ed, sellers OR-ed,
+    # unwanted pairs filtered below). Keeps the 30-day full-chain fetch at a few hundred eth_getLogs
+    # calls in CI instead of one pass over the window per seller.
+    jobs: list[tuple[list[str], list[str]]] = []
+    small_payers: set[str] = set()
+    small_sellers: set[str] = set()
+    for t, plist in sorted(by_seller.items()):
+        if len(plist) >= own_query_min_payers:
+            jobs.append((plist, [t]))
+        else:
+            small_payers.update(plist)
+            small_sellers.add(t)
+    if small_sellers:
+        jobs.append((sorted(small_payers), sorted(small_sellers)))
     hist: dict[tuple[str, str], list[tuple[int, float]]] = defaultdict(list)
     block_ts: dict[int, int | None] = {}
     filled = dropped = 0
-    for t, plist in by_seller.items():
+    for plist, slist in jobs:
+        to_topic = _pad_addr(slist[0]) if len(slist) == 1 else [_pad_addr(t) for t in slist]
         for cs in range(start_block, end_block + 1, chunk_blocks):
             ce = min(end_block, cs + chunk_blocks - 1)
-            for lg in _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in plist], _pad_addr(t), cs, ce, topic0=TOPIC_TRANSFER):
+            for lg in _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in plist], to_topic, cs, ce, topic0=TOPIC_TRANSFER):
                 frm = "0x" + lg["topics"][1][-40:].lower()
+                t = "0x" + lg["topics"][2][-40:].lower()
                 if (frm, t) not in pairs:
                     continue
                 bts = lg.get("blockTimestamp")
