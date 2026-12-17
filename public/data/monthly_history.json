@@ -3,7 +3,7 @@
   "heuristic_version": "2.0.0",
   "sample_spec": "30x200s",
   "timestamp_source": "block_header",
-  "updated_at": "2026-12-16T09:04:06+00:00",
+  "updated_at": "2026-12-17T03:55:26+00:00",
   "months": {
     "2026-06": {
       "month": "2026-06",
@@ -686,95 +686,95 @@
     "2026-12": {
       "month": "2026-12",
       "is_partial": true,
-      "blocks_sampled": 75030,
-      "coverage_pct": 1.13,
-      "unique_payers": 2578,
-      "classified_payers": 1480,
-      "total_payments": 44233,
-      "classified_payments": 42779,
-      "total_usdc_volume": 1548.2532,
+      "blocks_sampled": 82533,
+      "coverage_pct": 1.18,
+      "unique_payers": 2712,
+      "classified_payers": 1542,
+      "total_payments": 46962,
+      "classified_payments": 45450,
+      "total_usdc_volume": 1692.7249,
       "payer_counts": {
-        "operator_test": 269,
-        "human": 6,
-        "agent": 242,
-        "script": 963,
-        "insufficient_data": 1098
+        "operator_test": 274,
+        "human": 7,
+        "agent": 248,
+        "script": 1013,
+        "insufficient_data": 1170
       },
       "payer_shares_all": {
-        "operator_test": 0.1043,
-        "human": 0.0023,
-        "agent": 0.0939,
+        "operator_test": 0.101,
+        "human": 0.0026,
+        "agent": 0.0914,
         "script": 0.3735,
-        "insufficient_data": 0.4259
+        "insufficient_data": 0.4314
       },
       "payer_shares_classified": {
-        "operator_test": 0.1818,
-        "human": 0.0041,
-        "agent": 0.1635,
-        "script": 0.6507
+        "operator_test": 0.1777,
+        "human": 0.0045,
+        "agent": 0.1608,
+        "script": 0.6569
       },
       "settlement_counts": {
-        "operator_test": 16923,
-        "human": 26,
-        "agent": 3246,
-        "script": 22584,
-        "insufficient_data": 1454
+        "operator_test": 17889,
+        "human": 30,
+        "agent": 3483,
+        "script": 24048,
+        "insufficient_data": 1512
       },
       "settlement_shares_all": {
-        "operator_test": 0.3826,
+        "operator_test": 0.3809,
         "human": 0.0006,
-        "agent": 0.0734,
-        "script": 0.5106,
-        "insufficient_data": 0.0329
+        "agent": 0.0742,
+        "script": 0.5121,
+        "insufficient_data": 0.0322
       },
       "settlement_shares_classified": {
-        "operator_test": 0.3956,
-        "human": 0.0006,
-        "agent": 0.0759,
-        "script": 0.5279
+        "operator_test": 0.3936,
+        "human": 0.0007,
+        "agent": 0.0766,
+        "script": 0.5291
       },
       "ci_95": {
         "agent": {
           "settlement_shares_all": {
-            "low": 0.0548,
-            "high": 0.0965,
-            "half_width": 0.0208,
+            "low": 0.0557,
+            "high": 0.0989,
+            "half_width": 0.0216,
             "method": "payer_cluster_bootstrap",
             "reps": 2000,
             "seed": 202612
           },
           "payer_shares_all": {
-            "low": 0.0832,
-            "high": 0.1057,
-            "half_width": 0.0113,
+            "low": 0.0812,
+            "high": 0.1029,
+            "half_width": 0.0109,
             "method": "wilson"
           },
           "payer_shares_classified": {
-            "low": 0.1455,
-            "high": 0.1832,
-            "half_width": 0.0188,
+            "low": 0.1433,
+            "high": 0.18,
+            "half_width": 0.0183,
             "method": "wilson"
           }
         },
         "script": {
           "settlement_shares_all": {
-            "low": 0.4125,
-            "high": 0.6165,
-            "half_width": 0.102,
+            "low": 0.4196,
+            "high": 0.61,
+            "half_width": 0.0952,
             "method": "payer_cluster_bootstrap",
             "reps": 2000,
             "seed": 202613
           },
           "payer_shares_all": {
-            "low": 0.3551,
-            "high": 0.3924,
-            "half_width": 0.0187,
+            "low": 0.3555,
+            "high": 0.3919,
+            "half_width": 0.0182,
             "method": "wilson"
           },
           "payer_shares_classified": {
-            "low": 0.626,
-            "high": 0.6745,
-            "half_width": 0.0243,
+            "low": 0.6329,
+            "high": 0.6802,
+            "half_width": 0.0237,
             "method": "wilson"
           }
         }
@@ -784,59 +784,59 @@
           {
             "pay_to": "0x9c955c40dc98fce89a133f402ffbf94070e6e299",
             "name": null,
-            "payer_count": 315,
+            "payer_count": 332,
             "modal_amount": 0.001,
-            "modal_amount_payers": 315,
+            "modal_amount_payers": 332,
             "modal_amount_share": 1.0
           },
           {
             "pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "name": "AX1 Console (Q Verdict)",
-            "payer_count": 290,
+            "payer_count": 297,
             "modal_amount": 0.01,
-            "modal_amount_payers": 141,
-            "modal_amount_share": 0.4862
+            "modal_amount_payers": 147,
+            "modal_amount_share": 0.4949
           },
           {
             "pay_to": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "name": "Clash of Coins",
-            "payer_count": 246,
+            "payer_count": 253,
             "modal_amount": 0.02,
-            "modal_amount_payers": 244,
-            "modal_amount_share": 0.9919
+            "modal_amount_payers": 251,
+            "modal_amount_share": 0.9921
           }
         ],
         "agent": [
           {
             "pay_to": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "name": "AX1 Console (Q Verdict)",
-            "payer_count": 195,
+            "payer_count": 192,
             "modal_amount": 0.01,
             "modal_amount_payers": 125,
-            "modal_amount_share": 0.641
+            "modal_amount_share": 0.651
           },
           {
             "pay_to": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "name": "Clash of Coins",
-            "payer_count": 184,
+            "payer_count": 181,
             "modal_amount": 0.02,
-            "modal_amount_payers": 183,
-            "modal_amount_share": 0.9946
+            "modal_amount_payers": 180,
+            "modal_amount_share": 0.9945
           },
           {
             "pay_to": "0xe9030014f5dae217d0a152f02a043567b16c1abf",
             "name": "BlockRun",
-            "payer_count": 6,
+            "payer_count": 7,
             "modal_amount": 0.091,
             "modal_amount_payers": 1,
-            "modal_amount_share": 0.1667
+            "modal_amount_share": 0.1429
           }
         ]
       },
       "method": "MTD rolling sample, heuristic v2.0.0",
       "heuristic_version": "2.0.0",
       "timestamp_source": "block_header",
-      "seconds_sampled": 15000
+      "seconds_sampled": 16500
     }
   }
 }
