@@ -41,17 +41,16 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(source_type("seller", ["middle"], shared), "other")
 
     def test_exchange_thresholds_and_related_payers(self):
-        # Hot-wallet evidence needs a high nonce AND wide fan-out; one leg alone never counts.
-        hi = 50000
+        # High nonce counts alone; fan-out counts only for an established (non-fresh) funder.
         candidates = report_exchange_candidates(
-            {"high": hi, "low": 49999, "large": hi, "limit": hi, "linked": hi, "unrelated": hi,
-             "fresh_unrelated": 0, "fresh_large": 0},
-            {"high": {1}, "low": set(range(22)), "large": {1}, "limit": {1},
+            {"high": 50000, "low": 49999, "large": 10, "limit": 10, "linked": 10, "unrelated": 10,
+             "fresh_unrelated": 9, "fresh_large": 1},
+            {"high": {1}, "low": {1}, "large": {1}, "limit": {1},
              "linked": set(range(21)), "unrelated": set(range(21)),
              "fresh_unrelated": set(range(21)), "fresh_large": {1}},
             {"large": set(range(501)), "limit": set(range(500)), "fresh_large": set(range(501))},
             {"seller": {"linked"}}, {"seller": {0}}, sample_payers=range(22))
-        self.assertEqual(candidates, {"large", "unrelated"})
+        self.assertEqual(candidates, {"high", "large", "unrelated"})
 
     def test_snapshot_reconciles_and_contains_only_aggregates(self):
         reports = json.loads(Path("data/seller_reports.json").read_text())

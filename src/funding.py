@@ -35,6 +35,8 @@ MAX_SELLERS_PER_SHARED_FUNDER = 3
 # Exclude any funder that funded > 20 unrelated addresses (or a payTo with > 500 outgoing recipients, e.g. faucet/distributor).
 MAX_UNRELATED_FUNDER_FANOUT = 20
 MAX_PAYTO_OUTGOING_RECIPIENTS = 500
+# A wide fan-out funder below this nonce is a fresh distributor (relayed USDC moves only), never custodial.
+MIN_ESTABLISHED_FUNDER_NONCE = 10
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 15.0
 # Chunks that still fail after the RPC client's own retries are re-run in bounded rounds with
 # backoff (fewer workers each round) before the trace is declared partial.
@@ -61,14 +63,14 @@ class OperatorTestMatch:
 
 
 def report_exchange_candidates(nonces, funded_payers, outgoing, seller_funders, seller_payers, sample_payers=None):
-    """Funders the seller reports label ``exchange``: hot-wallet evidence only, never the payer itself.
+    """Exchange / custodial funders (seller-report ``exchange`` label and the custodial_or_router caveat).
 
-    A funder counts only when it has a high nonce (>= HIGH_NONCE_FUNDER_CUTOFF) AND wide fan-out:
-    more than MAX_PAYTO_OUTGOING_RECIPIENTS observed recipients, or more than
-    MAX_UNRELATED_FUNDER_FANOUT funded payers that are unrelated to the sellers it is linked to.
-    One leg alone is not enough: a fleet's own fresh distributor (nonce 0, fed by one upstream)
-    can fund dozens of payers without being an exchange. Publicly tagged exchanges are labelled
-    separately (KNOWN_FUNDER_TAGS in src.seller_reports.source_type).
+    Never the payer itself. A funder counts with a high nonce (>= HIGH_NONCE_FUNDER_CUTOFF), or with
+    wide fan-out (more than MAX_PAYTO_OUTGOING_RECIPIENTS observed recipients, or more than
+    MAX_UNRELATED_FUNDER_FANOUT funded payers unrelated to the sellers it is linked to) when it is an
+    established wallet (nonce >= MIN_ESTABLISHED_FUNDER_NONCE). A fresh distributor (nonce below that:
+    it moves USDC only by relayed authorizations, like the per-fleet distributors fed by one upstream)
+    never counts on fan-out alone: its wide fan-out is one operator's fleet, not a custodian's users.
 
     Scope: funded payers are counted only inside the current sample (``sample_payers``, by default
     every payer in ``seller_payers``), the same scope as the related-payer set they are compared
@@ -82,7 +84,11 @@ def report_exchange_candidates(nonces, funded_payers, outgoing, seller_funders, 
 
     candidates = set()
     for funder, payers in funded_payers.items():
-        if nonces.get(funder, 0) < HIGH_NONCE_FUNDER_CUTOFF:
+        nonce = nonces.get(funder, 0)
+        if nonce >= HIGH_NONCE_FUNDER_CUTOFF:
+            candidates.add(funder)
+            continue
+        if nonce < MIN_ESTABLISHED_FUNDER_NONCE:
             continue
         related = set().union(*(seller_payers[s] for s in linked[funder]))
         if (len(outgoing.get(funder, ())) > MAX_PAYTO_OUTGOING_RECIPIENTS or
@@ -1009,7 +1015,7 @@ def resolve_operator_test_links(
         for f_addr in rec.get("funders", []):
             funder_total_payers[f_addr].add(pr_addr)
 
-    # Wide fan-out funders also need a nonce for the exchange label (report_exchange_candidates); they
+    # Wide fan-out funders also need a nonce for the exchange label and the fresh-distributor check (report_exchange_candidates); they
     # are looked up in the same batch but are not operator-test exclusion candidates.
     fanout_nonce_checks = wide_fanout_funders(funder_total_payers, by_payer_sellers.keys()) - fac_addrs
     uncached_nonces = sorted(a for a in candidate_check_nonces | fanout_nonce_checks if a not in nonce_cache)

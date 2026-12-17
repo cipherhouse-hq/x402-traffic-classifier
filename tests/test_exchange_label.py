@@ -1,10 +1,11 @@
-"""Exchange funding label: hot-wallet evidence only (high nonce AND wide fan-out), same-scope counts."""
+"""Exchange / custodial funders: fresh fan-out distributors never count; established ones do; same-scope counts."""
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from src.funding import (HIGH_NONCE_FUNDER_CUTOFF, MAX_PAYTO_OUTGOING_RECIPIENTS, MAX_UNRELATED_FUNDER_FANOUT,
+                         MIN_ESTABLISHED_FUNDER_NONCE,
                          report_exchange_candidates, resolve_operator_test_links, wide_fanout_funders)
 from src.seller_reports import source_type
 
@@ -67,27 +68,38 @@ class CandidateRuleTests(unittest.TestCase):
         self.assertEqual(c, {HOT})
         self.assertEqual(source_type(OTHERS[0], [HOT], exchanges=c), "exchange")
 
-    def test_each_leg_alone_is_not_enough(self):
-        many = {addr("3", i) for i in range(MAX_UNRELATED_FUNDER_FANOUT + 1)}
+    def test_established_wide_fanout_funder_stays_custodial(self):
+        # The 0x3dd6 shape: nonce 25,092, far more than 20 unrelated sampled payers.
+        payers = {addr("3", i) for i in range(40)}
+        sp = {s: {p for i, p in enumerate(sorted(payers)) if i % 5 == k} for k, s in enumerate(OTHERS)}
+        self.assertEqual(report_exchange_candidates({HOT: 25_092}, {HOT: payers}, {}, {}, sp), {HOT})
+
+    def test_fresh_distributor_never_counts_on_fanout(self):
+        many = {addr("3", i) for i in range(MAX_UNRELATED_FUNDER_FANOUT + 30)}
+        sp = {SELLER: many}
+        for n in range(MIN_ESTABLISHED_FUNDER_NONCE):
+            self.assertEqual(report_exchange_candidates({DIST: n}, {DIST: many}, {}, {}, sp), set(), n)
+        wide_out = {DIST: set(range(MAX_PAYTO_OUTGOING_RECIPIENTS + 1))}
+        self.assertEqual(report_exchange_candidates({DIST: 1}, {DIST: {addr("4", 0)}}, wide_out, {}, sp), set())
+        self.assertEqual(report_exchange_candidates({DIST: MIN_ESTABLISHED_FUNDER_NONCE}, {DIST: many}, {}, {}, sp), {DIST})
+
+    def test_high_nonce_alone_still_counts_and_few_payers_do_not(self):
         few = {addr("4", i) for i in range(3)}
-        sp = {SELLER: many | few}
-        self.assertEqual(report_exchange_candidates({HOT: 10**6}, {HOT: few}, {}, {}, sp), set())
-        self.assertEqual(report_exchange_candidates({DIST: HIGH_NONCE_FUNDER_CUTOFF - 1}, {DIST: many}, {}, {}, sp), set())
-        wide_out = {HOT: set(range(MAX_PAYTO_OUTGOING_RECIPIENTS + 1))}
-        self.assertEqual(report_exchange_candidates({HOT: 0}, {HOT: few}, wide_out, {}, sp), set())
-        self.assertEqual(report_exchange_candidates({HOT: HIGH_NONCE_FUNDER_CUTOFF}, {HOT: few}, wide_out, {}, sp), {HOT})
+        sp = {SELLER: few}
+        self.assertEqual(report_exchange_candidates({HOT: HIGH_NONCE_FUNDER_CUTOFF}, {HOT: few}, {}, {}, sp), {HOT})
+        self.assertEqual(report_exchange_candidates({HOT: 25_092}, {HOT: few}, {}, {}, sp), set())
 
     def test_payers_outside_the_sample_do_not_count(self):
         # 12/14 scope lesson: the fan-out count and the related set come from the same sample.
         in_sample = {addr("5", i) for i in range(10)}
         rolled_out = {addr("6", i) for i in range(40)}
         sp = {SELLER: in_sample}
-        self.assertEqual(report_exchange_candidates({HOT: 10**6}, {HOT: in_sample | rolled_out}, {}, {}, sp), set())
+        self.assertEqual(report_exchange_candidates({HOT: 25_092}, {HOT: in_sample | rolled_out}, {}, {}, sp), set())
         self.assertEqual(wide_fanout_funders({HOT: in_sample | rolled_out}, in_sample), set())
 
     def test_payers_of_linked_sellers_are_related(self):
         payers = {addr("7", i) for i in range(MAX_UNRELATED_FUNDER_FANOUT + 5)}
-        c = report_exchange_candidates({HOT: 10**6}, {HOT: payers}, {}, {SELLER: {HOT}}, {SELLER: payers})
+        c = report_exchange_candidates({HOT: 25_092}, {HOT: payers}, {}, {SELLER: {HOT}}, {SELLER: payers})
         self.assertEqual(c, set())
 
 
