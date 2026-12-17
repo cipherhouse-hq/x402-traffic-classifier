@@ -1,6 +1,7 @@
 """public/og.png must say what the data it was built from says."""
 
 import json
+import math
 import re
 import tempfile
 import unittest
@@ -95,6 +96,8 @@ class SiteOgCardTest(unittest.TestCase):
         site_og.render(self.meta["input"], boxes)
         self.assertGreater(len(boxes), 20)
         for name, (x0, y0, x1, y1) in boxes:
+            # Whole pixels: an element covers floor(x0)..ceil(x1).
+            x0, y0, x1, y1 = math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1)
             self.assertTrue(safe <= x0 and safe <= y0 and x1 <= x_max and y1 <= y_max,
                             f"{name!r} at {(x0, y0, x1, y1)} leaves the {safe}px safe box")
         # And in the shipped file: nothing but background outside the box.

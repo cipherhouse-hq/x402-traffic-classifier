@@ -76,8 +76,19 @@ jobs:
         continue-on-error: true
         run: python -m src.site_og || echo "::warning::og.png render step failed; keeping the previous card."
 
+      # Data tests block the publish. The share-card tests (test_site_og) run in their
+      # own non-blocking step below, so an og.png problem can never stop the data refresh.
       - name: Run Python unit tests
-        run: python -m unittest discover -s tests -v
+        run: |
+          MODULES=$(ls tests/test_*.py | grep -v '/test_site_og\.py$' | sed 's#/#.#; s/\.py$//')
+          python -m unittest -v $MODULES
+
+      - name: Check site share card (non-blocking)
+        continue-on-error: true
+        run: |
+          if ! python -m unittest -v tests.test_site_og; then
+            echo "::warning::og.png checks failed; data is still published, fix the share card separately."
+          fi
 
       - name: Commit and push updated dataset
         id: commit

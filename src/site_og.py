@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import sys
 from datetime import date
@@ -197,6 +198,17 @@ def fit_sizes(spec: dict[str, Any]) -> dict[str, int]:
     raise ValueError("body text does not fit at the minimum size")
 
 
+def ink_width(draw: ImageDraw.ImageDraw, s: str, font: Any) -> float:
+    """Right edge of the drawn glyphs when the text starts at x=0 (may be fractional)."""
+    return draw.textbbox((0, 0), s, font=font, anchor="ls")[2]
+
+
+def right_aligned_x(right: float, width: float) -> int:
+    """Rule for every right-aligned element: x0 = floor(right - width), so the ink can
+    never cross `right`, however FreeType rounds the width on this machine."""
+    return math.floor(right - width)
+
+
 def render(data: dict[str, Any], boxes: list | None = None) -> Image.Image:
     """Draw the card. If boxes is a list, every drawn element's (name, bbox) is appended."""
     spec = card_spec(data)
@@ -230,7 +242,7 @@ def render(data: dict[str, Any], boxes: list | None = None) -> Image.Image:
     # Top row: what this is on the left, the mark on the right.
     row1 = top + cap + 2
     text((left, row1), spec["kicker"], regular, PALETTE["ink_muted"])
-    bx = right - draw.textlength(spec["brand"], font=regular)
+    bx = right_aligned_x(right, ink_width(draw, spec["brand"], regular))
     text((bx, row1), spec["brand"], regular, PALETTE["ink_muted"])
     sq, gap = round(body * 0.31), 3
     mx, my = int(bx - 14 - (2 * sq + gap)), row1 - (2 * sq + gap)
@@ -262,8 +274,9 @@ def render(data: dict[str, Any], boxes: list | None = None) -> Image.Image:
     order = [k for k, _, _ in spec["legend"]]
     sw = round(body * 0.7)
     legend_w = round(body * 1.125) + max(
-        draw.textlength(f"{name} {pct}", font=regular) for _, name, pct in spec["legend"])
-    lx = round(right - legend_w)
+        draw.textlength(name + " ", font=regular) + ink_width(draw, pct, regular)
+        for _, name, pct in spec["legend"])
+    lx = right_aligned_x(right, legend_w)
     c_left, c_right = left, lx - body
     c_top = stats_y + desc + 28
     axis_y = bottom - desc
@@ -289,7 +302,7 @@ def render(data: dict[str, Any], boxes: list | None = None) -> Image.Image:
 
     a_first, a_last = spec["axis"]
     text((c_left, axis_y), a_first, regular, PALETTE["ink_muted"])
-    text((c_right, axis_y), a_last, regular, PALETTE["ink_muted"], anchor="rs")
+    text((right_aligned_x(c_right, ink_width(draw, a_last, regular)), axis_y), a_last, regular, PALETTE["ink_muted"])
 
     # Legend with each class's share of all payments, spread from chart top to the axis row.
     first_base, last_base = c_top + cap, axis_y
