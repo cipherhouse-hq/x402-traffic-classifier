@@ -19,8 +19,10 @@ payer. These rules read the pair's full-chain history (every block in a lookback
    key here; the evidence is the shared fixed schedule, seller and amount.
 
 Class mapping (method doc: script = mechanical cadence, fixed micro-amount, single endpoint):
-fleet members and payers whose dominant pair passes the cadence test move from agent/human to
-script. operator_test (checked first) and insufficient_data (sample gate) never change.
+only fleet members move from agent/human to script, so every move needs all four conditions
+(shared funder, same seller, same exact amount, fixed schedule). A payer whose pair passes the
+cadence test outside any fleet is annotated, never moved. operator_test (checked first) and
+insufficient_data (sample gate) never change.
 
 Enable with CADENCE_FLEET_RULE=1. When off, nothing here runs and the output is unchanged.
 """
@@ -41,7 +43,6 @@ CADENCE_MAX_IQR_RATIO = 0.25
 CADENCE_MIN_MEDIAN_GAP_SEC = 300.0
 CADENCE_AMOUNT_TOLERANCE = 0.01
 CADENCE_MIN_AMOUNT_MODE_SHARE = 0.95
-CADENCE_DOMINANT_PAIR_SHARE = 0.50
 
 FLEET_MIN_WALLETS = 20
 FLEET_GAP_TOLERANCE = 0.20
@@ -119,8 +120,10 @@ def eligible_fleet_funders(payer_funders: dict[str, Iterable[str]], funder_kinds
 
 
 def detect_fleets(pair_stats: dict[tuple[str, str], dict[str, Any]], payer_funders: dict[str, set[str]],
-                  min_wallets: int = FLEET_MIN_WALLETS) -> dict[str, dict[str, Any]]:
+                  min_wallets: int | None = None) -> dict[str, dict[str, Any]]:
     """Return payer -> fleet info. A payer joins the largest qualifying fleet it belongs to."""
+    if min_wallets is None:
+        min_wallets = FLEET_MIN_WALLETS
     groups: dict[tuple[str, str, float], list[tuple[str, float]]] = defaultdict(list)
     for (payer, seller), st in pair_stats.items():
         if not passes_cadence(st):
@@ -147,9 +150,11 @@ def detect_fleets(pair_stats: dict[tuple[str, str], dict[str, Any]], payer_funde
 
 
 def apply_overlay(classified: list[dict[str, Any]], pair_stats: dict[tuple[str, str], dict[str, Any]],
-                  fleets: dict[str, dict[str, Any]], sample_pair_counts: dict[tuple[str, str], int],
-                  enabled: bool) -> list[dict[str, Any]]:
-    """Return the classified list with the preview rules applied. enabled=False returns it untouched."""
+                  fleets: dict[str, dict[str, Any]], enabled: bool) -> list[dict[str, Any]]:
+    """Return the classified list with the preview rules applied. enabled=False returns it untouched.
+
+    Only fleet members move (all four conditions). A cadence-passing pair outside a fleet is
+    recorded in the row's cadence_fleet annotation and the class stays as it was."""
     if not enabled:
         return classified
     by_payer_pairs: dict[str, list[tuple[str, dict[str, Any]]]] = defaultdict(list)
@@ -162,8 +167,6 @@ def apply_overlay(classified: list[dict[str, Any]], pair_stats: dict[tuple[str, 
         cls = r["class"]
         fleet = fleets.get(addr)
         passing = [(s, st) for s, st in by_payer_pairs.get(addr, []) if passes_cadence(st)]
-        sampled = max(1, int(r.get("payments", 0) or 0))
-        dominant = [(s, st) for s, st in passing if sample_pair_counts.get((addr, s), 0) / sampled >= CADENCE_DOMINANT_PAIR_SHARE]
         if fleet is None and not passing:
             out.append(r)
             continue
@@ -174,17 +177,11 @@ def apply_overlay(classified: list[dict[str, Any]], pair_stats: dict[tuple[str, 
                               for s, st in passing],
             "class_before": cls,
         }
-        if cls in RECLASSIFIABLE and (fleet is not None or dominant):
+        if cls in RECLASSIFIABLE and fleet is not None:
             r["class"] = "script"
-            if fleet is not None:
-                reason = (f"Same-funder fleet: {fleet['wallets']} wallets funded by {fleet['funder'][:10]} pay "
-                          f"{fleet['seller'][:10]} ${fleet['amount_usdc']:g} every ~{fleet['median_gap_sec'] / 3600:.2f}h (full chain)")
-                r["confidence"] = max(float(r.get("confidence", 0.0)), 0.80)
-            else:
-                s, st = dominant[0]
-                reason = (f"Full-chain fixed schedule to {s[:10]} (${st['modal_amount']:g} every "
-                          f"~{st['median_gap_sec'] / 3600:.2f}h, {st['band_share']:.0%} of gaps within 20% of median)")
-                r["confidence"] = max(float(r.get("confidence", 0.0)), 0.70)
+            reason = (f"Same-funder fleet: {fleet['wallets']} wallets funded by {fleet['funder'][:10]} pay "
+                      f"{fleet['seller'][:10]} ${fleet['amount_usdc']:g} every ~{fleet['median_gap_sec'] / 3600:.2f}h (full chain)")
+            r["confidence"] = max(float(r.get("confidence", 0.0)), 0.80)
             r["reasons"] = [reason] + list(r.get("reasons", []))[:5]
         out.append(r)
     return out
@@ -236,22 +233,55 @@ def select_candidate_pairs(classified: list[dict[str, Any]], settlements: Iterab
 
 def fetch_pair_histories(rpc: Any, pairs: set[tuple[str, str]], start_block: int, end_block: int,
                          chunk_blocks: int = 48_000) -> dict[tuple[str, str], list[tuple[int, float]]]:
-    """USDC Transfer(from=payer, to=seller) logs over every block in [start_block, end_block]."""
+    """USDC Transfer(from=payer, to=seller) logs over every block in [start_block, end_block].
+
+    A log without blockTimestamp (some providers omit it) gets its block's header timestamp. Logs whose
+    header cannot be read are counted and reported in one warning, never dropped silently."""
     from src.funding import TOPIC_TRANSFER, _pad_addr, _rpc_get_transfer_logs
 
     by_seller: dict[str, list[str]] = defaultdict(list)
     for p, t in sorted(pairs):
         by_seller[t].append(p)
     hist: dict[tuple[str, str], list[tuple[int, float]]] = defaultdict(list)
+    block_ts: dict[int, int | None] = {}
+    filled = dropped = 0
     for t, plist in by_seller.items():
         for cs in range(start_block, end_block + 1, chunk_blocks):
             ce = min(end_block, cs + chunk_blocks - 1)
             for lg in _rpc_get_transfer_logs(rpc, [_pad_addr(a) for a in plist], _pad_addr(t), cs, ce, topic0=TOPIC_TRANSFER):
                 frm = "0x" + lg["topics"][1][-40:].lower()
+                if (frm, t) not in pairs:
+                    continue
                 bts = lg.get("blockTimestamp")
-                if (frm, t) in pairs and bts:
-                    hist[(frm, t)].append((int(bts, 16), int(lg["data"], 16) / 1e6))
+                if bts:
+                    ts = int(bts, 16)
+                else:
+                    ts = _block_timestamp(rpc, lg.get("blockNumber"), block_ts)
+                    if ts is None:
+                        dropped += 1
+                        continue
+                    filled += 1
+                hist[(frm, t)].append((ts, int(lg["data"], 16) / 1e6))
+    if filled or dropped:
+        print(f"[cadence_fleet] WARNING: {filled + dropped} pair logs had no blockTimestamp; "
+              f"{filled} filled from block headers, {dropped} dropped (header unavailable).", flush=True)
     return hist
+
+
+def _block_timestamp(rpc: Any, block_hex: Any, cache: dict[int, int | None]) -> int | None:
+    """Header timestamp for a log's block, cached per block; None when it cannot be read."""
+    try:
+        bn = int(block_hex, 16) if isinstance(block_hex, str) else int(block_hex)
+    except (TypeError, ValueError):
+        return None
+    if bn not in cache:
+        try:
+            blk = rpc.single("eth_getBlockByNumber", [hex(bn), False])
+            ts = blk.get("timestamp") if isinstance(blk, dict) else None
+            cache[bn] = (int(ts, 16) if isinstance(ts, str) else int(ts)) if ts is not None else None
+        except Exception:  # noqa: BLE001 - a failed header read is counted, not fatal
+            cache[bn] = None
+    return cache[bn]
 
 
 def run_preview(rpc: Any, classified: list[dict[str, Any]], settlements: Iterable[dict[str, Any]],
@@ -263,5 +293,4 @@ def run_preview(rpc: Any, classified: list[dict[str, Any]], settlements: Iterabl
     start = max(0, latest_block - int(PAIR_LOOKBACK_DAYS * 86400 * blocks_per_sec))
     hist = fetch_pair_histories(rpc, pairs, start, latest_block)
     stats = {k: pair_cadence_stats(v) for k, v in hist.items()}
-    sample_counts = Counter((str(s["payer"]).lower(), str(s["pay_to"]).lower()) for s in sett)
-    return apply_overlay(classified, stats, detect_fleets(stats, funders), sample_counts, enabled=True)
+    return apply_overlay(classified, stats, detect_fleets(stats, funders), enabled=True)

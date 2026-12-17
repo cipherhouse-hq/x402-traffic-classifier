@@ -43,10 +43,20 @@ running the same hourly $0.02 job share their "agent" signals too (2 payTo, depe
 those signals reflect one program's template rather than per-wallet decisions. A new bucket would change
 the taxonomy, every share denominator and visible copy, so it is not used.
 
-Scope of moves: only agent or human payers move to script. operator_test is checked first and
-insufficient_data is the sample gate; neither changes. A payer outside any fleet moves only when its
-cadence-passing pair holds >= 50% of its sampled payments. A scheduled job inside a multi-seller payer
-is annotated, not moved.
+Scope of moves: only agent or human fleet members move to script, so every move needs all four
+conditions together (shared funder, same seller, same exact amount, fixed schedule). operator_test is
+checked first and insufficient_data is the sample gate; neither changes. A payer with a cadence-passing
+pair outside any fleet is annotated in payers.json and keeps its class. (The earlier cadence-only path,
+which moved 2 wallets at the 0.50 dominance boundary, was removed after the independent review.)
+
+IQR cutoff: kept at 0.25 on purpose. The review found 35 more same-template wallets between 0.25 and
+0.30; leaving them as agent is the conservative choice (likely false negatives, not false positives).
+
+Missing `blockTimestamp`: a pair log without it gets its block header timestamp. Logs whose header
+cannot be read are counted and reported in one warning line; none are dropped silently.
+
+Flag-off identity: `tests/test_index_flag_off_e2e.py` runs the full `run_index` pipeline on a pinned
+offline fixture and checks every output file's sha256 against hashes produced by main (25a55ae).
 
 ## Cost
 

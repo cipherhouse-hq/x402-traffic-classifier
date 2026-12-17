@@ -1,0 +1,14 @@
+{
+  "sha256": {
+    "dashboard.json": "8af0f4bb0df8b90625dbd51b4ac39b475fb0d7bae1a8514928d8be13fafbfa77",
+    "payers.json": "a46e3d34ad76814bc31bde9182f0ad8072f092d488de0b8a516e7a9d4c80c62c",
+    "seller_reports.json": "f84935e81595e48d0f934432f88da07a769ab9e6bf3796e6db9e9342bbd58a4a",
+    "sellers.json": "684e0f05d7f94aa3019406423b440db0bacba81a3a9cf70e91afc471220d39c3",
+    "weekly_source.json": "c241f652abdb97124d84be46c45174f0ec285dd01e6a16e7c932bc773f74c375"
+  },
+  "classes": {
+    "agent": 34,
+    "insufficient_data": 15,
+    "script": 24
+  }
+}

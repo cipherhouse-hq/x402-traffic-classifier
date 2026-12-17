@@ -1,7 +1,9 @@
 """Preview cadence + fleet rules (flag CADENCE_FLEET_RULE, default off)."""
 from __future__ import annotations
 
+import contextlib
 import inspect
+import io
 import json
 import random
 import unittest
@@ -105,7 +107,7 @@ class TestFleet(unittest.TestCase):
         fleets = cf.detect_fleets(stats, funders)
         rows = [row(wallet(0), "agent"), row(wallet(1), "human"), row(wallet(2), "script"),
                 row(wallet(3), "operator_test"), row(wallet(4), "insufficient_data", 2)]
-        out = {r["address"]: r for r in cf.apply_overlay(rows, stats, fleets, {}, enabled=True)}
+        out = {r["address"]: r for r in cf.apply_overlay(rows, stats, fleets, enabled=True)}
         self.assertEqual(out[wallet(0)]["class"], "script")
         self.assertEqual(out[wallet(1)]["class"], "script")
         self.assertEqual(out[wallet(2)]["class"], "script")
@@ -114,20 +116,31 @@ class TestFleet(unittest.TestCase):
         self.assertEqual(out[wallet(0)]["cadence_fleet"]["class_before"], "agent")
         self.assertTrue(out[wallet(0)]["reasons"][0].startswith("Same-funder fleet"))
 
-    def test_cadence_without_fleet_needs_dominant_pair(self):
+    def test_cadence_without_fleet_never_moves(self):
+        # All four conditions are required together: a fixed schedule alone (no shared-funder fleet)
+        # is annotated only, even when that pair is all of the payer's sampled payments.
         a = wallet(7)
         stats = {(a, SELLER): cf.pair_cadence_stats(hourly())}
-        rows = [row(a, "agent", payments=10)]
-        minor = cf.apply_overlay(rows, stats, {}, {(a, SELLER): 2}, enabled=True)[0]
-        self.assertEqual(minor["class"], "agent")  # scheduled job inside a multi-seller payer: annotate only
-        self.assertIn("cadence_fleet", minor)
-        major = cf.apply_overlay(rows, stats, {}, {(a, SELLER): 6}, enabled=True)[0]
-        self.assertEqual(major["class"], "script")
+        out = cf.apply_overlay([row(a, "agent", payments=10)], stats, {}, enabled=True)[0]
+        self.assertEqual(out["class"], "agent")
+        self.assertIn("cadence_fleet", out)
+        self.assertIsNone(out["cadence_fleet"]["fleet"])
+        self.assertFalse(hasattr(cf, "CADENCE_DOMINANT_PAIR_SHARE"))
+
+    def test_fleet_min_wallets_read_at_call_time(self):
+        stats = self._stats(25)
+        funders = {wallet(i): {CUSTODIAL} for i in range(25)}
+        old = cf.FLEET_MIN_WALLETS
+        try:
+            cf.FLEET_MIN_WALLETS = 30
+            self.assertEqual(cf.detect_fleets(stats, funders), {})
+        finally:
+            cf.FLEET_MIN_WALLETS = old
 
     def test_overlay_does_not_mutate_input(self):
         rows = [row(wallet(0), "agent")]
         before = json.dumps(rows, sort_keys=True)
-        cf.apply_overlay(rows, self._stats(25), cf.detect_fleets(self._stats(25), {wallet(i): {CUSTODIAL} for i in range(25)}), {}, enabled=True)
+        cf.apply_overlay(rows, self._stats(25), cf.detect_fleets(self._stats(25), {wallet(i): {CUSTODIAL} for i in range(25)}), enabled=True)
         self.assertEqual(json.dumps(rows, sort_keys=True), before)
 
 
@@ -147,10 +160,10 @@ class TestFlagOffGuard(unittest.TestCase):
         agents = [p["address"] for p in payers if p["class"] == "agent"][:30]
         stats = {(a, SELLER): cf.pair_cadence_stats(hourly(seed=i)) for i, a in enumerate(agents)}
         fleets = cf.detect_fleets(stats, {a: {CUSTODIAL} for a in agents})
-        out = cf.apply_overlay(payers, stats, fleets, Counter(), enabled=False)
+        out = cf.apply_overlay(payers, stats, fleets, enabled=False)
         self.assertEqual(json.dumps(out, sort_keys=True), json.dumps(payers, sort_keys=True))
         if len(agents) >= cf.FLEET_MIN_WALLETS:
-            on = cf.apply_overlay(payers, stats, fleets, Counter(), enabled=True)
+            on = cf.apply_overlay(payers, stats, fleets, enabled=True)
             self.assertNotEqual(json.dumps(on, sort_keys=True), json.dumps(payers, sort_keys=True))
 
     def test_indexer_hook_is_gated_and_ci_does_not_enable_it(self):
@@ -167,19 +180,32 @@ class TestFlagOffGuard(unittest.TestCase):
 class FakeRpc:
     """eth_getLogs over an in-memory list of (payer, seller, block, ts, amount) transfers."""
 
-    def __init__(self, transfers):
+    def __init__(self, transfers, omit_ts_blocks=(), headers=None):
         self.transfers = transfers
+        self.omit_ts_blocks = set(omit_ts_blocks)
+        self.headers = headers or {}
         self.calls = 0
+        self.header_calls = 0
 
     def single(self, method, params):
         self.calls += 1
+        if method == "eth_getBlockByNumber":
+            self.header_calls += 1
+            ts = self.headers.get(int(params[0], 16))
+            return {"number": params[0], "timestamp": hex(ts)} if ts is not None else None
         q = params[0]
         frm = {t[-40:] for t in (q["topics"][1] if isinstance(q["topics"][1], list) else [q["topics"][1]])}
         to = {t[-40:] for t in (q["topics"][2] if isinstance(q["topics"][2], list) else [q["topics"][2]])}
         lo, hi = int(q["fromBlock"], 16), int(q["toBlock"], 16)
-        return [{"topics": ["0x0", "0x" + "0" * 24 + p[2:], "0x" + "0" * 24 + s[2:]], "blockNumber": hex(b),
-                 "blockTimestamp": hex(ts), "data": hex(int(round(a * 1e6))), "transactionHash": "0x1", "logIndex": "0x0"}
-                for p, s, b, ts, a in self.transfers if p[2:] in frm and s[2:] in to and lo <= b <= hi]
+        out = []
+        for p, s, b, ts, a in self.transfers:
+            if p[2:] in frm and s[2:] in to and lo <= b <= hi:
+                lg = {"topics": ["0x0", "0x" + "0" * 24 + p[2:], "0x" + "0" * 24 + s[2:]], "blockNumber": hex(b),
+                      "blockTimestamp": hex(ts), "data": hex(int(round(a * 1e6))), "transactionHash": "0x1", "logIndex": "0x0"}
+                if b in self.omit_ts_blocks:
+                    del lg["blockTimestamp"]
+                out.append(lg)
+        return out
 
 
 class TestRunPreview(unittest.TestCase):
@@ -198,6 +224,21 @@ class TestRunPreview(unittest.TestCase):
         self.assertGreater(rpc.calls, 0)
         self.assertEqual(Counter(r["class"] for r in out), Counter({"script": 22}))
         self.assertEqual(out[1]["cadence_fleet"]["fleet"]["wallets"], 22)
+
+    def test_missing_block_timestamp_is_filled_or_counted(self):
+        a = wallet(1)
+        ev = hourly(n=30)
+        transfers = [(a, SELLER, 1000 + k, ts, amt) for k, (ts, amt) in enumerate(ev)]
+        omit = {1000, 1001, 1002}
+        headers = {1000: ev[0][0], 1001: ev[1][0]}  # block 1002's header is unavailable
+        rpc = FakeRpc(transfers, omit_ts_blocks=omit, headers=headers)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            hist = cf.fetch_pair_histories(rpc, {(a, SELLER)}, 0, 5000)
+        self.assertEqual(len(hist[(a, SELLER)]), 29)
+        self.assertIn((ev[0][0], 0.02), hist[(a, SELLER)])
+        self.assertEqual(rpc.header_calls, 3)
+        self.assertIn("3 pair logs had no blockTimestamp; 2 filled from block headers, 1 dropped", buf.getvalue())
 
 
 if __name__ == "__main__":
