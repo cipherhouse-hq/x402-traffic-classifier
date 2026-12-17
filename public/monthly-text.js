@@ -8,6 +8,11 @@
     fleet_rule: "same-funder fleet rule",
     operator_test_trace: "current operator-test funding trace",
   };
+  // Short names for chart labels ("30-day figures: fleet rule").
+  const RULE_SHORT_LABELS = {
+    fleet_rule: "fleet rule",
+    operator_test_trace: "operator-test trace",
+  };
   const NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   function monthLabel(m) {
@@ -149,7 +154,7 @@
     );
   }
 
-  const api = { notInBars, headlineNote, monthLabel, rulesOf, comparable, methodChange, segments, takeaway, boundaries, allHave, RULE_LABELS };
+  const api = { notInBars, headlineNote, monthLabel, rulesOf, comparable, methodChange, segments, takeaway, boundaries, allHave, RULE_LABELS, RULE_SHORT_LABELS };
   root.MonthlyText = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

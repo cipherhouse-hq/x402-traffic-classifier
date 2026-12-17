@@ -655,7 +655,9 @@
     const containerW = Math.max(320, Math.round(wrap.clientWidth || 1160));
     const isPhone = containerW <= 600;
     const W = containerW;
-    const H = isPayers ? (isPhone ? 256 : 292) : isPhone ? 242 : 278;
+    // Room above the plot for the label of the right-edge method line, only when that line is drawn.
+    const headLabelRoom = headMissing.length ? 20 : 0;
+    const H = (isPayers ? (isPhone ? 256 : 292) : isPhone ? 242 : 278) + headLabelRoom;
     const margin = isPayers
       ? isPhone
         ? { top: 14, right: 8, bottom: 54, left: 38 }
@@ -663,6 +665,7 @@
       : isPhone
         ? { top: 14, right: 8, bottom: 42, left: 38 }
         : { top: 16, right: 176, bottom: 40, left: 48 };
+    margin.top += headLabelRoom;
     const plotW = W - margin.left - margin.right;
     const plotH = H - margin.top - margin.bottom;
 
@@ -796,7 +799,15 @@
         })
         .join("")}
       ${headMissing.length
-        ? `<line class="monthly-method-line" x1="${(W - margin.right + (isPhone ? 0 : 6)).toFixed(1)}" y1="${margin.top - 6}" x2="${(W - margin.right + (isPhone ? 0 : 6)).toFixed(1)}" y2="${margin.top + plotH + 4}" stroke="#EDEAE2" stroke-width="1.5" stroke-dasharray="4 4"><title>Method change after the last bar: the 30-day figures add the ${esc(headMissing.map((r) => MT.RULE_LABELS[r] || r).join(", "))}</title></line>`
+        ? (() => {
+            const xh = W - margin.right + (isPhone ? 0 : 6);
+            const ruleNames = headMissing.map((r) => MT.RULE_SHORT_LABELS[r] || MT.RULE_LABELS[r] || r).join(", ");
+            // Label sits above the plot at the top of the line, right-aligned to it, so it never covers a bar or the class labels.
+            return `<g class="monthly-method-head">
+              <text class="monthly-method-label" x="${(xh + (isPhone ? 0 : 4)).toFixed(1)}" y="${(margin.top - 10).toFixed(1)}" text-anchor="end" fill="#A39E93" font-size="${isPhone ? 11 : 12}" font-family="Instrument Sans, sans-serif">30-day figures: ${esc(ruleNames)}</text>
+              <line class="monthly-method-line" x1="${xh.toFixed(1)}" y1="${margin.top - 6}" x2="${xh.toFixed(1)}" y2="${margin.top + plotH + 4}" stroke="#EDEAE2" stroke-width="1.5" stroke-dasharray="4 4"><title>Method change after the last bar: the 30-day figures add the ${esc(headMissing.map((r) => MT.RULE_LABELS[r] || r).join(", "))}</title></line>
+            </g>`;
+          })()
         : ""}
       ${rightLabels}
     </svg>`;
