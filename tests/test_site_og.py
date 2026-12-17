@@ -1,5 +1,7 @@
 """public/og.png must say what the data it was built from says."""
 
+import contextlib
+import io
 import json
 import math
 import re
@@ -115,8 +117,12 @@ class SiteOgFailureTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "og.png"
             out.write_bytes(b"previous")
-            with mock.patch.object(site_og, "render", side_effect=RuntimeError("boom")):
+            # Capture stdout so the expected ::warning:: line is not a CI annotation.
+            buf = io.StringIO()
+            with mock.patch.object(site_og, "render", side_effect=RuntimeError("boom")), \
+                    contextlib.redirect_stdout(buf):
                 self.assertEqual(site_og.main(["--dashboard", str(DASHBOARD), "--out", str(out)]), 0)
+            self.assertIn("::warning::og.png render failed", buf.getvalue())
             self.assertEqual(out.read_bytes(), b"previous")
             self.assertFalse((Path(tmp) / "og.png.tmp").exists())
 
@@ -126,7 +132,10 @@ class SiteOgFailureTest(unittest.TestCase):
             bad.write_text("{}", encoding="utf-8")
             out = Path(tmp) / "og.png"
             out.write_bytes(b"previous")
-            self.assertEqual(site_og.main(["--dashboard", str(bad), "--out", str(out)]), 0)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(site_og.main(["--dashboard", str(bad), "--out", str(out)]), 0)
+            self.assertIn("::warning::og.png render failed", buf.getvalue())
             self.assertEqual(out.read_bytes(), b"previous")
 
     def test_changed_number_changes_card(self):
