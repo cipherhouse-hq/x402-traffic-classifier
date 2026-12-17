@@ -60,23 +60,45 @@ class OperatorTestMatch:
     reason: str
 
 
-def report_exchange_candidates(nonces, funded_payers, outgoing, seller_funders, seller_payers):
-    """Apply the existing fan-out thresholds to observed funders, never to the payer itself."""
+def report_exchange_candidates(nonces, funded_payers, outgoing, seller_funders, seller_payers, sample_payers=None):
+    """Funders the seller reports label ``exchange``: hot-wallet evidence only, never the payer itself.
+
+    A funder counts only when it has a high nonce (>= HIGH_NONCE_FUNDER_CUTOFF) AND wide fan-out:
+    more than MAX_PAYTO_OUTGOING_RECIPIENTS observed recipients, or more than
+    MAX_UNRELATED_FUNDER_FANOUT funded payers that are unrelated to the sellers it is linked to.
+    One leg alone is not enough: a fleet's own fresh distributor (nonce 0, fed by one upstream)
+    can fund dozens of payers without being an exchange. Publicly tagged exchanges are labelled
+    separately (KNOWN_FUNDER_TAGS in src.seller_reports.source_type).
+
+    Scope: funded payers are counted only inside the current sample (``sample_payers``, by default
+    every payer in ``seller_payers``), the same scope as the related-payer set they are compared
+    with. A cached payer that rolled out of the sample is unknown, not unrelated.
+    """
     linked = defaultdict(set)
     for seller in seller_payers:
         for f in set(seller_funders.get(seller, ())) | set(outgoing.get(seller, ())):
             linked[f].add(seller)
+    sample = set().union(*seller_payers.values()) if sample_payers is None else set(sample_payers)
 
     candidates = set()
     for funder, payers in funded_payers.items():
-        if (nonces.get(funder, 0) >= HIGH_NONCE_FUNDER_CUTOFF or
-                len(outgoing.get(funder, ())) > MAX_PAYTO_OUTGOING_RECIPIENTS):
+        if nonces.get(funder, 0) < HIGH_NONCE_FUNDER_CUTOFF:
+            continue
+        related = set().union(*(seller_payers[s] for s in linked[funder]))
+        if (len(outgoing.get(funder, ())) > MAX_PAYTO_OUTGOING_RECIPIENTS or
+                len(unrelated_funded_payers(payers, related, sample)) > MAX_UNRELATED_FUNDER_FANOUT):
             candidates.add(funder)
-        elif len(payers) > MAX_UNRELATED_FUNDER_FANOUT:
-            related = set().union(*(seller_payers[s] for s in linked[funder]))
-            if len(payers - related) > MAX_UNRELATED_FUNDER_FANOUT:
-                candidates.add(funder)
     return candidates
+
+
+def wide_fanout_funders(funded_payers, sample_payers) -> set[str]:
+    """Funders with more than MAX_UNRELATED_FUNDER_FANOUT funded payers inside the sample.
+
+    Only these can pass the fan-out leg of report_exchange_candidates, so only these need a nonce
+    lookup beyond the operator-test candidates.
+    """
+    sample = set(sample_payers)
+    return {f for f, ps in funded_payers.items() if len(set(ps) & sample) > MAX_UNRELATED_FUNDER_FANOUT}
 
 
 # Known custodial / bridge funders (public BaseScan tags). Shared with seller_reports.
@@ -981,7 +1003,16 @@ def resolve_operator_test_links(
         for pr in by_seller_payers[pt]:
             candidate_check_nonces.update(payer_funders_map.get(pr, set()) & pt_funded)
 
-    uncached_nonces = sorted(a for a in candidate_check_nonces if a not in nonce_cache)
+    # Count distinct payers funded by each funder across the cache to catch high-fan-out faucets/CEXs/bridges
+    funder_total_payers: dict[str, set[str]] = defaultdict(set)
+    for pr_addr, rec in payer_inc_cache.items():
+        for f_addr in rec.get("funders", []):
+            funder_total_payers[f_addr].add(pr_addr)
+
+    # Wide fan-out funders also need a nonce for the exchange label (report_exchange_candidates); they
+    # are looked up in the same batch but are not operator-test exclusion candidates.
+    fanout_nonce_checks = wide_fanout_funders(funder_total_payers, by_payer_sellers.keys()) - fac_addrs
+    uncached_nonces = sorted(a for a in candidate_check_nonces | fanout_nonce_checks if a not in nonce_cache)
     if uncached_nonces:
         if time.monotonic() >= deadline:
             timed_out = True
@@ -1008,12 +1039,6 @@ def resolve_operator_test_links(
                     nonce_cache[a] = int(nhex, 16) if isinstance(nhex, str) and nhex.startswith("0x") else 0
             else:
                 _note_incomplete(1, False)
-
-    # Count distinct payers funded by each funder across the cache to catch high-fan-out faucets/CEXs/bridges
-    funder_total_payers: dict[str, set[str]] = defaultdict(set)
-    for pr_addr, rec in payer_inc_cache.items():
-        for f_addr in rec.get("funders", []):
-            funder_total_payers[f_addr].add(pr_addr)
 
     excluded_funders: set[str] = {ZERO_ADDRESS, USDC_BASE.lower()} | fac_addrs
     high_nonce_count = 0
@@ -1045,6 +1070,7 @@ def resolve_operator_test_links(
     exchange_candidates = report_exchange_candidates(
         nonce_cache, funder_total_payers, pay_to_funded_map, pay_to_funders_map,
         {pt: by_seller_payers[pt] for pt in qualifying_sellers},
+        sample_payers=by_payer_sellers.keys(),
     )
     funder_confounds = compute_funder_confounds(
         payer_funders={pr: payer_funders_map.get(pr, set()) for pr in scan_payers},
