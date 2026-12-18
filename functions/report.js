@@ -163,9 +163,9 @@ function compactDay(row) {
 
 // Inline seller lookup on the sample report. pos tells the two boxes apart in the lookup URL;
 // the funnel counts the landing as sample_to_lookup from src=sample.
-function lookupBox(pos, label) {
+function lookupBox(pos, label, note = "") {
   return `<div class="lookup-panel lookup-entry-panel sample-lookup">
-    <label class="lookup-entry-label" for="lookup-${pos}">${label}</label>
+    <label class="lookup-entry-label" for="lookup-${pos}">${label}</label>${note ? `\n    <p class="paid-note">${note}</p>` : ""}
     <form class="lookup-form" data-lookup-entry="sample" data-lookup-pos="${pos}" novalidate>
       <input class="lookup-input mono" id="lookup-${pos}" name="address" placeholder="paste your Base seller address" spellcheck="false" autocomplete="off">
       <button type="submit" class="lookup-submit">Scan address</button>
@@ -198,7 +198,8 @@ export function statement(address, report, sample = false) {
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
   <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `Our block sample (${report.coverage}% of Base blocks):` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}<button class="print-link">Print report</button></div>
-  ${sample ? "<p>The paid report is a full 30-day scan of your address, not a sample.</p>\n  " : ""}<p class="answer">${finding(rows,report,sample)}</p>${sample ? "\n  " + lookupBox("top", "See this report for your seller") : ""}${charts(rows,sample)}
+  <p class="answer">${finding(rows,report,sample)}</p>${sample ? "\n  " + lookupBox("top", "See this report for your seller",
+    "The paid report is a full 30-day scan of your address, not a sample.") : ""}${charts(rows,sample)}
   ${funds.section}${sample ? "\n  " + lookupBox("findings", "Check your own seller") : ""}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
   <p>Funding uses the last 1.5 million blocks at most. Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
