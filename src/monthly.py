@@ -59,6 +59,12 @@ DEFAULT_MONTHLY_WINDOW_SECONDS = 200  # 30×200s = 6,000s (100 min, ~0.23% of mo
 MONTHLY_SAMPLE_SPEC = f"{DEFAULT_MONTHLY_WINDOWS}x{DEFAULT_MONTHLY_WINDOW_SECONDS}s"
 MONTHLY_TIMESTAMP_SOURCE = "block_header"
 
+# Closed months sampled under these method versions are kept, not resampled. 2.1.0 only adds the x402
+# upto scheme (about 0.1% of payments in the published scope, item 782); resampling six closed months
+# through the free archive RPCs for that is slow and failed on archive limits (preview run 50263090024).
+# Each month keeps its own heuristic_version and method label, so the history stays truthful.
+CLOSED_MONTH_COMPATIBLE_VERSIONS = frozenset({"2.0.0", HEURISTIC_VERSION})
+
 ARCHIVE_LOG_RPCS = [
     "https://base.gateway.tenderly.co",
     "https://base.drpc.org",
@@ -755,7 +761,7 @@ def update_monthly_history(
             if (
                 existing
                 and not existing.get("is_partial", False)
-                and existing.get("heuristic_version") == HEURISTIC_VERSION
+                and existing.get("heuristic_version") in CLOSED_MONTH_COMPATIBLE_VERSIONS
                 and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
                 and existing.get("sample_spec") == MONTHLY_SAMPLE_SPEC
                 and existing.get("ci_95", {}).get("agent", {}).get("settlement_shares_all", {}).get("method") == "payer_cluster_bootstrap"
@@ -869,7 +875,7 @@ def main() -> int:
             mkey not in force_months
             and existing
             and not existing.get("is_partial", False)
-            and existing.get("heuristic_version") == HEURISTIC_VERSION
+            and existing.get("heuristic_version") in CLOSED_MONTH_COMPATIBLE_VERSIONS
             and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
             and existing.get("sample_spec") == MONTHLY_SAMPLE_SPEC
             and existing.get("ci_95", {}).get("agent", {}).get("settlement_shares_all", {}).get("method") == "payer_cluster_bootstrap"
