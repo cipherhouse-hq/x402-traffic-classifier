@@ -1,6 +1,6 @@
 import {signPayment} from "./report-wallet.js";
-import { ineligibleReason, unavailable } from "./live-report.js";
-import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?live=6";
+import { ineligibleReason, unavailable } from "./live-report.js?live=1";
+import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?live=7";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 const summaryStatus = document.getElementById("reportStatusLine");

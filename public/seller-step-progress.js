@@ -1,4 +1,4 @@
-import { OVER_PAYERS_MESSAGE } from "./live-report.js";
+import { OVER_PAYERS_MESSAGE } from "./live-report.js?live=1";
 
 export const DEFAULT_INITIAL_MINUTES = 5;
 export const DEFAULT_LOOKBACK_DAYS = 30;
