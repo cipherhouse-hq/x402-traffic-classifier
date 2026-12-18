@@ -66,6 +66,12 @@
     return lo === hi ? pct(lo) : `${pct(lo)}\u2060–\u2060${pct(hi)}`;
   }
 
+  // The number a monthly bar's shares are based on: classified payers on the payer tab,
+  // every sampled settlement on the settlements tab (src/monthly.py settlement_shares_all).
+  function barCount(m, isPayers) {
+    return Number((isPayers ? m.classified_payers : m.total_payments) || 0);
+  }
+
   function takeaway(months, isPayers) {
     if (!months.length) return { text: "", methodNote: "" };
     const key = isPayers ? "payer_shares_classified" : "settlement_shares_all";
@@ -141,7 +147,7 @@
     return `${note} ${label} reads about ${times} times more of its month than the other bars, so do not read the step into ${label} as a change.`;
   }
 
-  const api = { notInBars, headlineNote, monthLabel, rulesOf, comparable, methodChange, segments, takeaway, boundaries, allHave, RULE_LABELS, RULE_SHORT_LABELS };
+  const api = { barCount, notInBars, headlineNote, monthLabel, rulesOf, comparable, methodChange, segments, takeaway, boundaries, allHave, RULE_LABELS, RULE_SHORT_LABELS };
   root.MonthlyText = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

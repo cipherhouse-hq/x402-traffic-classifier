@@ -1,6 +1,7 @@
 // Monthly takeaway copy is generated from monthly_trend and never compares across a method change.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import "../public/monthly-text.js";
 
 const MT = globalThis.MonthlyText;
@@ -51,4 +52,12 @@ test("headline rules missing from the bars produce a marker note, not a comparis
   const read = [month("2026-11", 0.18, 0.16, 0.2, { coverage_pct: 0.23 }), month("2026-12", 0.16, 0.14, 0.18, { is_partial: true, coverage_pct: 1.16 })];
   assert.match(MT.headlineNote(read, ["fleet_rule"]), /Dec\* reads about five times more of its month than the other bars, so do not read the step into Dec\* as a change\.$/);
   assert.equal(MT.headlineNote(ms, []), "");
+});
+
+test("the n under a bar is what that tab's shares are divided by", () => {
+  const m = { classified_payers: 297, unique_payers: 1143, total_payments: 34328, classified_payments: 33309 };
+  assert.equal(MT.barCount(m, true), 297);
+  assert.equal(MT.barCount(m, false), 34328);
+  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(app, /const nLbl = `n \$\{fmtInt\(MT\.barCount\(m, isPayers\)\)\}`;/);
 });

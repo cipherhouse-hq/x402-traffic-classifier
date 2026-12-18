@@ -562,6 +562,8 @@
     }
 
     const sampleTbody = document.getElementById("monthlySampleTableBody");
+    const countHead = document.getElementById("monthlyCountHead");
+    if (countHead) countHead.textContent = isPayers ? "Classified / seen payers" : "Sampled settlements";
     if (sampleTbody) {
       sampleTbody.innerHTML = months
         .map((m) => {
@@ -572,7 +574,7 @@
           const mLabelMobile = fmtMonthShort(m.month, m.is_partial, false);
           return `<tr>
             <td><strong class="lbl-desktop">${esc(mLabelDesktop)}</strong><strong class="lbl-mobile">${esc(mLabelMobile)}</strong></td>
-            <td class="num"><span class="lbl-desktop">${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)}</span><span class="lbl-mobile">${fmtInt(m.classified_payers)}</span></td>
+            <td class="num"><span class="lbl-desktop">${isPayers ? `${fmtInt(m.classified_payers)} of ${fmtInt(m.unique_payers)}` : fmtInt(MT.barCount(m, false))}</span><span class="lbl-mobile">${fmtInt(MT.barCount(m, isPayers))}</span></td>
             <td class="num">${fmtPct(shares.agent || 0)} <span class="ci-range">(${esc(ciSpan)})</span></td>
             <td class="num">${fmtPct(shares.script || 0)}</td>
             <td class="num monthly-col-desktop-only">${fmtPct(shares.human || 0)}</td>
@@ -587,13 +589,13 @@
     const W = containerW;
     // Room above the plot for the label of the right-edge method line, only when that line is drawn.
     const headLabelRoom = headMissing.length ? 20 : 0;
-    const H = (isPayers ? (isPhone ? 256 : 292) : isPhone ? 242 : 278) + headLabelRoom;
+    const H = (isPayers ? (isPhone ? 256 : 292) : isPhone ? 256 : 278) + headLabelRoom;
     const margin = isPayers
       ? isPhone
         ? { top: 14, right: 8, bottom: 54, left: 38 }
         : { top: 16, right: 176, bottom: 54, left: 48 }
       : isPhone
-        ? { top: 14, right: 8, bottom: 42, left: 38 }
+        ? { top: 14, right: 8, bottom: 56, left: 38 }
         : { top: 16, right: 176, bottom: 40, left: 48 };
     margin.top += headLabelRoom;
     const plotW = W - margin.left - margin.right;
@@ -655,19 +657,24 @@
         }
 
         const mLbl = fmtMonthShort(m.month, m.is_partial, !isPhone);
-        const nLbl = `n ${fmtInt(m.classified_payers)}`;
+        const nLbl = `n ${fmtInt(MT.barCount(m, isPayers))}`;
         const unclsCount = Number((m.payer_counts || {}).insufficient_data ?? Math.max(0, (m.unique_payers || 0) - (m.classified_payers || 0)));
         const unclsLine = isPayers
           ? `<text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 47).toFixed(1)}" text-anchor="middle" fill="#8A857A" font-size="${isPhone ? 10 : 11}" font-family="Instrument Sans, sans-serif">${esc(isPhone ? `+${fmtInt(unclsCount)}` : `+${fmtInt(unclsCount)} not classified`)}</text>`
           : "";
         const subFontSize = isPhone ? 11 : 12;
+        // Settlement counts are too wide for a phone slot on one line, so "n" and the count stack.
+        const stackN = isPhone && !isPayers;
+        const nMarkup = stackN
+          ? `n <tspan x="${cx.toFixed(1)}" dy="13">${esc(nLbl.slice(2))}</tspan>`
+          : esc(nLbl);
 
         return `<g class="monthly-bar-group" data-midx="${i}" tabindex="0" role="button" aria-label="${esc(m.month)} monthly breakdown">
           ${segs.join("")}
           <rect class="monthly-bar-outline" x="${x.toFixed(1)}" y="${margin.top}" width="${barW.toFixed(1)}" height="${plotH}" fill="transparent" stroke="transparent" stroke-width="1.2" />
           ${directLbls.join("")}
           <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 17).toFixed(1)}" text-anchor="middle" fill="#EDEAE2" font-size="12" font-weight="500" font-family="Instrument Sans, sans-serif">${esc(mLbl)}</text>
-          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${esc(nLbl)}</text>
+          <text x="${cx.toFixed(1)}" y="${(margin.top + plotH + 33).toFixed(1)}" text-anchor="middle" fill="#A39E93" font-size="${subFontSize}" font-family="Instrument Sans, sans-serif">${nMarkup}</text>
           ${unclsLine}
         </g>`;
       })
