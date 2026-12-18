@@ -18,6 +18,11 @@ on:
         description: "Duration in seconds per stratified window"
         required: false
         default: "500"
+      force_scheme_coverage:
+        description: "Run the internal monthly scheme-coverage metric now (normally only on the 1st, UTC)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -129,3 +134,32 @@ jobs:
             exit 0
           fi
           npx --yes wrangler@4 pages deploy public             --project-name cipherhouse-x402-classifier             --branch main             --commit-hash "${{ steps.commit.outputs.sha }}"             --commit-message "$(git log -1 --format=%s)"
+
+      # Internal monthly metric (item 784): x402 exact-Permit2 / upto-Permit2 proxy settlements the
+      # EIP-3009 reader does not count, as a share of the extrapolated EIP-3009 count. Runs after the
+      # publish and deploy so it can never block or delay them; on the 1st (UTC) or when forced.
+      # Output stays internal: data/internal/ is git-ignored, never added by the commit step, outside
+      # public/, and only uploaded as a run artifact. A share > 2% by count prints a ::warning::.
+      - name: Internal scheme coverage metric (monthly)
+        id: scheme_coverage
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          FORCE: ${{ github.event.inputs.force_scheme_coverage || 'false' }}
+        run: |
+          if [ "$(date -u +%d)" != "01" ] && [ "$FORCE" != "true" ]; then
+            echo "Scheme coverage metric runs on day 1 (UTC) only; skipped."
+            exit 0
+          fi
+          START=$(date +%s)
+          python -u scripts/scheme_coverage.py --out data/internal/scheme_coverage.json --max-seconds 780
+          echo "Scheme coverage step took $(( $(date +%s) - START ))s."
+
+      - name: Upload internal scheme coverage artifact
+        if: hashFiles('data/internal/scheme_coverage.json') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheme-coverage-internal
+          path: data/internal/scheme_coverage.json
+          retention-days: 90

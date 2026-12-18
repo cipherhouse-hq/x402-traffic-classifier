@@ -12,3 +12,6 @@ apify-actor/storage/
 
 # Local wrangler account cache (account id + email)
 .cloudflare/
+
+# Internal metrics (CI artifact only, never committed or published)
+data/internal/
