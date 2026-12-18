@@ -1065,7 +1065,7 @@
       const winSec = meta.window_seconds || 500;
       methodDataEl.textContent =
         `Rolling ${meta.window_days || 30}-day figures use ${fmtInt(meta.windows_sampled)} stratified ${winSec}s windows ` +
-        `(${fmtInt(meta.total_blocks_scanned)} blocks, ${meta.coverage_pct}% coverage) over Base USDC AuthorizationUsed logs from ` +
+        `(${fmtInt(meta.total_blocks_scanned)} blocks, ${meta.coverage_pct}% coverage) over Base USDC ${(meta.settlement_schemes || []).includes("upto") ? "AuthorizationUsed and x402 upto-proxy settlement logs" : "AuthorizationUsed logs"} from ` +
         `${fmtInt(meta.facilitator_registry_count)} registered x402 facilitators. ` +
         `Closed monthly bars each sample 30 stratified 200s windows (100 min, 0.22-0.23% of the month), ` +
         `with 95% payer-clustered bootstrap intervals on settlement shares and Wilson intervals on classified payer shares.`;

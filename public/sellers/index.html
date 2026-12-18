@@ -219,7 +219,7 @@
         </div>
         <div class="method-block">
           <h3>Public Base mainnet logs only</h3>
-          <p id="methodChainText">All counts come from public Base mainnet USDC EIP-3009 AuthorizationUsed logs routed through registered x402 facilitators in a rolling 30-day stratified time-window sample. Outbound clicks are counted anonymously as totals.</p>
+          <p id="methodChainText">All counts come from public Base mainnet USDC settlements (EIP-3009 AuthorizationUsed logs and x402 upto-proxy settlements) routed through registered x402 facilitators in a rolling 30-day stratified time-window sample. Outbound clicks are counted anonymously as totals.</p>
           <p id="methodScopeText">Classification and ranking cover Base native USDC payments settled by the listed facilitators through EIP-3009 (transferWithAuthorization or receiveWithAuthorization) or through the usage-based <code>upto</code> scheme (Permit2 upto proxy); the payer is the USDC sender (Transfer.from / authorizer), not the facilitator that submits the transaction. Not counted yet: x402 v2 exact-Permit2 payments and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.</p>
         </div>
         <div class="method-block">

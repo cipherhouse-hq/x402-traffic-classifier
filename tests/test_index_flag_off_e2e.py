@@ -2,7 +2,8 @@
 
 tests/fixtures/index_flag_off_golden.json holds the sha256 of every file run_index writes, produced by
 tests/index_fixture.py against main 25a55ae (before the preview code existed), re-hashed for method 2.1.0
-(upto scheme): that diff is meta only (heuristic_version, method_version_note, upto counters), classes unchanged. The fixture contains a
+(upto scheme): that diff is meta only (heuristic_version, method_version_note, upto counters, sellers.json
+disclaimer wording), classes unchanged. The fixture contains a
 same-funder hourly fleet that the preview rule would move, so the flag-on run must differ.
 """
 from __future__ import annotations

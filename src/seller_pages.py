@@ -628,7 +628,7 @@ def render_ranking_og_png(sellers_payload: dict[str, Any], out_path: Path) -> No
             draw.line([(inner_x, row_y - 11), (inner_right, row_y - 11)], fill=PALETTE["hairline"], width=1)
 
     # Footer inside safe area (y <= 567)
-    footer_left = "Base mainnet USDC EIP-3009 · Heuristic estimates on distinct payer addresses in our sample"
+    footer_left = "Base mainnet x402 USDC · Heuristic estimates on distinct payer addresses in our sample"
     draw.text((left, 538), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
 
     _atomic_write_png(out_path, img)
@@ -911,7 +911,7 @@ def render_seller_page_html(
         <div class="stat-cell">
           <div class="stat-label">USDC volume</div>
           <div class="stat-line"><span class="stat-value">{fmt_usd(usdc_volume)}</span></div>
-          <div class="stat-sub">Base mainnet EIP-3009</div>
+          <div class="stat-sub">Base mainnet x402 USDC</div>
         </div>
       </div>
     </section>

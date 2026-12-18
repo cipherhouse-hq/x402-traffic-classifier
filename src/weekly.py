@@ -742,7 +742,7 @@ def render_weekly_chart_png(payload: dict[str, Any], out_path: Path) -> None:
     fig.text(
         0.075,
         0.032,
-        f"CipherHouse · Base mainnet USDC EIP-3009 · {STANDING_CAVEAT}",
+        f"CipherHouse · Base mainnet x402 USDC · {STANDING_CAVEAT}",
         fontsize=9.5,
         color=ink_muted,
         ha="left",
@@ -982,7 +982,7 @@ def render_weekly_page_html(
       <div class="section-head">
         <div>
           <h2>Daily settlements by payer class</h2>
-          <p class="section-sub">Base mainnet EIP-3009 USDC settlements across the {int(win["windows_sampled"])} sampled 500-second windows in week {html.escape(week_key)}.</p>
+          <p class="section-sub">Base mainnet x402 USDC settlements across the {int(win["windows_sampled"])} sampled 500-second windows in week {html.escape(week_key)}.</p>
         </div>
         <a class="section-link" href="/weekly/{html.escape(week_key)}/chart.png" target="_blank" rel="noopener">Open PNG (1200&times;675) &rarr;</a>
       </div>
@@ -1232,7 +1232,7 @@ def render_weekly_index_html(
       <div class="context-title">
         <h1>x402 on Base &mdash; Weekly snapshots</h1>
         <p class="context-summary">
-          One checkable snapshot per ISO week from Base mainnet EIP-3009 USDC settlements. Past completed weeks stay frozen.
+          One checkable snapshot per ISO week from Base mainnet x402 USDC settlements. Past completed weeks stay frozen.
         </p>
       </div>
     </div>

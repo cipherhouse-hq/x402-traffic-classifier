@@ -443,7 +443,7 @@ def build_sellers_dataset(
                 "Public x402 manifests",
             ],
             "disclaimer": (
-                "Heuristic behavioral estimates from public Base mainnet EIP-3009 USDC settlements. "
+                "Heuristic behavioral estimates from public Base mainnet x402 USDC settlements (EIP-3009 and upto schemes). "
                 "A 'script-like' label describes automated payment cadence and is not an accusation "
                 "or judgment of seller legitimacy."
             ),
