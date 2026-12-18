@@ -239,6 +239,7 @@ h1 {
 #sampleScopeNote {
   width: 0;
   min-width: 100%;
+  text-wrap: balance;
 }
 
 .correction-note {
