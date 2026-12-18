@@ -11,6 +11,7 @@
 // D1 rows are capped at 2 MB. Long values are split across parts of at most CHUNK chars.
 export const CHUNK = 500_000;
 const SWEEP_RATE = 0.02;
+const MAX_PARAMS = 100; // D1's limit on bound parameters per query.
 
 export const isD1 = db => !!db && typeof db.prepare === "function" && typeof db.batch === "function";
 
@@ -36,6 +37,28 @@ export function d1Store(db, ns, legacy = null, { now = () => Date.now(), random 
       }
       if (raw == null) return null;
       return type === "json" ? JSON.parse(raw) : raw;
+    },
+    // get() for many keys in one query per MAX_PARAMS - 1 keys (the namespace takes one).
+    // useLegacy picks which never-written keys still fall back to the legacy KV namespace.
+    async getMany(keys, useLegacy = () => true) {
+      const found = new Map();
+      for (let i = 0; i < keys.length; i += MAX_PARAMS - 1) {
+        const chunk = keys.slice(i, i + MAX_PARAMS - 1);
+        const { results = [] } = await db
+          .prepare("SELECT key, value, expires_at FROM kv_store WHERE ns = ?1 AND key IN (" +
+            chunk.map((_, n) => "?" + (n + 2)).join(", ") + ") ORDER BY key, part")
+          .bind(ns, ...chunk)
+          .all();
+        for (const row of results) {
+          if (!found.has(row.key)) found.set(row.key, []);
+          found.get(row.key).push(row);
+        }
+      }
+      return Promise.all(keys.map(async key => {
+        const rows = found.get(key);
+        if (rows) return alive(rows[0]) ? rows.map(r => r.value).join("") : null;
+        return legacy && useLegacy(key) ? (await legacy.get(key)) ?? null : null;
+      }));
     },
     async put(key, value, options = {}) {
       const text = String(value);

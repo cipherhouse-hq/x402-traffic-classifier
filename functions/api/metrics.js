@@ -10,16 +10,36 @@ const INTERNAL_COUNTERS = [
   "lookup_submit_home", "lookup_submit_ranking", "lookup_submit_seller",
 ];
 
+// Human and bot counters, in the order they are destructured below.
+const COUNTERS = [
+  "visits_human", "visits_bot", "json_fetches_human",
+  "json_fetches_bot", "ranking_views", "ranking_views_bot",
+  "ranking_outbound_clicks", "ranking_outbound_clicks_bot", "seller_page_views_human",
+  "seller_page_views_bot", "badge_loads_human", "badge_loads_proxy",
+  "badge_loads_bot", "badge_clicks_human", "badge_clicks_bot",
+  "weekly_views_human", "weekly_views_bot", "share_clicks_link_human",
+  "share_clicks_link_bot", "share_clicks_badge_human", "share_clicks_badge_bot",
+  "share_landings_human", "share_landings_bot", "lookup_human",
+  "lookup_bot", "lookup_share_clicks_human", "lookup_share_clicks_bot",
+  "lookup_share_landings_human", "lookup_share_landings_bot", "lookup_submit_home_human",
+  "lookup_submit_home_bot", "lookup_submit_ranking_human", "lookup_submit_ranking_bot",
+  "lookup_submit_seller_human", "lookup_submit_seller_bot",
+];
+
+// One D1 query for all of them: D1 Free allows 50 queries per invocation. A plain KV store
+// has no multi-key read. *_internal keys never existed in the legacy namespace.
+async function readCounters(kv, keys) {
+  if (!kv) return keys.map(() => 0);
+  const raw = kv.getMany
+    ? await kv.getMany(keys, key => !key.endsWith("_internal"))
+    : await Promise.all(keys.map(key => kv.get(key)));
+  return raw.map(value => parseInt(value || "0", 10) || 0);
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const kv = metricsStore(env);
   const preview = request ? isPreviewHost(request) : false;
-
-  async function readInt(key) {
-    if (!kv) return 0;
-    const raw = await kv.get(key);
-    return parseInt(raw || "0", 10) || 0;
-  }
 
   const [
     visitsHuman,
@@ -57,50 +77,14 @@ export async function onRequestGet(context) {
     lookupSubmitRankingBot,
     lookupSubmitSellerHuman,
     lookupSubmitSellerBot,
-  ] = await Promise.all([
-    readInt("visits_human"),
-    readInt("visits_bot"),
-    readInt("json_fetches_human"),
-    readInt("json_fetches_bot"),
-    readInt("ranking_views"),
-    readInt("ranking_views_bot"),
-    readInt("ranking_outbound_clicks"),
-    readInt("ranking_outbound_clicks_bot"),
-    readInt("seller_page_views_human"),
-    readInt("seller_page_views_bot"),
-    readInt("badge_loads_human"),
-    readInt("badge_loads_proxy"),
-    readInt("badge_loads_bot"),
-    readInt("badge_clicks_human"),
-    readInt("badge_clicks_bot"),
-    readInt("weekly_views_human"),
-    readInt("weekly_views_bot"),
-    readInt("share_clicks_link_human"),
-    readInt("share_clicks_link_bot"),
-    readInt("share_clicks_badge_human"),
-    readInt("share_clicks_badge_bot"),
-    readInt("share_landings_human"),
-    readInt("share_landings_bot"),
-    readInt("lookup_human"),
-    readInt("lookup_bot"),
-    readInt("lookup_share_clicks_human"),
-    readInt("lookup_share_clicks_bot"),
-    readInt("lookup_share_landings_human"),
-    readInt("lookup_share_landings_bot"),
-    readInt("lookup_submit_home_human"),
-    readInt("lookup_submit_home_bot"),
-    readInt("lookup_submit_ranking_human"),
-    readInt("lookup_submit_ranking_bot"),
-    readInt("lookup_submit_seller_human"),
-    readInt("lookup_submit_seller_bot"),
-  ]);
+    ...internalCounts
+  ] = await readCounters(kv, [...COUNTERS, ...INTERNAL_COUNTERS.map(name => name + "_internal")]);
 
   const metricsKv = preview ? env?.REPORT_PREVIEW_KV : kv;
   const [{rows: series, landings, internal: internalStages}, refererLandingsUtc] = await Promise.all([
     funnelWithAttribution(metricsKv),
     refererLandings(metricsKv),
   ]);
-  const internalCounts = await Promise.all(INTERNAL_COUNTERS.map(name => readInt(name + "_internal")));
   const body = {
     seller_report_utc: series,
     service: "cipherhouse-x402-classifier",

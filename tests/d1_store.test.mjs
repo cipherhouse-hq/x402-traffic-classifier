@@ -115,3 +115,44 @@ test("stores fall back to KV when no D1 binding is present", () => {
   assert.equal(reportStore({ SELLER_REPORTS: kv, REPORT_CLAIMS: {} }), kv);
   assert.equal(reportStore({ SELLER_REPORTS: kv, REPORT_CLAIMS: fakeD1() }).backend, "d1");
 });
+
+// Counts every statement /api/metrics runs. D1 Free allows 50 per invocation.
+test("/api/metrics reads all counters in one query; KV fallback only for human and bot keys", async () => {
+  const db = fakeD1();
+  let queries = 0;
+  const counted = { ...db, prepare: text => {
+    const wrap = s => ({ ...s, bind: (...a) => wrap(s.bind(...a)), all: () => { queries++; return s.all(); } });
+    return wrap(db.prepare(text));
+  } };
+  const legacy = kvMock({ visits_human: "7", visits_bot: "9", lookup_human: "3", visits_internal: "99" });
+  const read = [];
+  const kv = { ...legacy, get: k => { read.push(k); return legacy.get(k); } };
+  const store = d1Store(db, "metrics");
+  await store.put("visits_bot", "12");
+  await store.put("lookup_human", "5", { expirationTtl: -1 });
+  await store.put("weekly_views_internal", "4");
+  db.sql.prepare("UPDATE kv_store SET expires_at = 1 WHERE key = 'lookup_human'").run();
+  const get = async () => (await getMetrics({ request: new Request("https://x402.ratingplay.cc/api/metrics"),
+    env: { REPORT_CLAIMS: counted, METRICS_KV: kv } })).json();
+  const body = await get();
+  assert.equal(queries, 3); // counters, report: page, ref: page
+  assert.deepEqual([body.visits_human, body.visits_bot, body.lookup_human, body.internal.visits, body.internal.weekly_views],
+    [7, 12, 0, 0, 4]);
+  assert.ok(read.length > 0 && read.every(k => !k.endsWith("_internal")));
+  assert.ok(!read.includes("visits_bot") && !read.includes("lookup_human"));
+
+  const insert = db.sql.prepare("INSERT INTO kv_store (ns, key, part, value) VALUES ('metrics', ?, 0, '1')");
+  for (let i = 0; i < 1500; i++) insert.run("ref:" + i);
+  queries = 0;
+  await get();
+  assert.equal(queries, 4); // one more list page per 1,000 rows
+});
+
+test("d1Store getMany matches get, across the parameter limit", async () => {
+  const store = d1Store(fakeD1(), "metrics", kvMock({ k7: "old" }));
+  await store.put("k0", "a");
+  await store.put("k150", "y".repeat(CHUNK + 1));
+  await store.delete("k3");
+  const keys = Array.from({ length: 201 }, (_, i) => "k" + i);
+  assert.deepEqual(await store.getMany(keys), await Promise.all(keys.map(k => store.get(k))));
+});
