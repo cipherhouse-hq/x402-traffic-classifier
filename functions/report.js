@@ -45,11 +45,11 @@ function finding(rows, report, sample) {
   const days = Math.max(1,Math.round((report.last-report.first)/86400));
   const human = report.payer_counts.human;
   const who = sample ? "payers in our sample" : "payers";
-  const share = human === 0 ? `Across the window, none of the ${who}`
+  const share = human === 0 ? (sample ? "None of the payers in our sample" : "Across the window, none of the payers")
     : `${pct(human,sum(Object.values(report.payer_counts)))} of ${who}`;
   // Block samples miss most of a payer's history, so they are never compared week to week.
   const trend = !sample && report.complete === true ? classTrend(rows,key) : "";
-  return `${subjects[key]} made ${pct(count,sum(rows.map(r=>r.n)))} of payments over these ${days} days${trend}. ${share} looked human.`;
+  return `${subjects[key]} made ${pct(count,sum(rows.map(r=>r.n)))} of ${sample ? "sampled " : ""}payments over these ${days} days${trend}. ${share} looked human.`;
 }
 
 function edgeLabels(rows) {
@@ -108,7 +108,7 @@ function charts(rows, sample) {
     bars += `<rect x="${x+dx*.055}" y="${84-height}" width="${dx*.89}" height="${height}" fill="var(--human)"/>`;
   });
   return `<section class="plots"><h2>Daily payment mix</h2>
-  <p>Each column shows the day’s payment mix. ${counts ? "Small counts (1–4) appear above the bars. " : ""}A tick marks zero ${sample ? "sampled " : ""}payments.</p>
+  <p>Each column shows the day’s payment mix. ${counts ? "Small counts (1–4) appear above the bars. " : ""}A tick marks zero ${sample ? "sampled " : ""}payments.${sample ? " Insufficient data means we caught a payer only once or twice in our sample." : ""}</p>
   <div class="plot"><div class="graph"><div class="scale"><span>100%</span><span>50%</span><span>0%</span></div>
   <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix">
   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--insuff-fill)"/><path d="M0 7L7 0" stroke="var(--insuff-stripe)" stroke-width="1.5"/></pattern></defs>
@@ -198,7 +198,7 @@ export function statement(address, report, sample = false) {
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
   <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `Our block sample (${report.coverage}% of Base blocks):` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}<button class="print-link">Print report</button></div>
-  <p class="answer">${finding(rows,report,sample)}</p>${sample ? "\n  " + lookupBox("top", "See this report for your seller") : ""}${charts(rows,sample)}
+  ${sample ? "<p>The paid report is a full 30-day scan of your address, not a sample.</p>\n  " : ""}<p class="answer">${finding(rows,report,sample)}</p>${sample ? "\n  " + lookupBox("top", "See this report for your seller") : ""}${charts(rows,sample)}
   ${funds.section}${sample ? "\n  " + lookupBox("findings", "Check your own seller") : ""}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
   <p>Funding uses the last 1.5 million blocks at most. Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>

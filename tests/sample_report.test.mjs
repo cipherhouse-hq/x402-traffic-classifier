@@ -35,7 +35,7 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   assert.match(html,/<p class="fund-caption">All 444 payments were funded from wallets with no exchange or bridge link; /);
   assert.match(html,/<tr class="zero"><th scope="row"><i class="exchange"[^>]*><\/i>Exchange<\/th><td>0<\/td><td>–<\/td>/);
   assert.match(html,/<i class="other"[^>]*><\/i>Other<\/th><td>444<\/td><td>100%<\/td>/);
-  assert.match(html,/<p class="answer">Script-like payers made 78\.4% of payments over these 17 days/);
+  assert.match(html,/<p class="answer">Script-like payers made 78\.4% of sampled payments over these 17 days/);
   // Two inline boxes: under the top summary and right after the findings, before the notes.
   assert.equal(html.match(/data-lookup-entry="sample"/g).length,2);
   // Top box sits between the headline finding and the first chart.
