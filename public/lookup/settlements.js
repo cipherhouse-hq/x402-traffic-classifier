@@ -16,6 +16,13 @@ export const DEFAULT_RPC_URL = "https://base-rpc.publicnode.com";
 export const TOPIC_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 export const TOPIC_AUTHORIZATION_USED = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
 
+// x402 upto scheme: x402UptoPermit2Proxy emits Settled() / SettledWithPermit() after Permit2 moves USDC.
+// Same rule as src/log_parser.py extract_upto_transfer_from_receipt.
+export const UPTO_PERMIT2_PROXY = "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002";
+export const TOPIC_UPTO_SETTLED = "0x97088ec3606cfe8cc112180570d03fcde05f9b8e1bfef8e27784eaf5dd5691b6";
+export const TOPIC_UPTO_SETTLED_WITH_PERMIT = "0xde5b89d10fc800c459329c382fabfcad0be0ed7e5328e01fae04e507b09ef5d8";
+const UPTO_SETTLED_TOPICS = new Set([TOPIC_UPTO_SETTLED, TOPIC_UPTO_SETTLED_WITH_PERMIT]);
+
 export const EIP3009_SELECTORS = {
   "0xe3ee160e": "transferWithAuthorization",
   "0xcf092995": "transferWithAuthorization_bytes",
@@ -100,6 +107,32 @@ export function hasAuthorizationUsedForPayer(receipt, expectedPayer, usdcAddress
   return false;
 }
 
+const logIndexOf = (log) =>
+  typeof log.logIndex === "string" ? parseInt(log.logIndex, 16) : Number(log.logIndex ?? -1);
+
+// Log indexes of USDC Transfer logs settled by the upto proxy in this receipt: for each proxy
+// Settled log, the last USDC Transfer before it and after the previous Settled log.
+export function uptoSettledTransferLogIndexes(receipt, usdcAddress = USDC_BASE) {
+  const out = new Set();
+  if (!receipt || !Array.isArray(receipt.logs)) return out;
+  if (receipt.status !== undefined && !["0x1", "1", 1].includes(receipt.status)) return out;
+  const targetUsdc = normalizeAddress(usdcAddress);
+  const logs = [...receipt.logs].sort((a, b) => logIndexOf(a) - logIndexOf(b));
+  let candidate = null;
+  for (const log of logs) {
+    const addr = normalizeAddress(log.address);
+    const topics = log.topics || [];
+    const topic0 = String(topics[0] || "").toLowerCase();
+    if (addr === UPTO_PERMIT2_PROXY && UPTO_SETTLED_TOPICS.has(topic0)) {
+      if (candidate !== null) out.add(candidate);
+      candidate = null;
+    } else if (addr === targetUsdc && topics.length >= 3 && topic0 === TOPIC_TRANSFER) {
+      candidate = logIndexOf(log);
+    }
+  }
+  return out;
+}
+
 export function parseTransferLog(log, usdcAddress = USDC_BASE) {
   if (!log || normalizeAddress(log.address) !== normalizeAddress(usdcAddress)) return null;
   const topics = log.topics || [];
@@ -144,14 +177,21 @@ export function filterAndBuildSettlements({
     if (!fac) continue;
 
     let method = null;
+    let scheme = "eip3009";
     if (normalizeAddress(tx.to) === normalizeAddress(usdcAddress)) {
       const decoded = decodeEip3009Calldata(tx.input);
       if (!decoded || decoded.payer !== tr.payer || decoded.amount_usdc <= 0) continue;
       method = decoded.method;
     } else {
       const receipt = receiptByHash.get(tr.tx_hash);
-      if (!hasAuthorizationUsedForPayer(receipt, tr.payer, usdcAddress)) continue;
-      method = "proxy_eip3009";
+      if (hasAuthorizationUsedForPayer(receipt, tr.payer, usdcAddress)) {
+        method = "proxy_eip3009";
+      } else if (tr.payer !== tr.pay_to && uptoSettledTransferLogIndexes(receipt, usdcAddress).has(tr.log_index)) {
+        method = "upto_permit2";
+        scheme = "upto";
+      } else {
+        continue;
+      }
     }
 
     const dedupKey = `${tr.tx_hash}:${tr.payer}:${tr.pay_to}:${tr.amount_usdc}`;
@@ -168,6 +208,7 @@ export function filterAndBuildSettlements({
       facilitator: fac.name,
       facilitator_address: fac.address,
       method,
+      scheme,
     });
   }
   return out;

@@ -61,6 +61,14 @@ def _transfer_log(token_address: str, frm: str, to: str, raw_amount: int, tx_has
     }
 
 
+def _settlement_filter_ok(flt: dict) -> bool:
+    """Settlement log filters may name native USDC and the x402 upto proxy only (never USDbC or spoofs)."""
+    from src.log_parser import UPTO_PERMIT2_PROXY
+
+    addrs = flt["address"] if isinstance(flt["address"], list) else [flt["address"]]
+    return {a.lower() for a in addrs} == {USDC_BASE, UPTO_PERMIT2_PROXY}
+
+
 class _SpoofingRpc:
     """Stub RPC that records eth_getLogs filter addresses and deliberately returns mixed
     native USDC, legacy USDbC, and spoof-token logs to verify client-side defense-in-depth."""
@@ -135,7 +143,7 @@ class TestUsdcAddressFiltering(unittest.TestCase):
         ]
         rpc = _SpoofingRpc(logs)
         parsed = fetch_window_authorization_logs(rpc, 65_000_000, 65_000_200)
-        self.assertTrue(all(c["address"].lower() == USDC_BASE for c in rpc.get_logs_calls))
+        self.assertTrue(rpc.get_logs_calls and all(_settlement_filter_ok(c) for c in rpc.get_logs_calls))
         self.assertEqual(len(parsed), 1)
         self.assertEqual(parsed[0]["tx_hash"], "0x" + "11" * 32)
 
@@ -147,7 +155,7 @@ class TestUsdcAddressFiltering(unittest.TestCase):
         ]
         rpc = _SpoofingRpc(logs)
         parsed = fetch_week_window_logs(rpc, 65_000_000, 65_000_200)
-        self.assertTrue(all(c["address"].lower() == USDC_BASE for c in rpc.get_logs_calls))
+        self.assertTrue(rpc.get_logs_calls and all(_settlement_filter_ok(c) for c in rpc.get_logs_calls))
         self.assertEqual(len(parsed), 1)
         self.assertEqual(parsed[0]["tx_hash"], "0x" + "11" * 32)
 
@@ -193,7 +201,7 @@ class TestUsdcAddressFiltering(unittest.TestCase):
                 window_seconds=200,
                 block_time_index=_StubBlockIndex(),
             )
-        self.assertTrue(all(c["address"].lower() == USDC_BASE for c in rpc.get_logs_calls))
+        self.assertTrue(rpc.get_logs_calls and all(_settlement_filter_ok(c) for c in rpc.get_logs_calls))
         # Only the 1 native USDC settlement is ingested; USDbC and spoof logs are ignored
         self.assertEqual(entry["total_payments"], 1)
         self.assertEqual(entry["unique_payers"], 1)

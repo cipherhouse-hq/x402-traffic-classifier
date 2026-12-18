@@ -18,7 +18,7 @@ Datasets in `public/data/` are refreshed daily at **19:17 UTC (04:17 KST)** via 
 
 ## Data & Facilitator Attribution
 
-1. **Protocol Target:** Base Mainnet (`eip155:8453`) USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`) EIP-3009 `transferWithAuthorization` / `receiveWithAuthorization` settlements (`AuthorizationUsed(address,bytes32)`).
+1. **Protocol Target:** Base Mainnet (`eip155:8453`) USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`) EIP-3009 `transferWithAuthorization` / `receiveWithAuthorization` settlements (`AuthorizationUsed(address,bytes32)`). From method 2.1.0 (18 Dec 2026) also x402 `upto` settlements through the Permit2 upto proxy `0x4020A4f3b7b90ccA423B9fabCc0CE57C6C240002` (`Settled()` / `SettledWithPermit()`; payer, payTo and amount from the USDC `Transfer` just before it). x402 v2 exact-Permit2 is not counted.
 2. **Facilitator Registry (`data/facilitators.json`):** Sourced reproducibly from the open-source [`Merit-Systems/x402scan`](https://github.com/Merit-Systems/x402scan) facilitator registry (`packages/external/facilitators/src/facilitators/*.ts`), covering 31 x402 facilitators (Coinbase CDP, PayAI, FluxA, Ultravioleta DAO, thirdweb, Dexter, Daydreams, x402.rs, and others — 129 relayer addresses total).
 3. **Rolling 30-Day Stratified Indexer (`src/indexer.py`):** Queries keyless public Base RPC endpoints (`https://base-rpc.publicnode.com`, `https://mainnet.base.org`, `https://base.drpc.org`, `https://1rpc.io/base`) with retry/backoff across deterministic block-grid daily windows rotating through UTC hours, decodes direct EIP-3009 calldata (with receipt `Transfer` fallback for proxy/batch relayers), and enriches every unique payer via `eth_getCode` and `eth_getTransactionCount`.
 

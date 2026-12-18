@@ -2,7 +2,7 @@ import {formatShareRoundHalfUp} from "../public/share-percent.js";
 import { reportStore } from "../src/stores.mjs";
 import { isProdHost } from "./_middleware.js";
 import { stripShareTags, stripJsonLd } from "../src/share-tags.mjs";
-import { validReport, preview } from "../src/report-offer.mjs";
+import { validReport, preview, STORED_REPORT_VERSIONS } from "../src/report-offer.mjs";
 import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
 
 const classes = [
@@ -166,6 +166,15 @@ function lookupBox(pos, label) {
   </div>`;
 }
 
+// The coverage sentence follows the method version the report was built with, so stored reports and
+// the frozen sample (a 2.0.0 snapshot) keep the sentence that was true for their data.
+const COVERAGE_V2_0 = "Coverage is limited to Base native USDC via EIP-3009. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based <code>upto</code> scheme, and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.";
+const COVERAGE_V2_1 = "Coverage is limited to Base native USDC via EIP-3009 and the usage-based <code>upto</code> scheme (Permit2 upto proxy). Not counted yet: x402 v2 exact-Permit2 payments and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.";
+export function coverageNote(version) {
+  const [major, minor] = String(version || "").split(".").map(n => parseInt(n, 10));
+  return major > 2 || (major === 2 && minor >= 1) ? COVERAGE_V2_1 : COVERAGE_V2_0;
+}
+
 export function statement(address, report, sample = false) {
   const rows = reportRows(report);
   const total = sum(rows.map(r=>r.n));
@@ -185,7 +194,7 @@ export function statement(address, report, sample = false) {
   ${funds.section}${sample ? "\n  " + lookupBox("findings", "Check your own seller") : ""}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
   <p>Funding uses the last 1.5 million blocks at most. Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
-  <p>Coverage is limited to Base native USDC via EIP-3009. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based <code>upto</code> scheme, and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.</p></section>
+  <p>${coverageNote(report.version)}</p></section>
   <section class="appendix"><h2>Appendix</h2><p>Daily payments and class shares in UTC. A dash means there were no payments.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Daily data"><table>${heads(["Date","Payments",...classes.map(c=>c[1])])}<tbody>
   ${rows.map(r=>`<tr><th scope="row">${r.date}</th><td>${num(r.n)}</td>${classes.map(([k])=>`<td>${pct(r[k],r.n)}</td>`).join("")}</tr>`).join("")}
@@ -215,7 +224,7 @@ export async function onRequestGet({request,env}) {
       report = await reportStore(env)?.get("verified-link:"+token,"json");
     }
   }
-  if (!validReport(report,address))
+  if (!validReport(report,address,STORED_REPORT_VERSIONS))
     return new Response("Report unavailable", {status:404,headers});
   return renderStatement(env,url,report,headers);
 }

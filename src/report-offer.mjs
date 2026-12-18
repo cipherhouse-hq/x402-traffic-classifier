@@ -6,9 +6,13 @@ const count = n => Number.isSafeInteger(n) && n >= 0 && n < MAX_SETTLEMENTS;
 const total = obj => Object.values(obj).reduce((a,b)=>a+b,0);
 const valid = (obj, keys) => obj && Object.keys(obj).length === keys.length && keys.every(k => count(obj[k]));
 
+// Method versions a stored (already paid) report may carry and still be shown. New scans and offers
+// always need the current version; a paid link made under 2.0.0 keeps working after the 2.1.0 bump.
+export const STORED_REPORT_VERSIONS = Object.freeze(["2.0.0", HEURISTIC_VERSION]);
+
 // Validate server aggregates before caching and rendering. Never retain extra fields or wallet lists.
-export function validReport(r,address) {
-  if (!r || r.complete !== true || r.pay_to !== address || r.version !== HEURISTIC_VERSION ||
+export function validReport(r,address,versions=[HEURISTIC_VERSION]) {
+  if (!r || r.complete !== true || r.pay_to !== address || !versions.includes(r.version) ||
       !count(r.payments) || !count(r.payers) || !r.payers || r.payers > r.payments ||
       !Number.isSafeInteger(r.from) || !Number.isSafeInteger(r.to) || r.from < 0 ||
       r.to-r.from+1 !== DEFAULT_LOOKBACK_BLOCKS ||

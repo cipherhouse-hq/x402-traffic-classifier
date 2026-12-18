@@ -76,7 +76,7 @@ test("seller-report live pay step returns 402 with resource.url matching x402.ra
   const report = {
     complete: true,
     pay_to: addr,
-    version: "2.0.0",
+    version: "2.1.0",
     payments: 30,
     payers: 10,
     from,

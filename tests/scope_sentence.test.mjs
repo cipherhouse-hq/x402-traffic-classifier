@@ -6,7 +6,7 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
 
 const EXPECTED_SCOPE_SENTENCE =
-  "Classification and ranking cover Base native USDC payments settled through EIP-3009 (transferWithAuthorization or receiveWithAuthorization) by the listed facilitators; the payer is the USDC sender (Transfer.from / authorizer), not the facilitator that submits the transaction. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based <code>upto</code> scheme, and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.";
+  "Classification and ranking cover Base native USDC payments settled by the listed facilitators through EIP-3009 (transferWithAuthorization or receiveWithAuthorization) or through the usage-based <code>upto</code> scheme (Permit2 upto proxy); the payer is the USDC sender (Transfer.from / authorizer), not the facilitator that submits the transaction. Not counted yet: x402 v2 exact-Permit2 payments and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.";
 
 test("overview (/) and /sellers/ render the exact ingestion scope sentence", () => {
   for (const relPath of [

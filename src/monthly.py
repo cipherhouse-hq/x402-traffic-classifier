@@ -48,7 +48,8 @@ from src.log_parser import (
     Settlement,
     build_settlement_from_tx,
     deduplicate_settlements,
-    parse_authorization_used_log,
+    parse_settlement_log,
+    settlement_log_filter,
 )
 
 DEFAULT_HISTORY_PATH = ROOT / "data" / "monthly_history.json"
@@ -508,12 +509,7 @@ def sample_historical_month(
             res = log_rpc.single(
                 "eth_getLogs",
                 [
-                    {
-                        "address": USDC_BASE,
-                        "topics": [TOPIC_AUTHORIZATION_USED],
-                        "fromBlock": hex(s_blk),
-                        "toBlock": hex(e_blk),
-                    }
+                    settlement_log_filter(s_blk, e_blk)
                 ],
             )
             return res if isinstance(res, list) else []
@@ -527,12 +523,7 @@ def sample_historical_month(
                 chunk_res = log_rpc.single(
                     "eth_getLogs",
                     [
-                        {
-                            "address": USDC_BASE,
-                            "topics": [TOPIC_AUTHORIZATION_USED],
-                            "fromBlock": hex(cur),
-                            "toBlock": hex(hi),
-                        }
+                        settlement_log_filter(cur, hi)
                     ],
                 )
                 if isinstance(chunk_res, list):
@@ -555,7 +546,7 @@ def sample_historical_month(
         with ThreadPoolExecutor(max_workers=3) as ex:
             for res in ex.map(_fetch_month_win, windows):
                 for lg in res:
-                    p = parse_authorization_used_log(lg)
+                    p = parse_settlement_log(lg)
                     if p is not None:
                         parsed_logs.append(p)
 
@@ -656,6 +647,7 @@ def sample_historical_month(
                 "amount_usdc": s.amount_usdc,
                 "facilitator": s.facilitator,
                 "method": s.method,
+                "scheme": s.scheme,
             }
         )
 

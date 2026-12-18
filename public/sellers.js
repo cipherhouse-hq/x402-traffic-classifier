@@ -202,7 +202,7 @@
     set("kpiNamed", fmtInt(meta.identified_sellers));
     set("kpiSettlements", fmtInt(totalSettlements));
     set("kpiVolume", fmtUsd(totalVolume));
-    set("footerMeta", `Base mainnet · USDC EIP-3009 · Heuristic v${meta.heuristic_version}`);
+    set("footerMeta", `Base mainnet · USDC EIP-3009${/^(?:[3-9]|\d{2,})\.|^2\.(?:[1-9]|\d{2,})/.test(String(meta.heuristic_version || "")) ? " + upto" : ""} · Heuristic v${meta.heuristic_version}`);
   }
 
   function renderTable() {

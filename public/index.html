@@ -399,14 +399,14 @@
       <div class="section-head">
         <div>
           <h2>Methodology</h2>
-          <p class="section-sub">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal (earlier published figures used v1). Correction, 6 Dec 2026: all timing signals and 30-day windows now use block-header timestamps (recomputed after Base's 5 Nov 2026 move to 200 ms blocks). 17 Dec 2026: groups of 20 or more wallets that share one funder and pay one seller the same amount on a fixed schedule now count as script, not agent.</p>
+          <p class="section-sub">Method v2, Dec 2026: adds operator-test bucket and dependent-call signal (earlier published figures used v1). Correction, 6 Dec 2026: all timing signals and 30-day windows now use block-header timestamps (recomputed after Base's 5 Nov 2026 move to 200 ms blocks). 17 Dec 2026: groups of 20 or more wallets that share one funder and pay one seller the same amount on a fixed schedule now count as script, not agent. 18 Dec 2026: settlements under the upto scheme (Permit2 upto proxy) are now counted; x402 v2 exact-Permit2 payments are still not counted.</p>
         </div>
       </div>
       <div class="method-columns">
         <div class="method-block">
           <h3>Stratified Base mainnet sample</h3>
           <p id="methodDataText">Rolling 30-day figures use stratified 500s windows resolved to Base block headers across USDC AuthorizationUsed logs from registered x402 facilitators. Closed monthly bars each sample 30 stratified 200s windows (100 min, 0.22-0.23% of the month), with 95% payer-clustered bootstrap intervals on settlement shares and Wilson intervals on classified payer shares. Monthly counts and per-month top-seller breakdowns are published in <a href="/data/monthly_history.json" target="_blank" rel="noopener">monthly_history.json</a>.</p>
-          <p id="methodScopeText">Classification and ranking cover Base native USDC payments settled through EIP-3009 (transferWithAuthorization or receiveWithAuthorization) by the listed facilitators; the payer is the USDC sender (Transfer.from / authorizer), not the facilitator that submits the transaction. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based <code>upto</code> scheme, and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.</p>
+          <p id="methodScopeText">Classification and ranking cover Base native USDC payments settled by the listed facilitators through EIP-3009 (transferWithAuthorization or receiveWithAuthorization) or through the usage-based <code>upto</code> scheme (Permit2 upto proxy); the payer is the USDC sender (Transfer.from / authorizer), not the facilitator that submits the transaction. Not counted yet: x402 v2 exact-Permit2 payments and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.</p>
           <p class="method-limits">Limits: tiny repeated payments can be legitimate metered usage, so they are a suspicion signal, not proof; the funding trace is 1 hop and USDC-only, so payer-only fan-out clusters and ETH funding are not detected.</p>
         </div>
         <div class="method-block">
@@ -465,7 +465,7 @@
           <a href="/data/monthly_history.json" target="_blank" rel="noopener">monthly_history.json</a>
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </span>
-        <span id="footerMeta">Base mainnet · USDC EIP-3009 · Heuristic v2.0.0</span>
+        <span id="footerMeta">Base mainnet · USDC EIP-3009 + upto · Heuristic v2.1.0</span>
       </div>
       <div class="footer-row">
         <span class="footer-links"><span>Contact: <a href="mailto:cipherhouse@ratingplay.cc">cipherhouse@ratingplay.cc</a></span></span>

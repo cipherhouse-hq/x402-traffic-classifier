@@ -49,7 +49,9 @@ from src.log_parser import (
     Settlement,
     build_settlement_from_tx,
     deduplicate_settlements,
-    parse_authorization_used_log,
+    is_upto_event,
+    parse_settlement_log,
+    settlement_log_filter,
 )
 from src.sellers import (
     DEFAULT_MIN_PAYERS,
@@ -75,7 +77,8 @@ FINALIZED_LAG_SECONDS = 180
 # ~31.1 days (head - ~13.44M blocks); older ranges return HTTP 403 "Archive requests require a
 # personal token". 30.5 days leaves ~14h of headroom and still exceeds the 30-day window.
 FUNDING_MAX_LOOKBACK_DAYS = 30.5
-WINDOW_CACHE_VERSION = 3
+# v4 (method 2.1.0): windows also hold upto-scheme settlements, so v3 windows are refetched once.
+WINDOW_CACHE_VERSION = 4
 
 
 class RpcClient:
@@ -643,21 +646,12 @@ def compute_covered_utc_hours(
 
 
 def fetch_window_authorization_logs(rpc: Any, from_b: int, to_b: int) -> list[dict[str, Any]]:
-    """Fetch native Base USDC AuthorizationUsed logs for [from_b, to_b] and parse them."""
-    logs = rpc.single(
-        "eth_getLogs",
-        [
-            {
-                "address": USDC_BASE,
-                "topics": [TOPIC_AUTHORIZATION_USED],
-                "fromBlock": hex(from_b),
-                "toBlock": hex(to_b),
-            }
-        ],
-    ) or []
+    """Fetch and parse settlement events for [from_b, to_b] in one eth_getLogs call: native Base USDC
+    AuthorizationUsed (scheme eip3009) and x402 upto-proxy Settled / SettledWithPermit (scheme upto)."""
+    logs = rpc.single("eth_getLogs", [settlement_log_filter(from_b, to_b)]) or []
     out: list[dict[str, Any]] = []
     for log in logs:
-        parsed = parse_authorization_used_log(log)
+        parsed = parse_settlement_log(log)
         if parsed:
             out.append(parsed)
     return out
@@ -810,7 +804,8 @@ def run_index(
                 all_fetched_events.extend(evs)
                 if idx % 15 == 0 or idx == len(uncached_windows):
                     print(
-                        f"  windows {idx}/{len(uncached_windows)} -> {len(all_fetched_events):,} EIP-3009 AuthorizationUsed logs",
+                        f"  windows {idx}/{len(uncached_windows)} -> {len(all_fetched_events):,} settlement logs "
+                        f"({sum(1 for e in all_fetched_events if is_upto_event(e)):,} upto)",
                         flush=True,
                     )
 
@@ -864,18 +859,22 @@ def run_index(
 
     # Update cache with newly fetched finalized windows and combine all settlements
     raw_auth_logs_total = 0
+    raw_upto_logs_total = 0
     settlements: list[Settlement] = []
 
     for win in cached_windows:
         entry = window_cache[win_tkey_by_win[win]]
         raw_auth_logs_total += int(entry.get("raw_logs", 0))
+        raw_upto_logs_total += int(entry.get("raw_upto_logs", 0))
         for item in entry.get("settlements", []):
             settlements.append(Settlement(**item))
 
     for win in uncached_windows:
         evs = fetched_events_by_win.get(win, [])
         win_settlements = deduplicate_settlements(fresh_settlements_by_win.get(win, []))
-        raw_auth_logs_total += len(evs)
+        n_upto = sum(1 for e in evs if is_upto_event(e))
+        raw_auth_logs_total += len(evs) - n_upto
+        raw_upto_logs_total += n_upto
         settlements.extend(win_settlements)
         # Only cache finalized windows (at least FINALIZED_LAG_SECONDS behind tip)
         if win_end_ts_by_key.get(win, latest_ts) <= latest_ts - FINALIZED_LAG_SECONDS:
@@ -886,7 +885,8 @@ def run_index(
                 "end_block": win[1],
                 "start_ts": int(start_t_s),
                 "end_ts": int(end_t_s),
-                "raw_logs": len(evs),
+                "raw_logs": len(evs) - n_upto,
+                "raw_upto_logs": n_upto,
                 "settlements": [asdict(s) for s in win_settlements],
             }
 
@@ -895,7 +895,11 @@ def run_index(
         _save_window_cache(cache_file, window_cache, min_ts=min_ts)
 
     settlements = deduplicate_settlements(settlements)
-    print(f"[indexer] Matched {len(settlements):,} verified x402 facilitator settlements.")
+    n_upto_settlements = sum(1 for s in settlements if s.scheme == "upto")
+    print(
+        f"[indexer] Matched {len(settlements):,} verified x402 facilitator settlements "
+        f"({n_upto_settlements:,} upto, {len(settlements) - n_upto_settlements:,} eip3009)."
+    )
 
     # Group settlements by payer
     by_payer: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -910,6 +914,7 @@ def run_index(
                 "amount_usdc": s.amount_usdc,
                 "facilitator": s.facilitator,
                 "method": s.method,
+                "scheme": s.scheme,
             }
         )
 
@@ -1256,6 +1261,9 @@ def run_index(
             ),
             "min_payments_for_classification": MIN_PAYMENTS_FOR_CLASSIFICATION,
             "raw_auth_logs_scanned": raw_auth_logs_total,
+            "raw_upto_logs_scanned": raw_upto_logs_total,
+            "settlement_schemes": ["eip3009", "upto"],
+            "upto_settlements": n_upto_settlements,
             "facilitator_registry_count": fac_data["facilitator_count"],
             "facilitator_address_count": fac_data["address_count"],
             "facilitator_source": "Merit-Systems/x402scan (public GitHub registry)",

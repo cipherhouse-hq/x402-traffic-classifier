@@ -1,4 +1,12 @@
-"""EIP-3009 USDC log and transaction parser for Base mainnet x402 settlements."""
+"""USDC log and transaction parser for Base mainnet x402 settlements.
+
+Two settlement schemes are read:
+- eip3009: USDC AuthorizationUsed (transferWithAuthorization / receiveWithAuthorization), direct or via a
+  facilitator proxy.
+- upto: the x402 upto scheme through x402UptoPermit2Proxy, which emits Settled() / SettledWithPermit() and
+  moves USDC with Permit2; payer, payTo and amount come from the USDC Transfer just before that event.
+x402 v2 exact-Permit2 (x402ExactPermit2Proxy) is not read.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,6 +22,48 @@ TOPIC_AUTHORIZATION_USED = (
 TOPIC_TRANSFER = (
     "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 )
+
+# x402UptoPermit2Proxy on Base (x402-foundation/x402 contracts/evm/README.md, Base deployment table)
+UPTO_PERMIT2_PROXY = "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002"
+# keccak256("Settled()") / keccak256("SettledWithPermit()"); no indexed args, no data
+TOPIC_UPTO_SETTLED = (
+    "0x97088ec3606cfe8cc112180570d03fcde05f9b8e1bfef8e27784eaf5dd5691b6"
+)
+TOPIC_UPTO_SETTLED_WITH_PERMIT = (
+    "0xde5b89d10fc800c459329c382fabfcad0be0ed7e5328e01fae04e507b09ef5d8"
+)
+UPTO_SETTLED_TOPICS = frozenset({TOPIC_UPTO_SETTLED, TOPIC_UPTO_SETTLED_WITH_PERMIT})
+
+SCHEME_EIP3009 = "eip3009"
+SCHEME_UPTO = "upto"
+UPTO_METHOD = "upto_permit2"
+
+
+def settlement_log_filter(from_b: int, to_b: int, usdc_address: str = USDC_BASE) -> dict[str, Any]:
+    """One eth_getLogs filter for both schemes: USDC AuthorizationUsed and upto-proxy Settled events.
+
+    Addresses and topic0 values are each OR-ed; USDC never emits the proxy topics and the proxy never
+    emits AuthorizationUsed, so the cross product adds nothing.
+    """
+    return {
+        "address": [usdc_address, UPTO_PERMIT2_PROXY],
+        "topics": [[TOPIC_AUTHORIZATION_USED, TOPIC_UPTO_SETTLED, TOPIC_UPTO_SETTLED_WITH_PERMIT]],
+        "fromBlock": hex(from_b),
+        "toBlock": hex(to_b),
+    }
+
+
+def _version_tuple(version: str | None) -> tuple[int, ...]:
+    try:
+        return tuple(int(x) for x in str(version or "").split("."))
+    except ValueError:
+        return ()
+
+
+def settlement_scope_label(version: str | None) -> str:
+    """Footer scope label for a build made with `version`: upto is read from method 2.1.0 on."""
+    return "USDC EIP-3009 + upto" if _version_tuple(version) >= (2, 1) else "USDC EIP-3009"
+
 
 # FiatTokenV2 EIP-3009 function selectors where first 3 ABI args are (address from, address to, uint256 value)
 EIP3009_SELECTORS = {
@@ -35,6 +85,7 @@ class Settlement:
     facilitator: str
     facilitator_address: str
     method: str
+    scheme: str = SCHEME_EIP3009
 
 
 def normalize_address(raw: str | None) -> str:
@@ -88,6 +139,80 @@ def parse_authorization_used_log(
         "authorizer": authorizer,
         "nonce": (topics[2] or "").lower(),
     }
+
+
+def _hex_int(raw: Any, default: int = 0) -> int:
+    if raw is None:
+        return default
+    try:
+        return int(raw, 16) if isinstance(raw, str) else int(raw)
+    except (TypeError, ValueError):
+        return default
+
+
+def parse_upto_settled_log(log: dict[str, Any]) -> dict[str, Any] | None:
+    """Extract tx_hash, block_number, optional block_timestamp and log_index from an upto-proxy
+    Settled() / SettledWithPermit() log. Payer, payTo and amount come later from the receipt."""
+    if normalize_address(log.get("address")) != UPTO_PERMIT2_PROXY:
+        return None
+    topics = log.get("topics") or []
+    if not topics or (topics[0] or "").lower() not in UPTO_SETTLED_TOPICS:
+        return None
+    ts = _hex_int(log.get("blockTimestamp"))
+    return {
+        "tx_hash": (log.get("transactionHash") or "").lower(),
+        "block_number": _hex_int(log.get("blockNumber", "0x0")),
+        "block_timestamp": ts if ts > 0 else None,
+        "log_index": _hex_int(log.get("logIndex"), -1),
+        "scheme": SCHEME_UPTO,
+    }
+
+
+def parse_settlement_log(log: dict[str, Any], usdc_address: str = USDC_BASE) -> dict[str, Any] | None:
+    """Parse a log from settlement_log_filter(): AuthorizationUsed (eip3009) or upto-proxy Settled (upto)."""
+    if normalize_address(log.get("address")) == UPTO_PERMIT2_PROXY:
+        return parse_upto_settled_log(log)
+    return parse_authorization_used_log(log, usdc_address=usdc_address)
+
+
+def is_upto_event(event: dict[str, Any]) -> bool:
+    return event.get("scheme") == SCHEME_UPTO
+
+
+def extract_upto_transfer_from_receipt(
+    receipt: dict[str, Any],
+    settled_log_index: int,
+    usdc_address: str = USDC_BASE,
+) -> tuple[str, str, float] | None:
+    """Return (payer, pay_to, amount) for the upto settlement whose Settled log is at settled_log_index.
+
+    The proxy calls Permit2, which moves USDC payer -> payTo, then emits Settled(); so the settlement's
+    transfer is the last USDC Transfer before that Settled log and after any earlier upto Settled log in
+    the same tx (a wrapper can settle several in one tx). The Settled log must come from the upto proxy.
+    """
+    target_usdc = normalize_address(usdc_address)
+    logs = sorted(receipt.get("logs") or [], key=lambda lg: _hex_int(lg.get("logIndex"), -1))
+    found = False
+    candidate: tuple[str, str, float] | None = None
+    for lg in logs:
+        idx = _hex_int(lg.get("logIndex"), -1)
+        addr = normalize_address(lg.get("address"))
+        topics = lg.get("topics") or []
+        topic0 = (topics[0] or "").lower() if topics else ""
+        if addr == UPTO_PERMIT2_PROXY and topic0 in UPTO_SETTLED_TOPICS:
+            if idx == settled_log_index:
+                found = True
+                break
+            candidate = None  # an earlier settlement claimed the transfers before it
+            continue
+        if addr == target_usdc and len(topics) >= 3 and topic0 == TOPIC_TRANSFER:
+            frm = normalize_address(topics[1])
+            to = normalize_address(topics[2])
+            if frm and to:
+                candidate = (frm, to, _hex_int(lg.get("data") or "0x0") / 1_000_000.0)
+    if not found or candidate is None:
+        return None
+    return candidate
 
 
 def decode_eip3009_calldata(tx_input: str | None) -> tuple[str, str, str, float] | None:
@@ -160,11 +285,35 @@ def build_settlement_from_tx(
     facilitator_map: dict[str, str],
     receipt: dict[str, Any] | None = None,
 ) -> Settlement | None:
-    """Combine AuthorizationUsed log, tx object, and optional receipt into a Settlement."""
+    """Combine a settlement event (AuthorizationUsed or upto Settled), tx object, and optional receipt
+    into a Settlement. upto events always need the receipt; without it they return None, so callers
+    queue them with the proxy/batch receipt fallback (tx.to is the upto proxy, not USDC)."""
     matched = match_facilitator(tx.get("from"), tx.get("to"), facilitator_map)
     if not matched:
         return None
     facilitator_name, facilitator_addr = matched
+
+    if is_upto_event(auth_event):
+        if receipt is None or str(receipt.get("status", "0x1")).lower() not in ("0x1", "1"):
+            return None
+        transfer = extract_upto_transfer_from_receipt(receipt, int(auth_event.get("log_index", -1)))
+        if not transfer:
+            return None
+        payer, pay_to, amount_usdc = transfer
+        if amount_usdc <= 0 or payer == pay_to:
+            return None
+        return Settlement(
+            tx_hash=auth_event["tx_hash"],
+            block_number=auth_event["block_number"],
+            timestamp=timestamp,
+            payer=payer,
+            pay_to=pay_to,
+            amount_usdc=round(amount_usdc, 6),
+            facilitator=facilitator_name,
+            facilitator_address=facilitator_addr,
+            method=UPTO_METHOD,
+            scheme=SCHEME_UPTO,
+        )
 
     decoded = decode_eip3009_calldata(tx.get("input"))
     if decoded and normalize_address(tx.get("to")) == USDC_BASE:

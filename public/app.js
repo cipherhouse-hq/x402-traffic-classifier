@@ -211,7 +211,7 @@
         `${esc(meta.coverage_pct)}% sample of ${fmtInt(meta.total_blocks_scanned)} blocks (${fmtInt(totals.classified_payers)} classified of ${fmtInt(totals.unique_payers)} payer addresses); ` +
         `strip sparklines show 30-day sample cadence; labels are behaviour estimates, not identities. <a href="#methodology">How we classify</a>`;
     }
-    set("footerMeta", `Base mainnet · USDC EIP-3009 · Heuristic v${meta.heuristic_version}`);
+    set("footerMeta", `Base mainnet · USDC EIP-3009${/^(?:[3-9]|\d{2,})\.|^2\.(?:[1-9]|\d{2,})/.test(String(meta.heuristic_version || "")) ? " + upto" : ""} · Heuristic v${meta.heuristic_version}`);
   }
 
   function renderStackedChart() {

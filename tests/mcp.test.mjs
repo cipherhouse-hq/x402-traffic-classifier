@@ -154,7 +154,7 @@ function readyEnv() {
   const daily = {};
   for (let i = 0; i < 15; i++) daily[new Date((firstDay + i * 86400) * 1000).toISOString().slice(0, 10)] =
     { human: 2, agent: 0, script: 0, operator_test: 0, insufficient_data: 0 };
-  const report = { complete: true, pay_to: seller, version: "2.0.0", payments: 30, payers: 10,
+  const report = { complete: true, pay_to: seller, version: "2.1.0", payments: 30, payers: 10,
     from: to - DEFAULT_LOOKBACK_BLOCKS + 1, to, generated: Date.now(), first: firstDay, last: firstDay + 14 * 86400,
     funding: { exchange: 30, bridge: 0, seller: 0, other: 0, not_traced: 0 },
     funding_payers: { exchange: 10, bridge: 0, seller: 0, other: 0, not_traced: 0 },

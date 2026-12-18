@@ -1,0 +1,264 @@
+{
+ "_note": "Five real Base x402 upto settlements through x402UptoPermit2Proxy (0x4020a4f3...0002), submitted by Coinbase CDP. tx.input is truncated to the selector; receipts are verbatim minus gas fields. 'expected' is hand-decoded from the receipt's USDC Transfer(from, to, value) log that precedes the proxy's Settled()/SettledWithPermit() log. Fetched 2026-12-18 from base-rpc.publicnode.com.",
+ "cases": [
+  {
+   "tx": {
+    "hash": "0x74cfab985dd6398dd67bfefecb32949593804686c6061f8213efe755ab04c5b2",
+    "from": "0x97acce27d5069544480bde0f04d9f47d7422a016",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "input": "0xff11e7b4\u2026(truncated)",
+    "blockNumber": "0x3a08e3e"
+   },
+   "receipt": {
+    "transactionHash": "0x74cfab985dd6398dd67bfefecb32949593804686c6061f8213efe755ab04c5b2",
+    "from": "0x97acce27d5069544480bde0f04d9f47d7422a016",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "status": "0x1",
+    "blockNumber": "0x3a08e3e",
+    "logs": [
+     {
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "topics": [
+       "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+       "0x000000000000000000000000f79332ffbea9f595e609bac4dd2d91c6b78eab25",
+       "0x000000000000000000000000e9030014f5dae217d0a152f02a043567b16c1abf"
+      ],
+      "data": "0x000000000000000000000000000000000000000000000000000000000001e29e",
+      "logIndex": "0x20",
+      "blockNumber": "0x3a08e3e",
+      "transactionHash": "0x74cfab985dd6398dd67bfefecb32949593804686c6061f8213efe755ab04c5b2"
+     },
+     {
+      "address": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+      "topics": [
+       "0x97088ec3606cfe8cc112180570d03fcde05f9b8e1bfef8e27784eaf5dd5691b6"
+      ],
+      "data": "0x",
+      "logIndex": "0x21",
+      "blockNumber": "0x3a08e3e",
+      "transactionHash": "0x74cfab985dd6398dd67bfefecb32949593804686c6061f8213efe755ab04c5b2"
+     }
+    ]
+   },
+   "expected": {
+    "payer": "0xf79332ffbea9f595e609bac4dd2d91c6b78eab25",
+    "pay_to": "0xe9030014f5dae217d0a152f02a043567b16c1abf",
+    "amount_usdc": 0.12355,
+    "facilitator": "Coinbase CDP",
+    "proxy_event": "Settled()"
+   }
+  },
+  {
+   "tx": {
+    "hash": "0x9452ee5b23067963d126a4ca416292be5796961861ab7685a140f0d945160a1a",
+    "from": "0x14fda13953fc30428938e6bf950d036e77214e52",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "input": "0xff11e7b4\u2026(truncated)",
+    "blockNumber": "0x3af0d17"
+   },
+   "receipt": {
+    "transactionHash": "0x9452ee5b23067963d126a4ca416292be5796961861ab7685a140f0d945160a1a",
+    "from": "0x14fda13953fc30428938e6bf950d036e77214e52",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "status": "0x1",
+    "blockNumber": "0x3af0d17",
+    "logs": [
+     {
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "topics": [
+       "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+       "0x000000000000000000000000902dcf34e53695bdea2ffb354b1a2e58bd598256",
+       "0x000000000000000000000000abf4fabd7c416fb67202e5f9002389fc75e2a9d0"
+      ],
+      "data": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+      "logIndex": "0xf",
+      "blockNumber": "0x3af0d17",
+      "transactionHash": "0x9452ee5b23067963d126a4ca416292be5796961861ab7685a140f0d945160a1a"
+     },
+     {
+      "address": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+      "topics": [
+       "0x97088ec3606cfe8cc112180570d03fcde05f9b8e1bfef8e27784eaf5dd5691b6"
+      ],
+      "data": "0x",
+      "logIndex": "0x10",
+      "blockNumber": "0x3af0d17",
+      "transactionHash": "0x9452ee5b23067963d126a4ca416292be5796961861ab7685a140f0d945160a1a"
+     }
+    ]
+   },
+   "expected": {
+    "payer": "0x902dcf34e53695bdea2ffb354b1a2e58bd598256",
+    "pay_to": "0xabf4fabd7c416fb67202e5f9002389fc75e2a9d0",
+    "amount_usdc": 0.001,
+    "facilitator": "Coinbase CDP",
+    "proxy_event": "Settled()"
+   }
+  },
+  {
+   "tx": {
+    "hash": "0x637b2d99cb94b6f4273b83207ab4e51d94f29df4e1c3e57d6487a10ffe0931a5",
+    "from": "0x68efafe862d89ce66dd3d7b07d5a3747a0871164",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "input": "0x016c1748\u2026(truncated)",
+    "blockNumber": "0x44a293c"
+   },
+   "receipt": {
+    "transactionHash": "0x637b2d99cb94b6f4273b83207ab4e51d94f29df4e1c3e57d6487a10ffe0931a5",
+    "from": "0x68efafe862d89ce66dd3d7b07d5a3747a0871164",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "status": "0x1",
+    "blockNumber": "0x44a293c",
+    "logs": [
+     {
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "topics": [
+       "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+       "0x00000000000000000000000085128fd955dc1d3e965327065b8d83537c73f470",
+       "0x000000000000000000000000000000000022d473030f116ddee9f6b43ac78ba3"
+      ],
+      "data": "0x0000000000000000000000000000000000000000000000000000000005f5e100",
+      "logIndex": "0xc",
+      "blockNumber": "0x44a293c",
+      "transactionHash": "0x637b2d99cb94b6f4273b83207ab4e51d94f29df4e1c3e57d6487a10ffe0931a5"
+     },
+     {
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "topics": [
+       "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+       "0x00000000000000000000000085128fd955dc1d3e965327065b8d83537c73f470",
+       "0x000000000000000000000000c7c64f7a5d6bdd0e777fd7c8b07befc0d57fc4ff"
+      ],
+      "data": "0x0000000000000000000000000000000000000000000000000000000005f5e100",
+      "logIndex": "0xd",
+      "blockNumber": "0x44a293c",
+      "transactionHash": "0x637b2d99cb94b6f4273b83207ab4e51d94f29df4e1c3e57d6487a10ffe0931a5"
+     },
+     {
+      "address": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+      "topics": [
+       "0xde5b89d10fc800c459329c382fabfcad0be0ed7e5328e01fae04e507b09ef5d8"
+      ],
+      "data": "0x",
+      "logIndex": "0xe",
+      "blockNumber": "0x44a293c",
+      "transactionHash": "0x637b2d99cb94b6f4273b83207ab4e51d94f29df4e1c3e57d6487a10ffe0931a5"
+     }
+    ]
+   },
+   "expected": {
+    "payer": "0x85128fd955dc1d3e965327065b8d83537c73f470",
+    "pay_to": "0xc7c64f7a5d6bdd0e777fd7c8b07befc0d57fc4ff",
+    "amount_usdc": 100.0,
+    "facilitator": "Coinbase CDP",
+    "proxy_event": "SettledWithPermit()"
+   }
+  },
+  {
+   "tx": {
+    "hash": "0x63371b6f23c0891b08325490a3226618efcad0abb14169159be086c48ac96a22",
+    "from": "0x93f6601151ccb08f333ab4b1cccfb1e188c0be44",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "input": "0xff11e7b4\u2026(truncated)",
+    "blockNumber": "0x44a24a5"
+   },
+   "receipt": {
+    "transactionHash": "0x63371b6f23c0891b08325490a3226618efcad0abb14169159be086c48ac96a22",
+    "from": "0x93f6601151ccb08f333ab4b1cccfb1e188c0be44",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "status": "0x1",
+    "blockNumber": "0x44a24a5",
+    "logs": [
+     {
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "topics": [
+       "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+       "0x000000000000000000000000763a39fe8e8bfd0f8b764c6acefd4b0a33543b18",
+       "0x00000000000000000000000026ef77052203eff4aeec95f1f8aaaea56260bbbc"
+      ],
+      "data": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+      "logIndex": "0x15",
+      "blockNumber": "0x44a24a5",
+      "transactionHash": "0x63371b6f23c0891b08325490a3226618efcad0abb14169159be086c48ac96a22"
+     },
+     {
+      "address": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+      "topics": [
+       "0x97088ec3606cfe8cc112180570d03fcde05f9b8e1bfef8e27784eaf5dd5691b6"
+      ],
+      "data": "0x",
+      "logIndex": "0x16",
+      "blockNumber": "0x44a24a5",
+      "transactionHash": "0x63371b6f23c0891b08325490a3226618efcad0abb14169159be086c48ac96a22"
+     }
+    ]
+   },
+   "expected": {
+    "payer": "0x763a39fe8e8bfd0f8b764c6acefd4b0a33543b18",
+    "pay_to": "0x26ef77052203eff4aeec95f1f8aaaea56260bbbc",
+    "amount_usdc": 0.001,
+    "facilitator": "Coinbase CDP",
+    "proxy_event": "Settled()"
+   }
+  },
+  {
+   "tx": {
+    "hash": "0xb65fcf6a3f84a8b1b7744f6cb097218432c1a2953a1a867f69cea5f45714de96",
+    "from": "0x2a89407a98a0732b7fd578c4e156b7166540eb5a",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "input": "0x016c1748\u2026(truncated)",
+    "blockNumber": "0x4491306"
+   },
+   "receipt": {
+    "transactionHash": "0xb65fcf6a3f84a8b1b7744f6cb097218432c1a2953a1a867f69cea5f45714de96",
+    "from": "0x2a89407a98a0732b7fd578c4e156b7166540eb5a",
+    "to": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+    "status": "0x1",
+    "blockNumber": "0x4491306",
+    "logs": [
+     {
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "topics": [
+       "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+       "0x000000000000000000000000cb87aec91ec9de36cd1c8126d00d08f1ddc628a8",
+       "0x000000000000000000000000000000000022d473030f116ddee9f6b43ac78ba3"
+      ],
+      "data": "0x0000000000000000000000000000000000000000000000000000000000000806",
+      "logIndex": "0x3",
+      "blockNumber": "0x4491306",
+      "transactionHash": "0xb65fcf6a3f84a8b1b7744f6cb097218432c1a2953a1a867f69cea5f45714de96"
+     },
+     {
+      "address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "topics": [
+       "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+       "0x000000000000000000000000cb87aec91ec9de36cd1c8126d00d08f1ddc628a8",
+       "0x000000000000000000000000e9030014f5dae217d0a152f02a043567b16c1abf"
+      ],
+      "data": "0x00000000000000000000000000000000000000000000000000000000000007d0",
+      "logIndex": "0x4",
+      "blockNumber": "0x4491306",
+      "transactionHash": "0xb65fcf6a3f84a8b1b7744f6cb097218432c1a2953a1a867f69cea5f45714de96"
+     },
+     {
+      "address": "0x4020a4f3b7b90cca423b9fabcc0ce57c6c240002",
+      "topics": [
+       "0xde5b89d10fc800c459329c382fabfcad0be0ed7e5328e01fae04e507b09ef5d8"
+      ],
+      "data": "0x",
+      "logIndex": "0x5",
+      "blockNumber": "0x4491306",
+      "transactionHash": "0xb65fcf6a3f84a8b1b7744f6cb097218432c1a2953a1a867f69cea5f45714de96"
+     }
+    ]
+   },
+   "expected": {
+    "payer": "0xcb87aec91ec9de36cd1c8126d00d08f1ddc628a8",
+    "pay_to": "0xe9030014f5dae217d0a152f02a043567b16c1abf",
+    "amount_usdc": 0.002,
+    "facilitator": "Coinbase CDP",
+    "proxy_event": "SettledWithPermit()"
+   }
+  }
+ ]
+}

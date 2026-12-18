@@ -18,6 +18,8 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
+from src.log_parser import settlement_scope_label
+
 CANONICAL_ORIGIN = "https://x402.ratingplay.cc"
 
 OG_WIDTH = 1200
@@ -735,7 +737,7 @@ def render_seller_page_html(
     end_date = str(meta.get("end_date") or "")
     window_days = int(meta.get("window_days") or 30)
     coverage_pct = meta.get("coverage_pct")
-    heuristic_version = str(meta.get("heuristic_version") or "2.0.0")
+    heuristic_version = str(meta.get("heuristic_version") or "2.1.0")
 
     payer_counts = seller.get("payer_counts") or {}
     payer_shares = seller.get("payer_shares") or {}
@@ -1026,7 +1028,7 @@ def render_seller_page_html(
           <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </span>
-        <span>Base mainnet &middot; USDC EIP-3009 &middot; Heuristic v{html.escape(heuristic_version)}</span>
+        <span>Base mainnet &middot; {html.escape(settlement_scope_label(heuristic_version))} &middot; Heuristic v{html.escape(heuristic_version)}</span>
       </div>
       <div class="footer-row">
         <span class="footer-links"><span>Contact: <a href="mailto:cipherhouse@ratingplay.cc">cipherhouse@ratingplay.cc</a></span></span>

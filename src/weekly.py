@@ -35,7 +35,9 @@ from src.log_parser import (
     Settlement,
     build_settlement_from_tx,
     deduplicate_settlements,
-    parse_authorization_used_log,
+    parse_settlement_log,
+    settlement_log_filter,
+    settlement_scope_label,
 )
 
 CANONICAL_ORIGIN = "https://x402.ratingplay.cc"
@@ -456,7 +458,7 @@ def build_weekly_payload(
             "chain_id": 8453,
             "usdc_contract": USDC_BASE,
             "timestamp_source": "block_header",
-            "heuristic_version": str(meta.get("heuristic_version") or "2.0.0"),
+            "heuristic_version": str(meta.get("heuristic_version") or "2.1.0"),
             "page_url": page_url,
             "data_url": data_url,
             "chart_url": chart_url,
@@ -782,7 +784,7 @@ def render_weekly_page_html(
     week_key = meta["week"]
     generated_at_iso = meta["generated_at"]
     data_as_of = format_utc_label(generated_at_iso)
-    heuristic_version = meta.get("heuristic_version", "2.0.0")
+    heuristic_version = meta.get("heuristic_version", "2.1.0")
 
     canonical_url = f"{canonical_origin}/weekly/{week_key}/"
     chart_abs_url = f"{canonical_origin}/weekly/{week_key}/chart.png"
@@ -1115,7 +1117,7 @@ def render_weekly_page_html(
           <a href="/data/dashboard.json" target="_blank" rel="noopener">dashboard.json</a>
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </span>
-        <span>Base mainnet &middot; USDC EIP-3009 &middot; Heuristic v{html.escape(heuristic_version)}</span>
+        <span>Base mainnet &middot; {html.escape(settlement_scope_label(heuristic_version))} &middot; Heuristic v{html.escape(heuristic_version)}</span>
       </div>
     </div>
   </footer>
@@ -1127,7 +1129,7 @@ def render_weekly_page_html(
 def render_weekly_index_html(
     weeks: list[dict[str, Any]],
     generated_at_iso: str,
-    heuristic_version: str = "2.0.0",
+    heuristic_version: str = "2.1.0",
     canonical_origin: str = CANONICAL_ORIGIN,
 ) -> str:
     """Render static HTML for /weekly/index.html listing all ISO weeks newest first."""
@@ -1279,7 +1281,7 @@ def render_weekly_index_html(
           <a href="/data/sellers.json" target="_blank" rel="noopener">sellers.json</a>
           <a href="/api/metrics" target="_blank" rel="noopener">/api/metrics</a>
         </span>
-        <span>Base mainnet &middot; USDC EIP-3009 &middot; Heuristic v{html.escape(heuristic_version)}</span>
+        <span>Base mainnet &middot; {html.escape(settlement_scope_label(heuristic_version))} &middot; Heuristic v{html.escape(heuristic_version)}</span>
       </div>
     </div>
   </footer>
@@ -1414,10 +1416,10 @@ def generate_weekly_assets(
         page_html = render_weekly_page_html(payload, all_summaries, canonical_origin=canonical_origin)
         _atomic_write_text(wk_dir / "index.html", page_html)
 
-    heuristic_version = "2.0.0"
+    heuristic_version = "2.1.0"
     if merged_payloads:
         any_payload = next(iter(merged_payloads.values()))
-        heuristic_version = str(any_payload["meta"].get("heuristic_version") or "2.0.0")
+        heuristic_version = str(any_payload["meta"].get("heuristic_version") or "2.1.0")
 
     index_html = render_weekly_index_html(
         all_summaries,
@@ -1435,21 +1437,11 @@ def generate_weekly_assets(
 
 
 def fetch_week_window_logs(rpc: Any, from_b: int, to_b: int) -> list[dict[str, Any]]:
-    """Fetch native Base USDC AuthorizationUsed logs for [from_b, to_b] and parse them."""
-    logs = rpc.single(
-        "eth_getLogs",
-        [
-            {
-                "address": USDC_BASE,
-                "topics": [TOPIC_AUTHORIZATION_USED],
-                "fromBlock": hex(from_b),
-                "toBlock": hex(to_b),
-            }
-        ],
-    ) or []
+    """Fetch and parse settlement events for [from_b, to_b]: USDC AuthorizationUsed and upto-proxy Settled."""
+    logs = rpc.single("eth_getLogs", [settlement_log_filter(from_b, to_b)]) or []
     out: list[dict[str, Any]] = []
     for log in logs:
-        parsed = parse_authorization_used_log(log)
+        parsed = parse_settlement_log(log)
         if parsed:
             out.append(parsed)
     return out

@@ -46,11 +46,13 @@ def load_shared_payto(path: Path | None = DEFAULT_SHARED_PAYTO_PATH) -> dict[str
         }
     return out
 
-HEURISTIC_VERSION = "2.0.0"
+HEURISTIC_VERSION = "2.1.0"
 METHOD_VERSION_NOTE = (
     "Method v2, Dec 2026: adds operator-test bucket, dependent-call proxy, "
-    "and timing/amount/payTo variance"
+    "and timing/amount/payTo variance. v2.1.0, 18 Dec 2026: settlements under the x402 upto scheme "
+    "(Permit2 upto proxy) are counted; x402 v2 exact-Permit2 is not"
 )
+
 MIN_PAYMENTS_FOR_CLASSIFICATION = 3
 DEPENDENT_CALL_MAX_GAP_SEC = 12
 DEPENDENT_CALL_PAUSE_SEC = 30
