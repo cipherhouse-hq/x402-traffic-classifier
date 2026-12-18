@@ -18,7 +18,7 @@
 .statement .lookup-input::placeholder {color:var(--ink-muted)}
 .statement .sample-lookup {margin:20px 0 0;max-width:640px}
 .statement .answer + .sample-lookup {margin:0 0 32px}
-.statement .sample-lookup .paid-note {margin:0 0 8px;color:var(--ink-muted);font-size:14px}
+.statement .sample-lookup .paid-note {margin:0 0 8px;color:var(--ink-muted);font-size:14px;text-wrap:balance}
 .statement .line:has(h1) + p {margin:12px 0}
 .statement .line {display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
 .statement .line:first-of-type,.statement .line:has(h1) {justify-content:space-between}
