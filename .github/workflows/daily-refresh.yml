@@ -186,8 +186,9 @@ jobs:
             data/monthly_history.json
           retention-days: 30
 
-      # Internal monthly metric (item 784): x402 exact-Permit2 / upto-Permit2 proxy settlements the
-      # EIP-3009 reader does not count, as a share of the extrapolated EIP-3009 count. Runs after the
+      # Internal monthly metric (item 784): x402 proxy settlements the reader does not count, as a share of
+      # its extrapolated counted settlements. Follows the build's method version: from 2.1.0 only
+      # exact-Permit2 is uncounted and upto proxy txs are printed as an information line. Runs after the
       # publish and deploy so it can never block or delay them; on the 1st (UTC) or when forced.
       # Output stays internal: data/internal/ is git-ignored, never added by the commit step, outside
       # public/, and only uploaded as a run artifact. A share > 2% by count prints a ::warning::.

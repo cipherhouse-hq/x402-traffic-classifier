@@ -497,6 +497,26 @@ h2 {
   color: var(--ink-muted);
 }
 
+/* Dated method log under Methodology: newest first, date label styled like .correction-note-label */
+.method-log {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+}
+
+.method-log li + li {
+  margin-top: 7px;
+}
+
+.method-log-date {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+
 .section-link {
   font-size: var(--t-xs);
   font-weight: 500;
@@ -1324,6 +1344,12 @@ h2 {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  /* Phone only: keep the page title and the Top sellers button off the header line. */
+  .site-header + main.container {
+    padding-top: 16px;
   }
 
   .topbar-right {

@@ -1,12 +1,20 @@
-"""Internal monthly metric: x402 settlements the EIP-3009-only reader does not count.
+"""Internal monthly metric: x402 settlements the reader does not count.
 
 Counts, market-wide on Base over the CI build's own 30-day window, the distinct txs that emitted a
-log from each x402 Permit2 proxy, and compares them with the reader's EIP-3009 settlement count
+log from each x402 Permit2 proxy, and compares them with the reader's counted settlements
 extrapolated from the build's time sample (same method as the item-782 measurement):
 
-    eip3009_estimate = totals.total_payments / (meta.total_blocks_scanned / meta.window_total_blocks)
+    counted_estimate = totals.total_payments / (meta.total_blocks_scanned / meta.window_total_blocks)
 
-    share_by_count = (exact_permit2_txs + upto_permit2_txs) / eip3009_estimate
+What is uncounted follows the build's method version (meta.heuristic_version):
+- before 2.1.0 the reader counts EIP-3009 only, so total_payments is EIP-3009 only and
+      share_by_count = (exact_permit2_txs + upto_permit2_txs) / counted_estimate
+- from 2.1.0 the reader also counts upto settlements (listed facilitator, USDC), so total_payments
+  includes them (meta.upto_settlements of them) and only exact-Permit2 is uncounted:
+      share_by_count = exact_permit2_txs / counted_estimate
+  upto proxy txs are then reported on a separate information line, never in the share: many of them
+  move other tokens or come from submitters outside the facilitator registry, so they are not
+  payments under the reader's rule and are not comparable 1:1 with counted upto settlements.
 
 Proxy addresses: x402-foundation/x402 contracts/evm/README.md (Base deployment table).
 Logs come from eth_getLogs on publicnode (first entry of src/indexer.py DEFAULT_RPCS); the Alchemy
@@ -41,19 +49,43 @@ PROXIES = {
 PUBLIC_RPC = "https://base-rpc.publicnode.com"
 CHUNK_BLOCKS = 49_999  # publicnode serves up to 50,000 blocks per eth_getLogs call
 WARN_SHARE = 0.02
-METHOD_NOTE = (
+UPTO_COUNTED_FROM = (2, 1)
+METHOD_NOTE_COMMON = (
     "Proxy counts: distinct tx hashes that emitted any log from the x402 exact-Permit2 proxy "
     "(0x402085c2...0001) or the upto-Permit2 proxy (0x4020a4f3...0002) on Base, full window, "
     "eth_getLogs via publicnode; exact for the full population, not seller-scoped. "
-    "EIP-3009 denominator: the build's sampled settlement count (dashboard totals.total_payments) "
+    "Denominator: the build's sampled counted settlements (dashboard totals.total_payments) "
     "divided by its block coverage (meta.total_blocks_scanned / meta.window_total_blocks); this is "
     "an extrapolation from a ~1.2% time sample, as in the item-782 measurement. Share is by count "
-    "only; USD is not measured. Batch-settlement and upto-ERC3009 txs are not included."
+    "only; USD is not measured. Batch-settlement and upto-ERC3009 txs are not included. "
 )
+METHOD_NOTE_V2_0 = METHOD_NOTE_COMMON + (
+    "Method < 2.1.0: the reader counts EIP-3009 only, so the denominator is EIP-3009 only and "
+    "exact-Permit2 plus upto proxy txs are uncounted."
+)
+METHOD_NOTE_V2_1 = METHOD_NOTE_COMMON + (
+    "Method >= 2.1.0: the reader also counts upto settlements (listed facilitator, USDC), so the "
+    "denominator includes them (meta.upto_settlements) and only exact-Permit2 txs are uncounted. "
+    "upto proxy txs are an information line only: many move other tokens or come from submitters "
+    "outside the facilitator registry, so they are not payments under the reader's rule."
+)
+METHOD_NOTE = METHOD_NOTE_V2_1
 
 
-def eip3009_estimate(total_payments: int, blocks_scanned: int, window_total_blocks: int) -> float:
-    """Full-window EIP-3009 settlement count extrapolated from the build's block sample."""
+def _version_tuple(version: Any) -> tuple[int, ...]:
+    try:
+        return tuple(int(x) for x in str(version or "").split("."))
+    except ValueError:
+        return ()
+
+
+def upto_counted(heuristic_version: Any) -> bool:
+    """True when a build with this method version already counts upto settlements (2.1.0 on)."""
+    return _version_tuple(heuristic_version) >= UPTO_COUNTED_FROM
+
+
+def counted_estimate(total_payments: int, blocks_scanned: int, window_total_blocks: int) -> float:
+    """Full-window counted settlement count extrapolated from the build's block sample."""
     if total_payments < 0 or blocks_scanned <= 0 or window_total_blocks <= 0:
         raise ValueError("sample inputs must be positive")
     coverage = blocks_scanned / window_total_blocks
@@ -62,16 +94,23 @@ def eip3009_estimate(total_payments: int, blocks_scanned: int, window_total_bloc
     return total_payments / coverage
 
 
-def compute_share(exact_txs: int, upto_txs: int, eip3009_est: float) -> dict[str, float]:
-    """Uncounted proxy settlements as a share of the EIP-3009 estimate, by count."""
-    if eip3009_est <= 0:
-        raise ValueError("eip3009 estimate must be positive")
-    uncounted = exact_txs + upto_txs
+# Name kept for the item-782 callers: under method < 2.1.0 the counted estimate is EIP-3009 only.
+eip3009_estimate = counted_estimate
+
+
+def compute_share(exact_txs: int, upto_txs: int, counted_est: float, upto_is_counted: bool = False) -> dict[str, float]:
+    """Uncounted proxy settlements as a share of the counted estimate, by count.
+
+    upto_is_counted (method >= 2.1.0): upto is already in counted_est, so only exact-Permit2 is
+    uncounted and upto_permit2 is left out of the share (information only)."""
+    if counted_est <= 0:
+        raise ValueError("counted estimate must be positive")
+    uncounted = exact_txs + (0 if upto_is_counted else upto_txs)
     return {
-        "exact_permit2": exact_txs / eip3009_est,
-        "upto_permit2": upto_txs / eip3009_est,
-        "uncounted_vs_eip3009": uncounted / eip3009_est,
-        "uncounted_of_all": uncounted / (uncounted + eip3009_est),
+        "exact_permit2": exact_txs / counted_est,
+        "upto_permit2": 0.0 if upto_is_counted else upto_txs / counted_est,
+        "uncounted_vs_counted": uncounted / counted_est,
+        "uncounted_of_all": uncounted / (uncounted + counted_est),
     }
 
 
@@ -81,25 +120,54 @@ def should_warn(share: float, threshold: float = WARN_SHARE) -> bool:
 
 def summary_line(result: dict[str, Any]) -> str:
     c, s = result["counts"], result["share_by_count"]
+    if result["upto_counted"]:
+        return (
+            f"scheme coverage {result['window']['start_date']}..{result['window']['end_date']} "
+            f"(method {result['method_version']}): exact-Permit2 {c['exact_permit2_txs']:,} txs uncounted, "
+            f"counted est {c['counted_settlements_est']:,} (EIP-3009 + upto) -> uncounted share by count "
+            f"{s['uncounted_vs_counted'] * 100:.2f}% (threshold {result['warn_threshold'] * 100:.0f}%)"
+        )
     return (
-        f"scheme coverage {result['window']['start_date']}..{result['window']['end_date']}: "
+        f"scheme coverage {result['window']['start_date']}..{result['window']['end_date']} "
+        f"(method {result['method_version']}): "
         f"exact-Permit2 {c['exact_permit2_txs']:,} txs, upto-Permit2 {c['upto_permit2_txs']:,} txs, "
-        f"EIP-3009 est {c['eip3009_settlements_est']:,} -> uncounted share by count "
-        f"{s['uncounted_vs_eip3009'] * 100:.2f}% (threshold {result['warn_threshold'] * 100:.0f}%)"
+        f"EIP-3009 est {c['counted_settlements_est']:,} -> uncounted share by count "
+        f"{s['uncounted_vs_counted'] * 100:.2f}% (threshold {result['warn_threshold'] * 100:.0f}%)"
+    )
+
+
+def upto_info_line(result: dict[str, Any]) -> str | None:
+    """Information only (method >= 2.1.0): upto proxy txs vs the upto settlements the reader counts."""
+    if not result["upto_counted"]:
+        return None
+    c = result["counts"]
+    return (
+        f"info: upto proxy {c['upto_permit2_txs']:,} txs in the window vs about "
+        f"{c['upto_counted_est']:,} counted upto settlements (est). Not in the share: many upto proxy "
+        f"txs move other tokens or come from submitters outside the facilitator registry, so they are "
+        f"not payments under the reader's rule."
     )
 
 
 def warning_line(result: dict[str, Any]) -> str | None:
-    if not should_warn(result["share_by_count"]["uncounted_vs_eip3009"], result["warn_threshold"]):
+    if not should_warn(result["share_by_count"]["uncounted_vs_counted"], result["warn_threshold"]):
         return None
     return "::warning title=x402 scheme coverage::" + summary_line(result)
 
 
 def build_result(meta: dict[str, Any], totals: dict[str, Any], tx_counts: dict[str, int],
                  fetch: dict[str, Any]) -> dict[str, Any]:
-    est = eip3009_estimate(int(totals["total_payments"]), int(meta["total_blocks_scanned"]),
-                           int(meta["window_total_blocks"]))
-    share = compute_share(tx_counts["exact_permit2"], tx_counts["upto_permit2"], est)
+    version = meta.get("heuristic_version")
+    counts_upto = upto_counted(version)
+    blocks, window_blocks = int(meta["total_blocks_scanned"]), int(meta["window_total_blocks"])
+    total = int(totals["total_payments"])
+    upto_sampled = int(meta.get("upto_settlements") or 0) if counts_upto else 0
+    if upto_sampled > total:
+        raise ValueError("meta.upto_settlements exceeds totals.total_payments")
+    est = counted_estimate(total, blocks, window_blocks)
+    coverage = blocks / window_blocks
+    share = compute_share(tx_counts["exact_permit2"], tx_counts["upto_permit2"], est, upto_is_counted=counts_upto)
+    uncounted = tx_counts["exact_permit2"] + (0 if counts_upto else tx_counts["upto_permit2"])
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "internal": True,
@@ -113,16 +181,23 @@ def build_result(meta: dict[str, Any], totals: dict[str, Any], tx_counts: dict[s
         "counts": {
             "exact_permit2_txs": tx_counts["exact_permit2"],
             "upto_permit2_txs": tx_counts["upto_permit2"],
-            "uncounted_txs": tx_counts["exact_permit2"] + tx_counts["upto_permit2"],
-            "eip3009_sampled_settlements": int(totals["total_payments"]),
-            "eip3009_settlements_est": round(est),
-            "sample_block_coverage": round(int(meta["total_blocks_scanned"]) / int(meta["window_total_blocks"]), 6),
+            "uncounted_txs": uncounted,
+            "counted_sampled_settlements": total,
+            "eip3009_sampled_settlements": total - upto_sampled,
+            "upto_sampled_settlements": upto_sampled,
+            "counted_settlements_est": round(est),
+            "eip3009_settlements_est": round((total - upto_sampled) / coverage),
+            "upto_counted_est": round(upto_sampled / coverage),
+            "sample_block_coverage": round(coverage, 6),
         },
+        "method_version": version,
+        "upto_counted": counts_upto,
+        "uncounted_schemes": ["exact_permit2"] if counts_upto else ["exact_permit2", "upto_permit2"],
         "share_by_count": {k: round(v, 6) for k, v in share.items()},
         "warn_threshold": WARN_SHARE,
         "proxies": PROXIES,
         "fetch": fetch,
-        "method": METHOD_NOTE,
+        "method": METHOD_NOTE_V2_1 if counts_upto else METHOD_NOTE_V2_0,
     }
 
 
@@ -187,6 +262,9 @@ def main(argv: list[str] | None = None) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(summary_line(result) + f" [{fetch['seconds']}s]", flush=True)
+    info = upto_info_line(result)
+    if info:
+        print(info, flush=True)
     warn = warning_line(result)
     if warn:
         print(warn, flush=True)
