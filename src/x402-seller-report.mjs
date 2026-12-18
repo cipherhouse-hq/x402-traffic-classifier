@@ -184,6 +184,22 @@ export function settlementHeader(claim, network) {
   return b64({ success: true, transaction: claim.tx, network, payer: claim.payer });
 }
 
+export const MCP_PATH = "/mcp";
+
+// Hosted MCP server entry for discovery files. Kept out of resources[] because
+// /mcp is a JSON-RPC POST endpoint, not a GET route that answers 402.
+export function mcpDiscovery(origin) {
+  return {
+    url: origin + MCP_PATH,
+    transport: "streamable-http",
+    auth: "none",
+    tools: [
+      { name: "lookup_seller", price: "free" },
+      { name: "seller_report", price: "1 USDC on Base", payment: "x402 v2 in params._meta[\"x402/payment\"] or PAYMENT-SIGNATURE" },
+    ],
+  };
+}
+
 export function discoveryManifest(origin) {
   return {
     version: 1,
@@ -196,6 +212,7 @@ export function discoveryManifest(origin) {
     instructions: SCAN_NOTE,
     prerequisite: { method: "POST", url: origin + FREE_SCAN_PATH + "?address=<payTo>&to=<current Base block>&event=offer",
       note: SCAN_NOTE },
+    mcp: mcpDiscovery(origin),
     endpoints: [
       {
         resource: origin + X402_SELLER_REPORT_PATH,

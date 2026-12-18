@@ -42,13 +42,17 @@ export const hasAttribution = url => {
   return Boolean(q.get("src") || q.get("utm_source"));
 };
 
-export async function track(ctx, stage) {
+// `as` overrides the attribution for server-side callers, e.g. MCP tool calls are
+// always {src: "mcp", kind: "bot"} so they never count as human lookups.
+export async function track(ctx, stage, as = {}) {
   const {request, env} = ctx;
   const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : metricsStore(env);
   if (!kv || !stages.includes(stage)) return;
-  const kind = classifyTraffic(request).isBot ? "bot" : "human";
+  const kind = as.kind === "bot" || as.kind === "human" ? as.kind
+    : classifyTraffic(request).isBot ? "bot" : "human";
   // Unique keys tolerate simultaneous events. Metadata keeps reads to one list per page.
   const metadata = {date: day(Date.now()), ...attribution(request.url), stage, kind};
+  if (as.src) metadata.src = legacy(String(as.src).toLowerCase());
   await kv.put("report:" + crypto.randomUUID(), "1", {metadata, expirationTtl: 31 * 86400});
 }
 

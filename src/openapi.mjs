@@ -1,6 +1,6 @@
 // OpenAPI discovery document for x402scan and agents (GET /openapi.json).
 import { terms } from "./report-payment.mjs";
-import { OUTPUT_SCHEMA, ASSET_CHECKSUM, PAY_TO_CHECKSUM, X402_SELLER_REPORT_PATH, FREE_SCAN_PATH, SCAN_NOTE }
+import { OUTPUT_SCHEMA, ASSET_CHECKSUM, PAY_TO_CHECKSUM, X402_SELLER_REPORT_PATH, FREE_SCAN_PATH, SCAN_NOTE, MCP_PATH, mcpDiscovery }
   from "./x402-seller-report.mjs";
 
 const addressParam = {
@@ -40,6 +40,7 @@ export function openApiDocument(origin) {
       contact: { name: "CipherHouse", email: "cipherhouse@ratingplay.cc", url: origin + "/" },
     },
     servers: [{ url: origin }],
+    "x-mcp": mcpDiscovery(origin),
     paths: {
       [X402_SELLER_REPORT_PATH]: {
         get: {
@@ -80,6 +81,27 @@ export function openApiDocument(origin) {
               } } },
             },
             503: { description: "Payment or confirmation unavailable. Retry later.", content: { "application/json": { schema: errorSchema } } },
+          },
+        },
+      },
+      [MCP_PATH]: {
+        post: {
+          operationId: "mcp",
+          summary: "MCP server (streamable HTTP, JSON-RPC 2.0)",
+          description: "Tools: lookup_seller (free) and seller_report (1 USDC on Base via x402; an unpaid call returns " +
+            "the payment requirements as an MCP tool error, pay and retry in params._meta[\"x402/payment\"] or the PAYMENT-SIGNATURE header). " +
+            "initialize, tools/list and ping are free.",
+          tags: ["MCP"],
+          security: [],
+          requestBody: { required: true, content: { "application/json": { schema: {
+            type: "object",
+            properties: { jsonrpc: { type: "string", const: "2.0" }, id: {}, method: { type: "string" }, params: { type: "object" } },
+            required: ["jsonrpc", "method"],
+          } } } },
+          responses: {
+            200: { description: "JSON-RPC response.", content: { "application/json": { schema: { type: "object" } } } },
+            202: { description: "Notification accepted." },
+            405: { description: "Only POST is supported." },
           },
         },
       },

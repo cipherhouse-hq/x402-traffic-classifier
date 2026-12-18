@@ -101,7 +101,7 @@ function isoToUnixSec(iso) {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
 }
 
-async function loadSellersJson(env, origin, preview) {
+export async function loadSellersJson(env, origin, preview) {
   if (!preview) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
@@ -127,6 +127,43 @@ async function loadSellersJson(env, origin, preview) {
     }
   }
   return null;
+}
+
+const SHARE_KEYS = { human: "human", agent: "agent", script: "script", operator_test: "operator_test", insufficient: "insufficient_data" };
+
+// The free lookup's numbers for one payTo, as data (used by the MCP lookup_seller tool).
+// Same seller match, payer total and share rounding as buildLookupHtml.
+export function lookupSummary(sellersPayload, payTo) {
+  const meta = sellersPayload?.meta || {};
+  const sellers = Array.isArray(sellersPayload?.sellers) ? sellersPayload.sellers : [];
+  const seller = sellers.find((s) => String(s?.pay_to || "").toLowerCase() === payTo) || null;
+  const window = {
+    start_date: meta.start_date || null,
+    end_date: meta.end_date || null,
+    days: meta.window_days ?? null,
+    coverage_pct: meta.coverage_pct ?? null,
+    data_generated_at: meta.generated_at || null,
+  };
+  const base = { address: payTo, found: Boolean(seller), window, method_version: meta.heuristic_version || null };
+  if (!seller) return base;
+  const counts = seller.payer_counts || {};
+  const totalPayers =
+    CLASS_ORDER.reduce((sum, cls) => sum + Number(counts[cls] || 0), 0) || Number(seller.distinct_payers || 0);
+  const payerCounts = {}, shares = {};
+  for (const [key, cls] of Object.entries(SHARE_KEYS)) {
+    payerCounts[key] = Number(counts[cls] || 0);
+    shares[key] = formatShareRoundHalfUp(counts[cls], totalPayers);
+  }
+  return {
+    ...base,
+    payers: Number(seller.distinct_payers || 0),
+    classified_payers: Number(seller.classified_payers || 0),
+    payments: Number(seller.settlements || 0),
+    payer_counts: payerCounts,
+    payer_shares: shares,
+    first_payment: seller.first_seen || null,
+    last_payment: seller.last_seen || null,
+  };
 }
 
 function renderNotFoundHtml(rawSegment) {
