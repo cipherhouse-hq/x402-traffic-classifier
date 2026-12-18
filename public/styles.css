@@ -1347,8 +1347,9 @@ h2 {
     padding-bottom: 8px;
   }
 
-  /* Phone only: keep the page title and the Top sellers button off the header line. */
-  .site-header + main.container {
+  /* Home, phone only: keep the page title and the Top sellers button off the header line.
+     Other pages already set their own top spacing (.page-top and friends). */
+  .site-header + main.home-main {
     padding-top: 16px;
   }
 

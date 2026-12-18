@@ -33,6 +33,7 @@ test("method log and phone header spacing styles", () => {
   assert.match(css, /\.method-log-date \{\s*display: block;\s*font-weight: 600;\s*color: var\(--ink\);/);
   const phone = css.match(/@media \(max-width: 640px\) \{\s*\.container \{\s*padding: 0 14px;[\s\S]{0,700}/);
   assert.ok(phone, "phone header block missing");
-  assert.match(phone[0], /\.site-header \+ main\.container \{\s*padding-top: 16px;/);
+  assert.match(phone[0], /\.site-header \+ main\.home-main \{\s*padding-top: 16px;/);
+  assert.match(fs.readFileSync(path.join(root, "public", "index.html"), "utf8"), /<main class="container home-main">/);
   assert.match(phone[0], /\.topbar \{[^}]*padding-bottom: 8px;/);
 });
