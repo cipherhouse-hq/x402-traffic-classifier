@@ -47,6 +47,8 @@ test("months without rules (production today) are one method", () => {
 test("headline rules missing from the bars produce a marker note, not a comparison", () => {
   const ms = [month("2026-11", 0.18, 0.16, 0.2), month("2026-12", 0.16, 0.14, 0.18, { is_partial: true })];
   assert.deepEqual(MT.notInBars(ms, ["fleet_rule"]), ["fleet_rule"]);
-  assert.match(MT.headlineNote(ms, ["fleet_rule"]), /30-day figures above add the same-funder fleet rule; every monthly bar uses the earlier method/);
+  assert.match(MT.headlineNote(ms, ["fleet_rule"]), /every monthly bar uses an earlier method than the 30-day figures above\.$/);
+  const read = [month("2026-11", 0.18, 0.16, 0.2, { coverage_pct: 0.23 }), month("2026-12", 0.16, 0.14, 0.18, { is_partial: true, coverage_pct: 1.16 })];
+  assert.match(MT.headlineNote(read, ["fleet_rule"]), /Dec\* reads about five times more of its month than the other bars, so do not read the step into Dec\* as a change\.$/);
   assert.equal(MT.headlineNote(ms, []), "");
 });

@@ -124,10 +124,16 @@
   function headlineNote(months, headRules) {
     const missing = notInBars(months, headRules).map((r) => RULE_LABELS[r] || r);
     if (!missing.length) return "";
-    return (
-      `Dashed line at the right edge: the 30-day figures above add the ${joinList(missing)}; ` +
-      `every monthly bar uses the earlier method, so the bars compare with each other but not with those figures.`
-    );
+    const note = `Dashed line at the right edge: every monthly bar uses an earlier method than the 30-day figures above.`;
+    const partial = months.find((m) => m.is_partial);
+    const full = months.filter((m) => !m.is_partial).map((m) => Number(m.coverage_pct || 0)).filter((v) => v > 0);
+    if (!partial || !full.length) return note;
+    // How many times more of the chain the partial month reads than a full one.
+    const ratio = Math.round(Number(partial.coverage_pct || 0) / (full.reduce((a, b) => a + b, 0) / full.length));
+    if (ratio < 2) return note;
+    const times = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][ratio - 2] || ratio;
+    const label = monthLabel(partial);
+    return `${note} ${label} reads about ${times} times more of its month than the other bars, so do not read the step into ${label} as a change.`;
   }
 
   const api = { notInBars, headlineNote, monthLabel, rulesOf, comparable, methodChange, segments, takeaway, boundaries, allHave, RULE_LABELS, RULE_SHORT_LABELS };
