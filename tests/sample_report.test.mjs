@@ -21,7 +21,7 @@ const browser = {"user-agent":"Mozilla/5.0 Chrome/130", "accept-language":"en", 
 test("frozen aggregate sample shares paid charts, notes, Method and appendix", async () => {
   const html = await (await sample({request:new Request("https://localhost/report/sample/"),env:{ASSETS:assets},waitUntil(){}})).text();
   // The sample-only lookup box is dropped so the shared sections compare equal.
-  const sections = body => body.replace(/\n  <div class="lookup-panel[\s\S]*?\n  <\/div>/g,"\n  ")
+  const sections = body => body.replace(/\n  <div class="lookup-panel[\s\S]*?\n  <\/div>/g,"")
     .split('<p class="answer">')[1].split("</section>").slice(0,4);
   assert.deepEqual(sections(html),sections(statement(address,report)));
   assert.match(html,/Sample report, snapshot 2026-12-16/);
@@ -37,7 +37,11 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   assert.match(html,/<p class="answer">Script-like payers made 78\.4% of payments over these 17 days/);
   // Two inline boxes: under the top summary and right after the findings, before the notes.
   assert.equal(html.match(/data-lookup-entry="sample"/g).length,2);
-  assert.ok(html.indexOf('data-lookup-pos="top"') < html.indexOf('<p class="answer">'));
+  // Top box sits between the headline finding and the first chart.
+  assert.ok(html.indexOf('<p class="answer">') < html.indexOf('data-lookup-pos="top"'));
+  assert.ok(html.indexOf('data-lookup-pos="top"') < html.indexOf('<section class="plots">'));
+  assert.match(html,/for="lookup-top">See this report for your seller</);
+  assert.match(html,/for="lookup-findings">Check your own seller</);
   assert.ok(html.indexOf('class="fund') < html.indexOf('data-lookup-pos="findings"'));
   assert.ok(html.indexOf('data-lookup-pos="findings"') < html.indexOf('<section class="notes">'));
   assert.match(html,/placeholder="paste your Base seller address"/);

@@ -82,8 +82,14 @@
   .labels span {position:static;transform:none;color:var(--ink)!important}
   .statement .labels i {display:inline-block}
   .fund {grid-template-columns:100%;gap:12px}
-  .statement .scroll {background:linear-gradient(to left,var(--surface-hover),transparent 20px)}
-  .statement .scroll th:first-child {position:sticky;left:0;background:var(--bg);box-shadow:4px 0 8px #0004}
+  /* Wide tables scroll sideways. The edge shade shows only while columns remain to the right:
+     the "local" cover moves with the content and hides it at the end. Date stays pinned. */
+  .statement .scroll {background:
+    linear-gradient(to left,var(--bg) 40%,transparent) right/32px 100% no-repeat local,
+    linear-gradient(to left,color-mix(in srgb,var(--ink) 22%,transparent),transparent) right/16px 100% no-repeat scroll}
+  /* Collapsed borders do not stick, so the divider is painted into the cell background. */
+  .statement .scroll th:first-child {position:sticky;left:0;z-index:1;padding-right:12px;
+    background:linear-gradient(to left,var(--hairline-strong) 1px,var(--bg) 1px)}
   .statement .lookup-submit {width:100%}
   .compact-days > div {display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid var(--hairline)}
   .compact-days dd {margin:0;text-align:right}
