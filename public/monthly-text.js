@@ -1,6 +1,7 @@
-// Monthly trend copy and method-change detection, generated only from monthly_trend data.
-// Months may carry `rules` (ids of classification rules applied to that month). Two months are
-// compared only when their rules match; a change is shown as a method change, never as a trend.
+// Monthly copy and method-change detection, generated only from monthly_trend data.
+// Every month is a block sample, so the copy gives the range and never compares months.
+// Months may carry `rules` (ids of classification rules applied to that month); months on
+// different rules are kept out of one range and named as a method change.
 (function (root) {
   "use strict";
 
@@ -56,17 +57,12 @@
     return out;
   }
 
-  function overlap(a, b) {
-    return Math.max(Number(a.low), Number(b.low)) <= Math.min(Number(a.high), Number(b.high));
-  }
-
   function pct(v) {
     return `${(Number(v || 0) * 100).toFixed(1)}%`;
   }
 
-  // ci(month, cls, sharesKey) -> {low, high}; the page passes its getMonthCi95.
-  function takeaway(months, isPayers, ci) {
-    if (!months.length) return { text: "", outlier: null, methodNote: "" };
+  function takeaway(months, isPayers) {
+    if (!months.length) return { text: "", methodNote: "" };
     const key = isPayers ? "payer_shares_classified" : "settlement_shares_all";
     const otherKey = isPayers ? "settlement_shares_all" : "payer_shares_classified";
     const label = isPayers ? "Agent-like payer addresses" : "Agent share of settlements";
@@ -83,29 +79,9 @@
     const first = seg[0];
     const last = seg[seg.length - 1];
 
-    const outliers = [];
-    for (let i = 1; i < seg.length - 1; i++) {
-      const c = ci(seg[i], "agent", key);
-      if (!overlap(c, ci(seg[i - 1], "agent", key)) && !overlap(c, ci(seg[i + 1], "agent", key))) {
-        outliers.push({ month: seg[i], dir: agent(seg[i], key) < agent(seg[i - 1], key) ? "lower" : "higher" });
-      }
-    }
-
     const parts = [];
     const span = seg.length > 1 ? `from ${monthLabel(first)} to ${monthLabel(last)}` : `in ${monthLabel(first)}`;
-    let s1 = `${label}: ${lo === hi ? pct(lo) : `${pct(lo)}–${pct(hi)}`} ${span}`;
-    if (outliers.length) {
-      s1 += ` (${outliers
-        .map((o) => `${monthLabel(o.month)} ${o.dir} at ${pct(agent(o.month, key))}, outside both neighbouring months' intervals`)
-        .join("; ")})`;
-    }
-    if (seg.length > 1) {
-      const a = ci(first, "agent", key);
-      const b = ci(last, "agent", key);
-      if (overlap(a, b)) s1 += `; the ${monthLabel(first)} and ${monthLabel(last)} intervals overlap, so there is no clear trend`;
-      else s1 += `; ${monthLabel(last)} is ${agent(last, key) > agent(first, key) ? "higher" : "lower"} than ${monthLabel(first)} beyond the 95% intervals`;
-    }
-    parts.push(`${s1}.`);
+    parts.push(`${label}: ${lo === hi ? pct(lo) : `${pct(lo)}–${pct(hi)}`} ${span}, in monthly block samples.`);
 
     const ov = seg.map((m) => agent(m, otherKey));
     const olo = Math.min(...ov);
@@ -122,7 +98,7 @@
       methodNotes.push(`${lbl} ${ms.length > 1 ? "use" : "uses"} a different method (${what || "different rules"}), so ${ms.length > 1 ? "they are" : "it is"} not compared with the months above.`);
     });
     parts.push(...methodNotes);
-    return { text: parts.join(" "), outlier: outliers.length ? outliers[0] : null, methodNote: methodNotes.join(" ") };
+    return { text: parts.join(" "), methodNote: methodNotes.join(" ") };
   }
 
   // Every boundary between two months with different rules.

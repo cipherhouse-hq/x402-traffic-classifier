@@ -464,11 +464,6 @@
     return wilsonCi95(Number(counts[cls] || 0), total);
   }
 
-  function intervalsOverlap(a, b) {
-    if (!a || !b) return false;
-    return Math.max(Number(a.low), Number(b.low)) <= Math.min(Number(a.high), Number(b.high));
-  }
-
   function fmtMonthShort(ym, isPartial, includeYear) {
     const [y, m] = String(ym || "").split("-").map(Number);
     const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -508,33 +503,10 @@
     }
 
     const takeawayEl = document.getElementById("monthlyTrendTakeaway");
-    const octNoteEl = document.getElementById("monthlyOctNote");
     const MT = window.MonthlyText;
     if (takeawayEl && MT) {
-      // Generated from monthly_trend only: range, outlier months, trend and method changes.
-      const tk = MT.takeaway(months, isPayers, getMonthCi95);
-      takeawayEl.textContent = tk.text;
-      if (octNoteEl) {
-        const om = isPayers && tk.outlier && tk.outlier.dir === "lower" ? tk.outlier.month : null;
-        const topScript = om?.top_pay_to_by_class?.script?.[0] || null;
-        const scriptTotal = Number(om?.payer_counts?.script || 0);
-        const topCount = Number(topScript?.payer_count || 0);
-        if (om && topScript && scriptTotal > 0 && topCount > 0 && topCount / scriptTotal >= 0.25) {
-          const topSharePct = Math.round((topCount / scriptTotal) * 100);
-          const amtLabel = fmtUsd(Number(topScript.modal_amount || 0));
-          const modalShare = Number(topScript.modal_amount_share || 0);
-          const modalPhrase =
-            modalShare >= 0.95
-              ? `fixed ${amtLabel}`
-              : `modal ${amtLabel} (${Math.round(modalShare * 100)}% of that seller's script payers)`;
-          octNoteEl.textContent =
-            `${MT.monthLabel(om)} difference: ${fmtInt(topCount)} of ${fmtInt(scriptTotal)} script-like payers (${topSharePct}%) ` +
-            `sent ${modalPhrase} payments to one seller.`;
-          octNoteEl.hidden = false;
-        } else {
-          octNoteEl.hidden = true;
-        }
-      }
+      // Generated from monthly_trend only: range and method changes.
+      takeawayEl.textContent = MT.takeaway(months, isPayers).text;
     }
     const methodBounds = MT ? MT.boundaries(months) : [];
     const headRules = (state.dashboard.meta && state.dashboard.meta.rules) || [];
@@ -562,49 +534,7 @@
         .join("");
     }
 
-    const fmtPpDelta = (curVal, prevVal) => {
-      const pp = (Number(curVal || 0) - Number(prevVal || 0)) * 100;
-      if (Math.abs(pp) < 0.05) return "0.0pp";
-      return `${pp > 0 ? "+" : ""}${pp.toFixed(1)}pp`;
-    };
-
     const tableSharesKey = isPayers ? "payer_shares_classified" : "settlement_shares_all";
-    const momRow = document.getElementById("monthlyMomRow");
-    const momNote = document.getElementById("monthlyMomNote");
-    if (momRow) {
-      if (months.length >= 2 && MT && !MT.comparable(months[months.length - 2], latest)) {
-        const prevM = months[months.length - 2];
-        const curLbl = fmtMonthShort(latest.month, latest.is_partial, false);
-        const prevLbl = fmtMonthShort(prevM.month, prevM.is_partial, false);
-        momRow.innerHTML = `<span class="monthly-mom-label">vs prior month (${esc(curLbl)} vs ${esc(prevLbl)}):</span><span class="monthly-mom-item">not compared, method change (${esc(curLbl)} ${esc(MT.methodChange(prevM, latest))})</span>`;
-        momRow.hidden = false;
-        if (momNote) momNote.hidden = true;
-      } else if (months.length >= 2) {
-        const prevM = months[months.length - 2];
-        const prevShares = prevM[sharesKey] || {};
-        const curLbl = fmtMonthShort(latest.month, latest.is_partial, false);
-        const prevLbl = fmtMonthShort(prevM.month, prevM.is_partial, false);
-        const itemsHtml = order
-          .slice()
-          .reverse()
-          .map((id) => {
-            const ciKey = id === "insufficient_data" ? sharesKey : tableSharesKey;
-            const curVal = (latest[ciKey] || {})[id];
-            const prevVal = (prevM[ciKey] || {})[id];
-            const curCi = getMonthCi95(latest, id, ciKey);
-            const prevCi = getMonthCi95(prevM, id, ciKey);
-            const overlapTag = intervalsOverlap(curCi, prevCi) ? `<span class="ci-range">&nbsp;(intervals overlap)</span>` : "";
-            return `<span class="monthly-mom-item class-${id}"><span class="swatch swatch-${id}"></span>${CLASS_META[id].label} ${fmtPpDelta(curVal, prevVal)}${overlapTag}</span>`;
-          })
-          .join("");
-        momRow.innerHTML = `<span class="monthly-mom-label">vs prior month (${esc(curLbl)} vs ${esc(prevLbl)}):</span>${itemsHtml}`;
-        momRow.hidden = false;
-        if (momNote) momNote.hidden = false;
-      } else {
-        momRow.hidden = true;
-        if (momNote) momNote.hidden = true;
-      }
-    }
 
     const captionEl = document.getElementById("monthlySampleCaption");
     if (captionEl) {
@@ -815,9 +745,7 @@
     const showTip = (idx) => {
       const m = months[idx];
       if (!m || !tooltip) return;
-      const prevM = idx > 0 ? months[idx - 1] : null;
       const shares = m[sharesKey] || {};
-      const prevShares = prevM ? prevM[sharesKey] || {} : null;
       const clsShares = m[clsSharesKey] || {};
       const counts = m[countsKey] || {};
       const unit = isPayers ? "payer addresses" : "txs";
@@ -828,13 +756,8 @@
         .map((id) => {
           const allPct = fmtPct(shares[id] || 0);
           const cnt = fmtInt(counts[id] || 0);
-          const delta = !prevShares
-            ? " (first month)"
-            : MT && !MT.comparable(prevM, m)
-              ? " (method change, not compared)"
-              : ` (${fmtPpDelta(shares[id], prevShares[id])} vs prior mo)`;
           const clsExtra = id !== "insufficient_data" ? ` · ${fmtPct(clsShares[id] || 0)} cls` : "";
-          return `<div>${CLASS_META[id].label}: ${allPct}${delta} · ${cnt} ${unit}${clsExtra}</div>`;
+          return `<div>${CLASS_META[id].label}: ${allPct} · ${cnt} ${unit}${clsExtra}</div>`;
         })
         .join("");
       const agentCi = getMonthCi95(m, "agent", tableSharesKey);

@@ -399,30 +399,8 @@ h1 {
   stroke-opacity: 0.7;
 }
 
-.monthly-mom-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding: 8px 0 10px;
-  border-top: 1px solid var(--hairline);
-  font-size: var(--t-xs);
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
 
-.monthly-mom-label {
-  color: var(--ink-muted);
-  font-weight: 500;
-}
 
-.monthly-mom-item {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  font-size: var(--t-xs);
-  font-weight: 500;
-}
 
 .phone-series-strip {
   display: none;
@@ -1621,13 +1599,6 @@ h2 {
   max-width: min(86ch, 100%);
 }
 
-.monthly-oct-note {
-  margin: 0 0 12px;
-  font-size: var(--t-xs);
-  line-height: 1.45;
-  color: var(--ink-muted);
-  max-width: min(86ch, 100%);
-}
 
 .monthly-mom-note {
   margin: 4px 0 0;
