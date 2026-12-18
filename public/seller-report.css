@@ -24,6 +24,7 @@
 .statement code {font-family:var(--font-mono)}
 .statement #copy {border:none;text-decoration:underline;padding:0}
 .statement .metadata {padding:4px 0 16px;border-bottom:1px solid var(--hairline-strong)}
+.statement .metadata + p {margin:12px 0 0}
 .statement .answer {font-size:var(--t-lg);line-height:1.35;margin:20px 0 28px;max-width:78ch}
 .statement #short {display:none}
 .statement .plot {display:grid;grid-template-columns:1fr 148px;gap:0;margin:16px 0 24px 48px}
