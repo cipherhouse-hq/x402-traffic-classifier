@@ -33,8 +33,9 @@ export const TOOLS = [
     description:
       "Free. Checks one Base x402 seller (payTo address) against CipherHouse's daily 30-day sample of x402 USDC " +
       "payments and returns how many payers and payments it saw, and what share of payers look human, agent, script, " +
-      "operator test, or too few payments to tell. The sample covers about 1% of Base blocks, so a seller missing " +
-      "from it may still have traffic; the lookup page can run a full live scan.",
+      "operator test, or too few payments to tell. The sample covers about 1% of Base blocks and the list has at most " +
+      "25 top sellers with 5 or more payers, so an address not in it may still have traffic; the lookup page can run " +
+      "a full live scan.",
     inputSchema: {
       type: "object",
       properties: { address: addressInput },
@@ -109,8 +110,9 @@ const badAddress = () => toolError("address must be a Base address: 0x followed 
 function lookupText(s, links) {
   const dates = s.window.start_date && s.window.end_date ? `${s.window.start_date} to ${s.window.end_date} UTC` : "the last 30 days";
   if (!s.found) {
-    return `No x402 payments to ${s.address} in the current sample (${dates}, ${s.window.coverage_pct ?? "about 1"}% of Base blocks). ` +
-      `That is not proof of no traffic. The lookup page can run a full live scan: ${links.lookup_url}`;
+    return `${s.address} is not in our 30-day seller list (${dates}, ${s.window.coverage_pct ?? "about 1"}% of Base blocks). ` +
+      `The list has at most 25 top sellers with 5 or more payers, so this address may still have traffic. ` +
+      `The lookup page can run a full live scan: ${links.lookup_url}`;
   }
   const sh = s.payer_shares;
   return `${s.address} in the sample (${dates}): ${s.payers.toLocaleString("en-US")} payers, ` +

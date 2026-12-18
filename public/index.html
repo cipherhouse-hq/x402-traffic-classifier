@@ -4,17 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Base x402 payer traffic — CipherHouse</title>
-  <meta name="description" content="Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
+  <meta name="description" content="Public onchain analytics classifying sampled x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://x402.ratingplay.cc/" />
   <meta property="og:title" content="Base x402 payer traffic — CipherHouse" />
-  <meta property="og:description" content="Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
+  <meta property="og:description" content="Public onchain analytics classifying sampled x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
   <meta property="og:image" content="https://x402.ratingplay.cc/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Base x402 payer traffic — CipherHouse" />
-  <meta name="twitter:description" content="Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
+  <meta name="twitter:description" content="Public onchain analytics classifying sampled x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts." />
   <meta name="twitter:image" content="https://x402.ratingplay.cc/og.png" />
   <link rel="canonical" href="https://x402.ratingplay.cc/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -42,7 +42,7 @@
         "@id": "https://x402.ratingplay.cc/#website",
         "name": "Base x402 payer traffic — CipherHouse",
         "url": "https://x402.ratingplay.cc/",
-        "description": "Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts.",
+        "description": "Public onchain analytics classifying sampled x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts.",
         "publisher": {
           "@id": "https://x402.ratingplay.cc/#organization"
         }
@@ -51,7 +51,7 @@
         "@type": "Dataset",
         "@id": "https://x402.ratingplay.cc/#dataset",
         "name": "Base x402 Payer Classification Dataset",
-        "description": "Public onchain analytics classifying x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts from a rolling 30-day stratified block sample.",
+        "description": "Public onchain analytics classifying sampled x402 USDC payer addresses on Base mainnet into human, agent, and script behaviour cohorts from a rolling 30-day stratified block sample.",
         "url": "https://x402.ratingplay.cc/",
         "creator": {
           "@id": "https://x402.ratingplay.cc/#organization"
@@ -115,6 +115,7 @@
       <div class="context-title">
         <h1>Base x402 payer traffic</h1>
         <p class="context-summary" id="contextSummary">62.7% of classified payer addresses (1,731 / 2,760) behave like scripts &middot; 1.16% sample of 147,559 blocks</p>
+        <p class="context-summary" id="sampleScopeNote">We sample blocks, not payers. Frequent payers are more likely to be caught, so these shares describe the payers in our sample, not every x402 payer on Base.</p>
       </div>
       <div class="segmented" id="trendToggle" role="group" aria-label="Chart metric">
         <button type="button" class="active" data-metric="payments">Settlements</button>

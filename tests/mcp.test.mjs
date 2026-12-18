@@ -117,7 +117,7 @@ test("lookup_seller not found is a clear non-error result", async () => {
     { env: { ASSETS: assets() } })).json();
   assert.equal(body.result.isError, undefined);
   assert.equal(body.result.structuredContent.found, false);
-  assert.match(body.result.content[0].text, /No x402 payments to 0x3{40} in the current sample/);
+  assert.match(body.result.content[0].text, /0x3{40} is not in our 30-day seller list .*may still have traffic/);
 });
 
 test("lookup_seller bad address is a tool error, nothing counted", async () => {

@@ -268,7 +268,7 @@ function renderSampledFromSeller(normAddr, sellersIdx) {
     sampledSection.hidden = true;
     sampledEmptyState.hidden = false;
     if (sampledEmptyMeta) {
-      sampledEmptyMeta.textContent = `No sampled x402 settlements found for ${shortAddr(normAddr)} (${sampledWindowText}).`;
+      sampledEmptyMeta.textContent = `${shortAddr(normAddr)} is not in our 30-day seller list (${sampledWindowText}). It may still have traffic.`;
     }
     return;
   }

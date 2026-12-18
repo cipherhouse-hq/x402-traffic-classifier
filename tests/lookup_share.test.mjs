@@ -110,7 +110,7 @@ test("lookup route handles valid address with no sampled settlements plainly (no
 
   assert.equal(resp.status, 200);
   const html = await resp.text();
-  assert.match(html, /No sampled x402 settlements found/);
+  assert.match(html, /is not in our 30-day seller list/);
   assert.match(html, /<section class="data-section" id="sampledSection"[^>]*\bhidden\b/);
   assert.doesNotMatch(html, /<section class="lookup-state lookup-empty" id="sampledEmptyState"[^>]*\bhidden\b/);
 });

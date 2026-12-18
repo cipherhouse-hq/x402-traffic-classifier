@@ -126,7 +126,7 @@ def card_spec(data: dict[str, Any]) -> dict[str, Any]:
     spec = {
         "lead_class": lead,
         "headline": [SUBJECT[lead], f"made {fmt_pct(data['class_payments'][lead], total)} of payments"],
-        "kicker": "Base x402, all sellers",
+        "kicker": "Base x402, our block sample",
         "brand": "CipherHouse",
         "stats": [
             [fmt_int(window_days), "days"],

@@ -262,7 +262,7 @@ export async function renderNoDataLookupOgPng({ payTo, windowLabel, coverageStr 
   const statusTag = "Lookup";
   drawText(canvas, statusTag, right - textWidth(statusTag, 3), 146, 3, PALETTE.accent);
 
-  drawText(canvas, "No sampled settlements in ranking window", left, 198, 3, PALETTE.inkMuted);
+  drawText(canvas, "Not in our 30-day seller list", left, 198, 3, PALETTE.inkMuted);
 
   // Surface panel (same geometry as seller_pages.py: y 240..508)
   const panelTop = 240;
@@ -271,8 +271,8 @@ export async function renderNoDataLookupOgPng({ payTo, windowLabel, coverageStr 
   strokeRect(canvas, left, panelTop, safeW, panelBottom - panelTop, PALETTE.hairlineStrong, 1);
 
   const innerX = left + 28;
-  drawText(canvas, "No sampled x402 USDC settlements found for this payTo", innerX, panelTop + 54, 2, PALETTE.ink);
-  drawText(canvas, "in the 30-day stratified sample. Open the lookup page to", innerX, panelTop + 88, 2, PALETTE.inkMuted);
+  drawText(canvas, "This payTo is not in our 30-day seller list.", innerX, panelTop + 54, 2, PALETTE.ink);
+  drawText(canvas, "It may still have traffic. Open the lookup page to", innerX, panelTop + 88, 2, PALETTE.inkMuted);
   drawText(canvas, "run a live Base mainnet scan for recent settlements.", innerX, panelTop + 122, 2, PALETTE.inkMuted);
 
   drawText(canvas, `payTo: ${payTo}`, innerX, panelTop + 190, 2, PALETTE.accent);

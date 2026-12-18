@@ -261,7 +261,7 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
     ].join(" · ");
     description = `${short} distinct payers (${sampledWindowText}): ${splitSummary}. ${fmtInt(totalPayers)} distinct payers · ${fmtInt(seller.settlements)} settlements.`;
   } else {
-    description = `No sampled x402 settlements found for ${short} (${sampledWindowText}). Open to run a live Base mainnet scan.`;
+    description = `${short} is not in our 30-day seller list (${sampledWindowText}). It may still have traffic. Open to run a live Base mainnet scan.`;
   }
 
   const metaTags = [
@@ -381,7 +381,7 @@ export function buildLookupHtml(baseHtml, { payTo, origin, sellersPayload }) {
     html = replaceById(
       html,
       "sampledEmptyMeta",
-      esc(`No sampled x402 settlements found for ${short} (${sampledWindowText}).`),
+      esc(`${short} is not in our 30-day seller list (${sampledWindowText}). It may still have traffic.`),
     );
   }
 

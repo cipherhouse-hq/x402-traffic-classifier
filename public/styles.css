@@ -235,6 +235,12 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+/* Wraps under the title row without widening it, so the chart toggle stays on the right. */
+#sampleScopeNote {
+  width: 0;
+  min-width: 100%;
+}
+
 .correction-note {
   margin: 0 0 18px;
   padding-left: 12px;
