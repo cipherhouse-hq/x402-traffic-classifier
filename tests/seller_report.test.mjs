@@ -239,8 +239,8 @@ test("trend compares payment-weighted shares at the ten-point boundary", () => {
   const start = week(1,1);
   start[6] = {n:9,agent:1};
   assert.match(agentTrend([...start,...week(100,29)]), /no clear change/);
-  assert.match(agentTrend([...start,...week(100,30)]), /20% in the first week to 30%/);
-  assert.match(agentTrend([...start,...week(10,1)]), /20% in the first week to 10%/);
+  assert.match(agentTrend([...start,...week(100,30)]), /20% of classified payments in the first week to 30%/);
+  assert.match(agentTrend([...start,...week(10,1)]), /20% of classified payments in the first week to 10%/);
 });
 
 test("daily columns keep empty slots, small counts, exact colors and the payment mix heading",()=>{
@@ -331,7 +331,7 @@ test("headline compares the dominant payment class while human share counts paye
     {script:i<7?10:8,human:i<7?0:2,agent:0,operator_test:0,insufficient_data:0}]));
   const html = statement(address,{...r,daily,payer_counts:{human:1,script:3},
     funding_payers:{other:2,not_traced:2},funding:{...r.funding,other:210,not_traced:90}});
-  assert.match(html,/Script-like payers made 84.7% of payments over these 30 days, going from 100% in the first week to 80% in the last week. 25% of payers looked human/);
+  assert.match(html,/Script-like payers made 84.7% of payments over these 30 days, going from 100% of classified payments in the first week to 80% in the last week. 25% of payers looked human/);
   assert.match(html,/Funding traced for 2 of 4 payers, covering 70% of payments/);
   const labels = html.split('class="labels">')[1].split('</div>')[0];
   assert.equal(labels.match(/<path data-class=/g).length,2);

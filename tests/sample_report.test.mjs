@@ -21,10 +21,11 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   // The sample-only lookup box is dropped so the shared sections compare equal.
   const sections = body => body.replace(/\n  <div class="lookup-panel[\s\S]*?\n  <\/div>/g,"")
     .split('<p class="answer">')[1].split("</section>").slice(0,4);
-  assert.deepEqual(sections(html),sections(statement(address,report)));
+  assert.deepEqual(sections(html),sections(statement(address,report,true)));
   assert.match(html,/Sample report, snapshot 2026-12-16/);
   assert.match(html,/2026-11-20 03:06:25 to 2026-12-07 06:08:18 UTC/);
-  assert.match(html,/444 payments from 120 payers/);
+  assert.match(html,/Our block sample \(1\.14% of Base blocks\): 444 payments from 120 payers/);
+  assert.doesNotMatch(html,/in the first week|in the last week|first to the last week/);
   // Frozen on purpose: not compared with the rolling published data or its method version.
   assert.equal(report.version,"2.0.0");
   assert.match(html,/Method v2.0.0/);

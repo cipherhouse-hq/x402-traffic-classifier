@@ -18,30 +18,38 @@ const num = n => n.toLocaleString("en-US");
 const dateLabel = date => new Date(date).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
 const heads = names => "<thead><tr>" + names.map(n => '<th scope="col">'+n+'</th>').join("") + "</tr></thead>";
 
+// Week-to-week change, on a full scan only (the caller never passes sampled rows). Shares are of
+// classified payments: a payer that first appears late has few payments by definition, so
+// insufficient_data must not move the number. No sentence when it is over 10% of either week,
+// or either week has fewer than 10 classified payments.
 export function classTrend(rows, key) {
-  if (!trendReady(rows)) return "";
-  const block = days => ({
-    n: sum(days.map(r => r.n)),
-    count: sum(days.map(r => r[key])),
-  });
+  if (key === "insufficient_data" || !trendReady(rows)) return "";
+  const block = days => {
+    const n = sum(days.map(r => r.n)), unknown = sum(days.map(r => r.insufficient_data || 0));
+    return {n, unknown, classified: n - unknown, count: sum(days.map(r => r[key]))};
+  };
   const first = block(rows.slice(0, 7));
   const last = block(rows.slice(-7));
-  const difference = Math.abs(last.count * first.n - first.count * last.n);
-  if (10 * difference < first.n * last.n)
-    return ", with no clear change from the first to the last week";
-  return `, going from ${pct(first.count,first.n)} in the first week to ${pct(last.count,last.n)} in the last week`;
+  if ([first, last].some(b => 10 * b.unknown > b.n || b.classified < 10)) return "";
+  const difference = Math.abs(last.count * first.classified - first.count * last.classified);
+  if (10 * difference < first.classified * last.classified)
+    return ", with no clear change in its share of classified payments from the first to the last week";
+  return `, going from ${pct(first.count,first.classified)} of classified payments in the first week to ${pct(last.count,last.classified)} in the last week`;
 }
 
-function finding(rows, report) {
+function finding(rows, report, sample) {
   // Labels are estimates, so every behaviour class reads "<Class>-like payers", matching og.png.
   const subjects = {human:"Human-like payers",agent:"Agent-like payers",script:"Script-like payers",
     operator_test:"Operator-test-like payers",insufficient_data:"Payers with insufficient data"};
   const [key,count] = classes.map(([k])=>[k,sum(rows.map(r=>r[k]))]).sort((a,b)=>b[1]-a[1])[0];
   const days = Math.max(1,Math.round((report.last-report.first)/86400));
   const human = report.payer_counts.human;
-  const share = human === 0 ? "Across the window, none of the payers"
-    : pct(human,sum(Object.values(report.payer_counts))) + " of payers";
-  return `${subjects[key]} made ${pct(count,sum(rows.map(r=>r.n)))} of payments over these ${days} days${classTrend(rows,key)}. ${share} looked human.`;
+  const who = sample ? "payers in our sample" : "payers";
+  const share = human === 0 ? `Across the window, none of the ${who}`
+    : `${pct(human,sum(Object.values(report.payer_counts)))} of ${who}`;
+  // Block samples miss most of a payer's history, so they are never compared week to week.
+  const trend = !sample && report.complete === true ? classTrend(rows,key) : "";
+  return `${subjects[key]} made ${pct(count,sum(rows.map(r=>r.n)))} of payments over these ${days} days${trend}. ${share} looked human.`;
 }
 
 function edgeLabels(rows) {
@@ -74,7 +82,7 @@ function edgeLabels(rows) {
   return `<div class="labels"><svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true">${leaders.join("")}</svg>${labels.join("")}</div>${missing}`;
 }
 
-function charts(rows) {
+function charts(rows, sample) {
   const width = 840, dx = width/rows.length, max = Math.max(...rows.map(r=>r.n));
   const ticks = rows.map(({date},i) => i%7 || (i && rows.length-i < 4) ? "" :
     `<span style="left:${i*100/rows.length}%">${dateLabel(date)}</span>`).join("");
@@ -100,12 +108,12 @@ function charts(rows) {
     bars += `<rect x="${x+dx*.055}" y="${84-height}" width="${dx*.89}" height="${height}" fill="var(--human)"/>`;
   });
   return `<section class="plots"><h2>Daily payment mix</h2>
-  <p>Each column shows the day’s payment mix. ${counts ? "Small counts (1–4) appear above the bars. " : ""}A tick marks zero payments.</p>
+  <p>Each column shows the day’s payment mix. ${counts ? "Small counts (1–4) appear above the bars. " : ""}A tick marks zero ${sample ? "sampled " : ""}payments.</p>
   <div class="plot"><div class="graph"><div class="scale"><span>100%</span><span>50%</span><span>0%</span></div>
   <svg viewBox="0 0 840 200" preserveAspectRatio="none" role="img" aria-label="Daily class shares, listed in the appendix">
   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--insuff-fill)"/><path d="M0 7L7 0" stroke="var(--insuff-stripe)" stroke-width="1.5"/></pattern></defs>
   ${columns}</svg><div class="small-counts">${counts}</div><div class="ticks">${ticks}</div></div>${edgeLabels(rows)}</div>
-  <h2>Daily payments</h2><p>The busiest day was ${dateLabel(rows.find(r=>r.n===max).date)}, with ${num(max)} payments.</p>
+  <h2>Daily payments</h2><p>The busiest day was ${dateLabel(rows.find(r=>r.n===max).date)}, with ${num(max)} payments${sample ? " in our sample" : ""}.</p>
   <div class="plot"><div class="graph bars"><div class="scale"><span>${num(max)}</span><span>0</span></div>
   <svg viewBox="0 0 840 84" preserveAspectRatio="none" role="img" aria-label="Daily payment counts, listed in the appendix">${bars}</svg>
   <div class="ticks">${ticks}</div></div></div></section>`;
@@ -128,10 +136,10 @@ export function fundingCaption(fund, total) {
   return `Largest source: ${name}, ${pct(n,total)} of payments.`;
 }
 
-function fundingSection(report, total) {
+function fundingSection(report, total, sample) {
   const payers = sum(Object.values(report.funding_payers));
   const traced = payers - (report.funding_payers.not_traced || 0);
-  const coverage = `Funding traced for ${num(traced)} of ${num(payers)} payers, covering ${pct(total-report.funding.not_traced,total)} of payments.`;
+  const coverage = `Funding traced for ${num(traced)} of ${num(payers)} ${sample ? "sampled " : ""}payers, covering ${pct(total-report.funding.not_traced,total)} of payments.`;
   const low = 2*(total-report.funding.not_traced) < total;
   const sources = funding.map(([key,name,color]) => ({key,name,color,n:report.funding[key]})).sort((a,b)=>b.n-a.n);
   // Zero rows stay listed, muted, with "–" for the share.
@@ -179,7 +187,7 @@ export function statement(address, report, sample = false) {
   const rows = reportRows(report);
   const total = sum(rows.map(r=>r.n));
   const label = windowLabel(report);
-  const funds = fundingSection(report,total);
+  const funds = fundingSection(report,total,sample);
   const generated = new Date(report.generated).toISOString().slice(0,16).replace("T"," ");
   const timestamp = seconds => new Date(seconds*1000).toISOString().slice(0,19).replace("T"," ");
   const method = `<a href="/#methodology">Method v${report.version}</a>`;
@@ -189,13 +197,13 @@ export function statement(address, report, sample = false) {
   ${sample ? `<p>Seller #${report.rank} by distinct payers in the 30-day sample on the snapshot date.</p>` : ""}
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
-  <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `${report.coverage}% of Base blocks sampled. Observed` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}<button class="print-link">Print report</button></div>
-  <p class="answer">${finding(rows,report)}</p>${sample ? "\n  " + lookupBox("top", "See this report for your seller") : ""}${charts(rows)}
+  <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `Our block sample (${report.coverage}% of Base blocks):` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}<button class="print-link">Print report</button></div>
+  <p class="answer">${finding(rows,report,sample)}</p>${sample ? "\n  " + lookupBox("top", "See this report for your seller") : ""}${charts(rows,sample)}
   ${funds.section}${sample ? "\n  " + lookupBox("findings", "Check your own seller") : ""}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
   <p>Funding uses the last 1.5 million blocks at most. Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
   <p>${coverageNote(report.version)}</p></section>
-  <section class="appendix"><h2>Appendix</h2><p>Daily payments and class shares in UTC. A dash means there were no payments.</p>
+  <section class="appendix"><h2>Appendix</h2><p>Daily ${sample ? "sampled " : ""}payments and class shares in UTC. A dash means there were no payments.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Daily data"><table>${heads(["Date","Payments",...classes.map(c=>c[1])])}<tbody>
   ${rows.map(r=>`<tr><th scope="row">${r.date}</th><td>${num(r.n)}</td>${classes.map(([k])=>`<td>${pct(r[k],r.n)}</td>`).join("")}</tr>`).join("")}
   </tbody></table></div>
@@ -232,7 +240,7 @@ export async function onRequestGet({request,env}) {
 const SAMPLE_URL = "https://x402.ratingplay.cc/report/sample/";
 const SAMPLE_IMAGE = "https://x402.ratingplay.cc/report/sample/og.png";
 const SAMPLE_TITLE = "Sample x402 seller report — CipherHouse";
-const SAMPLE_DESCRIPTION = "Sample report for one Base x402 payTo address: daily payment mix by payer class, funding sources and method notes. Check yours free.";
+const SAMPLE_DESCRIPTION = "Sample report for one Base x402 payTo address, from our block sample: daily payment mix by payer class, funding sources and method notes. Check yours free.";
 const SAMPLE_TAGS = [
   `<meta name="description" content="${SAMPLE_DESCRIPTION}" />`,
   `<meta property="og:type" content="website" />`,
