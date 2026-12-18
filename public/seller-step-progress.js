@@ -1,3 +1,5 @@
+import { OVER_PAYERS_MESSAGE } from "./live-report.js";
+
 export const DEFAULT_INITIAL_MINUTES = 5;
 export const DEFAULT_LOOKBACK_DAYS = 30;
 export const DEFAULT_TICK_MS = 15000;
@@ -410,7 +412,13 @@ export async function pollOffer({
         return ready;
       }
 
-      const err = { status: "error", code: response.status, message: OFFER_ERROR_MESSAGE };
+      let message = OFFER_ERROR_MESSAGE;
+      if (response.status === 409) {
+        const body = await response.json?.().catch(() => null);
+        if (signal?.aborted) return { status: "aborted" };
+        if (body?.reason === "over_payers") message = OVER_PAYERS_MESSAGE;
+      }
+      const err = { status: "error", code: response.status, message };
       onState(err);
       return err;
     }

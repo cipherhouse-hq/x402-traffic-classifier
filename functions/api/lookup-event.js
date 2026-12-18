@@ -5,6 +5,7 @@ import { visitKind, incrementCounter, isPreviewHost } from "../_middleware.js";
 const NOT_ELIGIBLE_REASONS = {
   over_cap: "not_eligible_over_cap",
   inactive: "not_eligible_inactive",
+  over_payers: "not_eligible_over_payers",
 };
 
 export async function onRequestPost(context) {

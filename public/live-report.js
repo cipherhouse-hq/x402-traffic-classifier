@@ -3,6 +3,9 @@ import {ALL_CLASSES, HEURISTIC_VERSION, HIGH_NONCE_FUNDER_CUTOFF} from "./lookup
 export const sources = ["exchange","bridge","seller","other","not_traced"];
 const exchanges = new Set(["0x05e3a758fdd29d28435019ac453297ea37b61b62","0x20fe51a9229eef2cf8ad9e89d91cab9312cf3b7a"]);
 const bridge = "0x09aea4b2242abc8bb4bb78d537a67a245a7bec64";
+// The report scan stops above this many payers (src/report-scan.mjs uses the same constant).
+export const MAX_PAYERS = 300;
+export const OVER_PAYERS_MESSAGE = `Full report unavailable because this seller has more than ${MAX_PAYERS} payers.`;
 const zero = keys => Object.fromEntries(keys.map(k=>[k,0]));
 const date = seconds => new Date(seconds*1000).toISOString().slice(0,10);
 
@@ -69,6 +72,7 @@ export function ineligibleReason(scan, error) {
   if (error || !scan || scan.settlements_count === 0) return "";
   if (scan.truncated) return "over_cap";
   if (!scan.report?.complete) return "";
+  if (scan.unique_payers > MAX_PAYERS) return "over_payers";
   const rows = reportRows(scan.report);
   if (rows.length < 14 || !trendReady(rows)) return "inactive";
   return "";
@@ -80,6 +84,7 @@ export function unavailable(scan, error) {
   if (scan?.settlements_count === 0) return "Full report unavailable because the live scan found no payments.";
   if (scan?.truncated) return "Full report unavailable because the live scan reached its transfer limit.";
   if (!scan?.report?.complete) return "Full report unavailable because the live scan did not return a complete window.";
+  if (scan.unique_payers > MAX_PAYERS) return OVER_PAYERS_MESSAGE;
   const rows = reportRows(scan.report);
   if (rows.length < 14) return "A full report needs two separate weeks of live data.";
   if (!trendReady(rows)) return "A full report needs at least 10 payments in both the first and last seven days.";

@@ -45,7 +45,9 @@ export async function onRequestPost(ctx) {
       }
       if (step?.reason === "over_payers") {
         ctx.waitUntil(track(ctx, "not_eligible_over_payers"));
-        return reply("", 409);
+        // The page cannot tell this 409 from the others, so it carries the reason.
+        headers["Content-Type"] = "application/json";
+        return reply(JSON.stringify({reason:"over_payers"}), 409);
       }
       report = step?.report;
       if (live && report && step.recent)

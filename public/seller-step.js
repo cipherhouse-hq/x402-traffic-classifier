@@ -1,10 +1,12 @@
 import {signPayment} from "./report-wallet.js";
 import { ineligibleReason, unavailable } from "./live-report.js";
-import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?live=5";
+import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?live=6";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 const summaryStatus = document.getElementById("reportStatusLine");
 let current;
+// Scans already counted as not eligible: looking the same result up again adds nothing.
+const counted = new Set();
 
 function updateSummaryStatus(state) {
   if (!summaryStatus) return;
@@ -43,7 +45,9 @@ export async function updateOffer(address, scan, error) {
   const reason = unavailable(scan, error);
   if (reason) {
     const metricReason = ineligibleReason(scan, error);
-    if (metricReason) {
+    const countKey = [address, scan?.scanned_to_block, metricReason].join(":");
+    if (metricReason && !counted.has(countKey)) {
+      counted.add(countKey);
       const src = query.get("src") || query.get("utm_source") || query.get("utm") || "direct";
       fetch("/api/lookup-event?src=" + encodeURIComponent(src) + "&reason=" + encodeURIComponent(metricReason),
         {method:"POST", keepalive:true}).catch(() => {});

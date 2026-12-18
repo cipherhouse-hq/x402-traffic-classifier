@@ -109,6 +109,7 @@ test("lookup-event and seller-report track not_eligible reasons by src and human
     waitUntil: (p) => reportJobs.push(p),
   });
   assert.equal(res409.status, 409);
+  assert.deepEqual(await res409.json(), { reason: "over_payers" });
   await Promise.all(reportJobs);
 
   // Verify no wallet addresses were stored in METRICS_KV
