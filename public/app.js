@@ -498,8 +498,8 @@
 
     if (subEl) {
       subEl.textContent = isPayers
-        ? "Monthly share of classified Base x402 payer addresses by behavioural class"
-        : "Monthly share of all sampled Base x402 settlements by behavioural class";
+        ? "Classified Base x402 payer addresses, by behavioural class"
+        : "All sampled Base x402 settlements, by behavioural class";
     }
 
     const takeawayEl = document.getElementById("monthlyTrendTakeaway");

@@ -17,7 +17,7 @@ const month = (mk, agentP, lo, hi, extra = {}) => ({
 test("block-sample months get a range, never a comparison", () => {
   const ms = [month("2026-09", 0.18, 0.15, 0.21), month("2026-10", 0.09, 0.07, 0.12), month("2026-11", 0.18, 0.16, 0.2)];
   const t = MT.takeaway(ms, true);
-  assert.match(t.text, /^Agent-like payer addresses: 9\.0%–18\.0% from Sep to Nov, in monthly block samples\./);
+  assert.match(t.text, /^Agent-like payer addresses: 9\.0%\u2060–\u206018\.0% from Sep to Nov, in monthly block samples\./);
   assert.doesNotMatch(t.text, /trend|higher|lower|overlap|outside/);
   assert.equal(MT.boundaries(ms).length, 0);
 });

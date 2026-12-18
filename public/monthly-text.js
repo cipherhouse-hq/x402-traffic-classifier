@@ -9,9 +9,9 @@
     fleet_rule: "same-funder fleet rule",
     operator_test_trace: "current operator-test funding trace",
   };
-  // Short names for chart labels ("30-day figures: fleet rule").
+  // Short names for chart labels ("30-day figures: newer method").
   const RULE_SHORT_LABELS = {
-    fleet_rule: "fleet rule",
+    fleet_rule: "newer method",
     operator_test_trace: "operator-test trace",
   };
   const NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -61,6 +61,11 @@
     return `${(Number(v || 0) * 100).toFixed(1)}%`;
   }
 
+  // Word joiners keep "8.9%–20.0%" on one line; the visible text is unchanged.
+  function range(lo, hi) {
+    return lo === hi ? pct(lo) : `${pct(lo)}\u2060–\u2060${pct(hi)}`;
+  }
+
   function takeaway(months, isPayers) {
     if (!months.length) return { text: "", methodNote: "" };
     const key = isPayers ? "payer_shares_classified" : "settlement_shares_all";
@@ -81,12 +86,12 @@
 
     const parts = [];
     const span = seg.length > 1 ? `from ${monthLabel(first)} to ${monthLabel(last)}` : `in ${monthLabel(first)}`;
-    parts.push(`${label}: ${lo === hi ? pct(lo) : `${pct(lo)}–${pct(hi)}`} ${span}, in monthly block samples.`);
+    parts.push(`${label}: ${range(lo, hi)} ${span}, in monthly block samples.`);
 
     const ov = seg.map((m) => agent(m, otherKey));
     const olo = Math.min(...ov);
     const ohi = Math.max(...ov);
-    parts.push(`${otherLabel}: ${olo === ohi ? pct(olo) : `${pct(olo)}–${pct(ohi)}`} over the same months, with wide intervals.`);
+    parts.push(`${otherLabel}: ${range(olo, ohi)} over the same months, with wide intervals.`);
 
     const methodNotes = [];
     segs.forEach((s) => {
