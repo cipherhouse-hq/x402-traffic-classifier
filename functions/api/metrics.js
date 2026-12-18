@@ -2,6 +2,14 @@ import { funnelWithAttribution, refererLandings } from "../../src/report-metrics
 import { isPreviewHost } from "../_middleware.js";
 import { metricsStore } from "../../src/stores.mjs";
 
+// Counters that also exist as <name>_internal (our own marked checks).
+const INTERNAL_COUNTERS = [
+  "visits", "json_fetches", "ranking_views", "ranking_outbound_clicks", "seller_page_views",
+  "badge_loads", "badge_clicks", "weekly_views", "share_clicks_link", "share_clicks_badge",
+  "share_landings", "lookup", "lookup_share_clicks", "lookup_share_landings",
+  "lookup_submit_home", "lookup_submit_ranking", "lookup_submit_seller",
+];
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const kv = metricsStore(env);
@@ -88,10 +96,11 @@ export async function onRequestGet(context) {
   ]);
 
   const metricsKv = preview ? env?.REPORT_PREVIEW_KV : kv;
-  const [{rows: series, landings}, refererLandingsUtc] = await Promise.all([
+  const [{rows: series, landings, internal: internalStages}, refererLandingsUtc] = await Promise.all([
     funnelWithAttribution(metricsKv),
     refererLandings(metricsKv),
   ]);
+  const internalCounts = await Promise.all(INTERNAL_COUNTERS.map(name => readInt(name + "_internal")));
   const body = {
     seller_report_utc: series,
     service: "cipherhouse-x402-classifier",
@@ -138,6 +147,11 @@ export async function onRequestGet(context) {
     utm_landings_utc: {window_days: 30, ...landings},
     // Every HTML landing by referer host (www. stripped); own hosts are "internal", no referer "direct".
     referer_landings_utc: refererLandingsUtc,
+    // Marked checks by us (?src=internal); not part of any human or bot number above.
+    internal: {
+      ...Object.fromEntries(INTERNAL_COUNTERS.map((name, i) => [name, internalCounts[i]])),
+      stages_30d_utc: internalStages,
+    },
   };
 
   for (const stage of [

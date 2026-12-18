@@ -29,6 +29,32 @@ export function classifyTraffic(request) {
   return { isBot: false, reason: "human" };
 }
 
+// Our own browser checks carry ?src=internal. The first such request sets a session cookie (no
+// identifier; not HttpOnly so buy-filter.js can keep the visit out of Umami) and every counter
+// reads both through visitKind. The marker only takes a visit out of the human numbers.
+export const INTERNAL_COOKIE = "ch_internal=1";
+
+function hasInternalParam(url) {
+  return new URL(url).searchParams.getAll("src").some((v) => v.toLowerCase() === "internal");
+}
+
+export function visitKind(request) {
+  if (classifyTraffic(request).isBot) return "bot";
+  const cookie = String(request.headers.get("cookie") || "");
+  return hasInternalParam(request.url) || cookie.split(";").some((c) => c.trim() === INTERNAL_COOKIE)
+    ? "internal"
+    : "human";
+}
+
+// A response that sets the cookie must never be stored or shared.
+function withInternalCookie(request, response) {
+  if (!hasInternalParam(request.url)) return response;
+  const headers = new Headers(response.headers);
+  headers.append("Set-Cookie", `${INTERNAL_COOKIE}; Path=/; Secure; SameSite=Lax`);
+  headers.set("Cache-Control", "private, no-store");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 export const PROD_HOST = "x402.ratingplay.cc";
 export const PROD_HOSTS = new Set(["x402.ratingplay.cc", "cipherhouse-x402-classifier.pages.dev"]);
 
@@ -137,6 +163,10 @@ export function jsonNotFound(path) {
 }
 
 export async function onRequest(context) {
+  return withInternalCookie(context.request, await handle(context));
+}
+
+async function handle(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   const path = url.pathname;
@@ -165,58 +195,48 @@ export async function onRequest(context) {
 
     if (isBadgePath) {
       const { bucket } = classifyBadgeTraffic(request);
-      const key =
-        bucket === "proxy"
-          ? "badge_loads_proxy"
-          : bucket === "human"
-            ? "badge_loads_human"
-            : "badge_loads_bot";
-      schedule(incrementCounter(metricsKv, key));
+      const kind = bucket === "proxy" ? "proxy" : visitKind(request);
+      schedule(incrementCounter(metricsKv, `badge_loads_${kind}`));
     } else if (isLookupResultPath) {
-      const { isBot } = classifyTraffic(request);
+      const kind = visitKind(request);
       const secFetchSite = String(request.headers.get("sec-fetch-site") || "").trim().toLowerCase();
       const referer = String(request.headers.get("referer") || "").trim();
       const isSameSiteNav =
         !isShareLanding &&
         (secFetchSite === "same-origin" || (referer.length > 0 && referer.startsWith(`${url.origin}/`)));
       if (!isSameSiteNav) {
-        schedule(
-          incrementCounter(
-            metricsKv,
-            isBot ? "lookup_share_landings_bot" : "lookup_share_landings_human",
-          ),
-        );
+        schedule(incrementCounter(metricsKv, `lookup_share_landings_${kind}`));
       }
     } else if (isSellerPagePath) {
-      const { isBot } = classifyTraffic(request);
-      schedule(incrementCounter(metricsKv, isBot ? "seller_page_views_bot" : "seller_page_views_human"));
+      const kind = visitKind(request);
+      schedule(incrementCounter(metricsKv, `seller_page_views_${kind}`));
       const ref = String(url.searchParams.get("ref") || "").toLowerCase();
       if (ref === "badge" || ref.startsWith("badge_")) {
-        schedule(incrementCounter(metricsKv, isBot ? "badge_clicks_bot" : "badge_clicks_human"));
+        schedule(incrementCounter(metricsKv, `badge_clicks_${kind}`));
       }
       if (isShareLanding) {
-        schedule(incrementCounter(metricsKv, isBot ? "share_landings_bot" : "share_landings_human"));
+        schedule(incrementCounter(metricsKv, `share_landings_${kind}`));
       }
     } else if (isWeeklyPagePath) {
-      const { isBot } = classifyTraffic(request);
-      schedule(incrementCounter(metricsKv, isBot ? "weekly_views_bot" : "weekly_views_human"));
+      const kind = visitKind(request);
+      schedule(incrementCounter(metricsKv, `weekly_views_${kind}`));
       if (isShareLanding) {
-        schedule(incrementCounter(metricsKv, isBot ? "share_landings_bot" : "share_landings_human"));
+        schedule(incrementCounter(metricsKv, `share_landings_${kind}`));
       }
     } else if (isHomePath || isSellersPath || isDataPath) {
-      const { isBot } = classifyTraffic(request);
+      const kind = visitKind(request);
       if (isHomePath) {
-        schedule(incrementCounter(metricsKv, isBot ? "visits_bot" : "visits_human"));
+        schedule(incrementCounter(metricsKv, `visits_${kind}`));
         if (isShareLanding) {
-          schedule(incrementCounter(metricsKv, isBot ? "share_landings_bot" : "share_landings_human"));
+          schedule(incrementCounter(metricsKv, `share_landings_${kind}`));
         }
       } else if (isSellersPath) {
-        schedule(incrementCounter(metricsKv, isBot ? "ranking_views_bot" : "ranking_views"));
+        schedule(incrementCounter(metricsKv, kind === "human" ? "ranking_views" : `ranking_views_${kind}`));
         if (isShareLanding) {
-          schedule(incrementCounter(metricsKv, isBot ? "share_landings_bot" : "share_landings_human"));
+          schedule(incrementCounter(metricsKv, `share_landings_${kind}`));
         }
       } else if (isDataPath) {
-        schedule(incrementCounter(metricsKv, isBot ? "json_fetches_bot" : "json_fetches_human"));
+        schedule(incrementCounter(metricsKv, `json_fetches_${kind}`));
       }
     }
   }

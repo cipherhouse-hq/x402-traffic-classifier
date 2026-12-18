@@ -1,6 +1,6 @@
 import { metricsStore } from "../../src/stores.mjs";
 import { track } from "../../src/report-metrics.mjs";
-import { classifyTraffic, incrementCounter, isPreviewHost } from "../_middleware.js";
+import { visitKind, incrementCounter, isPreviewHost } from "../_middleware.js";
 
 const NOT_ELIGIBLE_REASONS = {
   over_cap: "not_eligible_over_cap",
@@ -33,8 +33,8 @@ export async function onRequestPost(context) {
   if (isPreviewHost(request) && env?.REPORT_PREVIEW_KV) {
     await track(context, "lookup");
   } else if (!isPreviewHost(request) && metricsStore(env)) {
-    const { isBot } = classifyTraffic(request);
-    const key = isBot ? "lookup_bot" : "lookup_human";
+    const kind = visitKind(request);
+    const key = `lookup_${kind}`;
     const op = Promise.all([incrementCounter(metricsStore(env), key), track(context, "lookup")]);
     if (typeof context.waitUntil === "function") {
       context.waitUntil(op);

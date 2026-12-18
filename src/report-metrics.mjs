@@ -1,4 +1,4 @@
-import { classifyTraffic, isPreviewHost } from "../functions/_middleware.js";
+import { visitKind, isPreviewHost } from "../functions/_middleware.js";
 import { metricsStore } from "./stores.mjs";
 
 const stages = [
@@ -49,7 +49,7 @@ export async function track(ctx, stage, as = {}) {
   const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : metricsStore(env);
   if (!kv || !stages.includes(stage)) return;
   const kind = as.kind === "bot" || as.kind === "human" ? as.kind
-    : classifyTraffic(request).isBot ? "bot" : "human";
+    : visitKind(request);
   // Unique keys tolerate simultaneous events. Metadata keeps reads to one list per page.
   const metadata = {date: day(Date.now()), ...attribution(request.url), stage, kind};
   if (as.src) metadata.src = legacy(String(as.src).toLowerCase());
@@ -74,12 +74,15 @@ export async function funnelWithAttribution(kv, now = Date.now()) {
     return bySource.get(src);
   }
   rows("direct");
+  // Our own checks: a 30-day total per stage, never part of rows or landings.
+  const internal = Object.fromEntries(stages.map(s => [s, 0]));
   if (kv?.list) {
     let cursor;
     do {
       const page = await kv.list({prefix: "report:", cursor});
       for (const {metadata: m} of page.keys) {
         const i = dates.indexOf(m?.date);
+        if (i >= 0 && stages.includes(m.stage) && m.kind === "internal") internal[m.stage]++;
         if (i >= 0 && stages.includes(m.stage) && ["bot","human"].includes(m.kind))
         {
           rows(m.src)[i][m.stage][m.kind]++;
@@ -97,7 +100,7 @@ export async function funnelWithAttribution(kv, now = Date.now()) {
       cursor = page.list_complete ? null : page.cursor;
     } while (cursor);
   }
-  return {rows: [...bySource.values()].flat(), landings};
+  return {rows: [...bySource.values()].flat(), landings, internal};
 }
 
 // Landing referer host: lowercase, leading "www." stripped, host only. Empty referer is "(direct)";
@@ -125,7 +128,7 @@ export async function trackReferer(ctx) {
   const {request, env} = ctx;
   const kv = isPreviewHost(request) ? env.REPORT_PREVIEW_KV : metricsStore(env);
   if (!kv) return;
-  const kind = classifyTraffic(request).isBot ? "bot" : "human";
+  const kind = visitKind(request);
   const metadata = {date: day(Date.now()), host: refererHost(request), kind};
   await kv.put("ref:" + crypto.randomUUID(), "1", {metadata, expirationTtl: 31 * 86400});
 }

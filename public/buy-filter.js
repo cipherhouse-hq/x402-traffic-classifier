@@ -54,6 +54,10 @@
   function automated() {
     return navigator.webdriver === true || /headless|phantomjs|puppeteer|playwright|selenium|bot\b|crawl|spider/i.test(navigator.userAgent);
   }
+  // Our own checks (?src=internal, then the session cookie) send nothing.
+  function internal() {
+    return /(^|;\s*)ch_internal=1(;|$)/.test(document.cookie) || /[?&]src=internal(&|$)/i.test(location.search);
+  }
   function load(now) {
     var s = memory;
     try { s = JSON.parse(localStorage.getItem(KEY)) || s; } catch (e) {}
@@ -73,7 +77,7 @@
   }, true);
 
   function filter(type, payload) {
-    if (automated()) return false;
+    if (automated() || internal()) return false;
     if (!payload || !BUY.test(payload.name || '')) return payload;
     var now = Date.now(), s = load(now);
     var key = (now - productAt < 2000 && product) || (payload.data && payload.data.product) || location.pathname;
