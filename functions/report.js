@@ -153,6 +153,19 @@ function compactDay(row) {
     ? `<dd class="day-shares">${shares.join(" · ")}</dd>` : ""}</div>`;
 }
 
+// Inline seller lookup on the sample report. pos tells the two boxes apart in the lookup URL;
+// the funnel counts the landing as sample_to_lookup from src=sample.
+function lookupBox(pos) {
+  return `<div class="lookup-panel lookup-entry-panel sample-lookup">
+    <label class="lookup-entry-label" for="lookup-${pos}">Check your own seller</label>
+    <form class="lookup-form" data-lookup-entry="sample" data-lookup-pos="${pos}" novalidate>
+      <input class="lookup-input mono" id="lookup-${pos}" name="address" placeholder="paste your Base seller address" spellcheck="false" autocomplete="off">
+      <button type="submit" class="lookup-submit">Scan address</button>
+    </form>
+    <p class="lookup-validation" role="alert" hidden></p>
+  </div>`;
+}
+
 export function statement(address, report, sample = false) {
   const rows = reportRows(report);
   const total = sum(rows.map(r=>r.n));
@@ -168,8 +181,10 @@ export function statement(address, report, sample = false) {
   <div class="line account"><code><span id="full">${address}</span><span id="short">${address.slice(0,8)}…${address.slice(-6)}</span></code>
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
   <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `${report.coverage}% of Base blocks sampled. Observed` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}<button class="print-link">Print report</button></div>
+  ${sample ? lookupBox("top") : ""}
   <p class="answer">${finding(rows,report)}</p>${charts(rows)}
   ${funds.section}
+  ${sample ? lookupBox("findings") : ""}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
   <p>Funding uses the last 1.5 million blocks at most. Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
   <p>Coverage is limited to Base native USDC via EIP-3009. Not counted yet: x402 v2 Permit2 payments, settlements under the usage-based <code>upto</code> scheme, and other tokens. A seller moving to those rails shows here as lower volume, not necessarily lower sales.</p></section>
@@ -178,15 +193,7 @@ export function statement(address, report, sample = false) {
   ${rows.map(r=>`<tr><th scope="row">${r.date}</th><td>${num(r.n)}</td>${classes.map(([k])=>`<td>${pct(r[k],r.n)}</td>`).join("")}</tr>`).join("")}
   </tbody></table></div>
   <dl class="compact-days">${rows.map(compactDay).join("")}</dl>${funds.appendix}</section>
-  ${sample ? `<section class="lookup-panel">
-    <h2>Check your own payTo</h2>
-    <p>Scan your Base address for free. If it qualifies, you can get a printable report from the full live scan for 1 USDC via x402.</p>
-    <form class="lookup-form" data-lookup-entry="sample" novalidate>
-      <input class="lookup-input mono" name="address" aria-label="Base payTo address" placeholder="0x... your Base payTo address" spellcheck="false" autocomplete="off">
-      <button type="submit" class="btn-primary lookup-submit">Scan address</button>
-    </form>
-    <p class="lookup-validation" role="alert" hidden></p>
-  </section><script type="module" src="/lookup-entry.js"></script>` : ""}</main>
+  ${sample ? `<script type="module" src="/lookup-entry.js"></script>` : ""}</main>
   <script>
   document.querySelectorAll("#print, .print-link").forEach(button => button.onclick = () => window.print());
   document.querySelector("#copy").onclick = async function(){

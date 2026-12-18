@@ -20,7 +20,9 @@ const browser = {"user-agent":"Mozilla/5.0 Chrome/130", "accept-language":"en", 
 
 test("frozen aggregate sample shares paid charts, notes, Method and appendix", async () => {
   const html = await (await sample({request:new Request("https://localhost/report/sample/"),env:{ASSETS:assets},waitUntil(){}})).text();
-  const sections = body => body.split('<p class="answer">')[1].split("</section>").slice(0,4);
+  // The sample-only lookup box is dropped so the shared sections compare equal.
+  const sections = body => body.replace(/\n  <div class="lookup-panel[\s\S]*?\n  <\/div>/g,"\n  ")
+    .split('<p class="answer">')[1].split("</section>").slice(0,4);
   assert.deepEqual(sections(html),sections(statement(address,report)));
   assert.match(html,/Sample report, snapshot 2026-12-16/);
   assert.match(html,/2026-11-20 03:06:25 to 2026-12-07 06:08:18 UTC/);
@@ -33,7 +35,12 @@ test("frozen aggregate sample shares paid charts, notes, Method and appendix", a
   assert.match(html,/<tr class="zero"><th scope="row"><i class="exchange"[^>]*><\/i>Exchange<\/th><td>0<\/td><td>–<\/td>/);
   assert.match(html,/<i class="other"[^>]*><\/i>Other<\/th><td>444<\/td><td>100%<\/td>/);
   assert.match(html,/<p class="answer">Script-like payers made 78\.4% of payments over these 17 days/);
-  assert.match(html,/data-lookup-entry="sample"/);
+  // Two inline boxes: under the top summary and right after the findings, before the notes.
+  assert.equal(html.match(/data-lookup-entry="sample"/g).length,2);
+  assert.ok(html.indexOf('data-lookup-pos="top"') < html.indexOf('<p class="answer">'));
+  assert.ok(html.indexOf('class="fund') < html.indexOf('data-lookup-pos="findings"'));
+  assert.ok(html.indexOf('data-lookup-pos="findings"') < html.indexOf('<section class="notes">'));
+  assert.match(html,/placeholder="paste your Base seller address"/);
   assert.doesNotMatch(html,/Full live scan of|top_payer|Why this label|payersTableBody/);
   assert.deepEqual([...new Set(html.match(/0x[a-f0-9]{40}/gi))],[address]);
   assert.ok(trendReady(reportRows(report)));
@@ -76,7 +83,7 @@ test("sample form tags only valid lookup landings without a second submit event"
   const error = {};
   let submit;
   const form = {
-    getAttribute:()=> "sample",
+    getAttribute:name=> name==="data-lookup-pos" ? "findings" : "sample",
     querySelector:()=>input,
     closest:()=>({querySelector:()=>error}),
     addEventListener:(event,handler)=>{ if(event==="submit") submit=handler; }
@@ -89,7 +96,7 @@ test("sample form tags only valid lookup landings without a second submit event"
     assert.equal(error.hidden,false);
     input.value = address;
     submit({preventDefault(){}});
-    assert.deepEqual(destinations,["/lookup/"+address+"/?src=sample"]);
+    assert.deepEqual(destinations,["/lookup/"+address+"/?src=sample&pos=findings"]);
   } finally {
     delete globalThis.window;
   }

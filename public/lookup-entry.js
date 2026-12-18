@@ -64,7 +64,11 @@ export function initLookupEntryForms(doc) {
         errorEl.textContent = "";
         errorEl.hidden = true;
       }
-      if (entry === "sample") res.url += "?src=sample";
+      if (entry === "sample") {
+        // src=sample is what the lookup route counts as sample_to_lookup; pos only marks the box.
+        const pos = form.getAttribute("data-lookup-pos");
+        res.url += "?src=sample" + (/^(top|findings)$/.test(pos || "") ? "&pos=" + pos : "");
+      }
       else sendLookupSubmitBeacon(entry);
       if (typeof window !== "undefined" && window.location) {
         window.location.assign(res.url);
