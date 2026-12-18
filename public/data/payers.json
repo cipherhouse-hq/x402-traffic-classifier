@@ -1,7 +1,7 @@
 {
   "meta": {
     "brand": "CipherHouse",
-    "generated_at": "2026-12-17T23:31:53+00:00",
+    "generated_at": "2026-12-18T00:18:36+00:00",
     "network": "Base Mainnet",
     "window_days": 30,
     "start_date": "2026-11-18",
@@ -216,11 +216,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 193,
-            "span_days": 16.258,
-            "median_gap_sec": 3867.0,
-            "band_share": 0.7552,
-            "iqr_ratio": 0.2473,
+            "payments": 192,
+            "span_days": 16.215,
+            "median_gap_sec": 3884.0,
+            "band_share": 0.7539,
+            "iqr_ratio": 0.2465,
             "modal_amount": 0.02
           }
         ],
@@ -806,7 +806,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 505,
-            "span_days": 29.966,
+            "span_days": 29.965,
             "median_gap_sec": 3659.0,
             "band_share": 0.8016,
             "iqr_ratio": 0.1475,
@@ -982,11 +982,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 587,
-            "span_days": 29.937,
+            "payments": 588,
+            "span_days": 29.979,
             "median_gap_sec": 3659.0,
-            "band_share": 0.8089,
-            "iqr_ratio": 0.1478,
+            "band_share": 0.8092,
+            "iqr_ratio": 0.1474,
             "modal_amount": 0.02
           }
         ],
@@ -1044,11 +1044,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 465,
-            "span_days": 29.931,
+            "payments": 466,
+            "span_days": 29.973,
             "median_gap_sec": 3660.0,
-            "band_share": 0.8254,
-            "iqr_ratio": 0.1468,
+            "band_share": 0.8258,
+            "iqr_ratio": 0.1467,
             "modal_amount": 0.02
           }
         ],
@@ -1806,11 +1806,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 544,
-            "span_days": 29.931,
+            "payments": 545,
+            "span_days": 29.973,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7993,
-            "iqr_ratio": 0.1638,
+            "band_share": 0.7996,
+            "iqr_ratio": 0.1635,
             "modal_amount": 0.02
           }
         ],
@@ -1905,10 +1905,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 572,
-            "span_days": 29.94,
+            "payments": 573,
+            "span_days": 29.981,
             "median_gap_sec": 3659.0,
-            "band_share": 0.8126,
+            "band_share": 0.8129,
             "iqr_ratio": 0.1433,
             "modal_amount": 0.02
           }
@@ -2146,7 +2146,7 @@
         "script": 9.3
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 87)",
+        "High non-x402 Base activity (nonce 89)",
         "Rapid automated burst (median gap 0s)",
         "Uniform micropayments (uniformity=1.00, median=$0.0050)",
         "Single-endpoint loop (308 txs to 1 payTo)",
@@ -2154,7 +2154,7 @@
         "Varied amounts & endpoint/dependent calls (amount CV=15.18, 1 payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 87,
+      "non_x402_tx_count": 89,
       "payments": 308,
       "usdc_volume": 11.535,
       "median_amount_usdc": 0.005,
@@ -2510,7 +2510,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 563,
-            "span_days": 29.965,
+            "span_days": 29.964,
             "median_gap_sec": 3656.0,
             "band_share": 0.8221,
             "iqr_ratio": 0.1295,
@@ -2571,11 +2571,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 430,
-            "span_days": 22.431,
+            "payments": 431,
+            "span_days": 22.473,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7925,
-            "iqr_ratio": 0.1367,
+            "band_share": 0.793,
+            "iqr_ratio": 0.1364,
             "modal_amount": 0.02
           }
         ],
@@ -2632,11 +2632,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 362,
-            "span_days": 29.402,
-            "median_gap_sec": 3892.0,
-            "band_share": 0.8283,
-            "iqr_ratio": 0.2135,
+            "payments": 361,
+            "span_days": 29.36,
+            "median_gap_sec": 3893.0,
+            "band_share": 0.8306,
+            "iqr_ratio": 0.2166,
             "modal_amount": 0.02
           }
         ],
@@ -2694,9 +2694,9 @@
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 555,
             "span_days": 29.976,
-            "median_gap_sec": 3649.5,
-            "band_share": 0.8213,
-            "iqr_ratio": 0.1161,
+            "median_gap_sec": 3644.5,
+            "band_share": 0.8195,
+            "iqr_ratio": 0.1163,
             "modal_amount": 0.02
           }
         ],
@@ -2886,11 +2886,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 393,
-            "span_days": 21.804,
-            "median_gap_sec": 3781.5,
-            "band_share": 0.7832,
-            "iqr_ratio": 0.2004,
+            "payments": 392,
+            "span_days": 21.761,
+            "median_gap_sec": 3782.0,
+            "band_share": 0.7826,
+            "iqr_ratio": 0.2008,
             "modal_amount": 0.02
           }
         ],
@@ -2982,11 +2982,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 556,
-            "span_days": 29.646,
-            "median_gap_sec": 3660.0,
-            "band_share": 0.791,
-            "iqr_ratio": 0.1643,
+            "payments": 557,
+            "span_days": 29.687,
+            "median_gap_sec": 3659.5,
+            "band_share": 0.7914,
+            "iqr_ratio": 0.164,
             "modal_amount": 0.02
           }
         ],
@@ -3113,7 +3113,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 580,
-            "span_days": 29.947,
+            "span_days": 29.946,
             "median_gap_sec": 3659.0,
             "band_share": 0.8117,
             "iqr_ratio": 0.1427,
@@ -3174,11 +3174,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 382,
-            "span_days": 19.899,
-            "median_gap_sec": 3901.0,
-            "band_share": 0.7927,
-            "iqr_ratio": 0.2438,
+            "payments": 381,
+            "span_days": 19.857,
+            "median_gap_sec": 3901.5,
+            "band_share": 0.7921,
+            "iqr_ratio": 0.2439,
             "modal_amount": 0.02
           }
         ],
@@ -3306,10 +3306,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 500,
-            "span_days": 25.969,
+            "payments": 499,
+            "span_days": 25.926,
             "median_gap_sec": 3705.0,
-            "band_share": 0.8036,
+            "band_share": 0.8032,
             "iqr_ratio": 0.1628,
             "modal_amount": 0.02
           }
@@ -3681,11 +3681,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 435,
-            "span_days": 27.143,
+            "payments": 434,
+            "span_days": 27.101,
             "median_gap_sec": 3720.0,
-            "band_share": 0.7857,
-            "iqr_ratio": 0.1759,
+            "band_share": 0.7852,
+            "iqr_ratio": 0.1761,
             "modal_amount": 0.02
           }
         ],
@@ -3743,7 +3743,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 593,
-            "span_days": 29.957,
+            "span_days": 29.956,
             "median_gap_sec": 3661.0,
             "band_share": 0.799,
             "iqr_ratio": 0.1607,
@@ -3950,7 +3950,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 596,
-            "span_days": 29.951,
+            "span_days": 29.95,
             "median_gap_sec": 3658.0,
             "band_share": 0.8101,
             "iqr_ratio": 0.1366,
@@ -4148,10 +4148,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 317,
-            "span_days": 15.684,
+            "payments": 318,
+            "span_days": 15.726,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9241,
+            "band_share": 0.9243,
             "iqr_ratio": 0.0006,
             "modal_amount": 0.02
           }
@@ -4281,11 +4281,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 332,
-            "span_days": 29.612,
-            "median_gap_sec": 3659.0,
-            "band_share": 0.8399,
-            "iqr_ratio": 0.1174,
+            "payments": 331,
+            "span_days": 29.569,
+            "median_gap_sec": 3659.5,
+            "band_share": 0.8394,
+            "iqr_ratio": 0.1177,
             "modal_amount": 0.02
           }
         ],
@@ -4576,11 +4576,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 565,
-            "span_days": 29.959,
+            "payments": 564,
+            "span_days": 29.917,
             "median_gap_sec": 3654.0,
-            "band_share": 0.8121,
-            "iqr_ratio": 0.1455,
+            "band_share": 0.8117,
+            "iqr_ratio": 0.1457,
             "modal_amount": 0.02
           }
         ],
@@ -5038,11 +5038,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 293,
-            "span_days": 19.402,
-            "median_gap_sec": 3835.0,
-            "band_share": 0.7671,
-            "iqr_ratio": 0.2353,
+            "payments": 292,
+            "span_days": 19.36,
+            "median_gap_sec": 3839.0,
+            "band_share": 0.7663,
+            "iqr_ratio": 0.2351,
             "modal_amount": 0.02
           }
         ],
@@ -5099,11 +5099,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 558,
-            "span_days": 28.996,
+            "payments": 559,
+            "span_days": 29.038,
             "median_gap_sec": 3609.0,
-            "band_share": 0.8133,
-            "iqr_ratio": 0.1308,
+            "band_share": 0.8136,
+            "iqr_ratio": 0.1307,
             "modal_amount": 0.02
           }
         ],
@@ -5272,7 +5272,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 601,
-            "span_days": 29.976,
+            "span_days": 29.975,
             "median_gap_sec": 3660.0,
             "band_share": 0.8017,
             "iqr_ratio": 0.1488,
@@ -5617,11 +5617,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 297,
-            "span_days": 18.006,
+            "payments": 298,
+            "span_days": 18.048,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8682,
-            "iqr_ratio": 0.0658,
+            "band_share": 0.8687,
+            "iqr_ratio": 0.0652,
             "modal_amount": 0.02
           }
         ],
@@ -5784,7 +5784,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 462,
-            "span_days": 29.975,
+            "span_days": 29.974,
             "median_gap_sec": 3606.0,
             "band_share": 0.8547,
             "iqr_ratio": 0.0638,
@@ -5844,11 +5844,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 239,
-            "span_days": 13.129,
-            "median_gap_sec": 3952.0,
-            "band_share": 0.8487,
-            "iqr_ratio": 0.2156,
+            "payments": 238,
+            "span_days": 13.087,
+            "median_gap_sec": 3954.0,
+            "band_share": 0.8481,
+            "iqr_ratio": 0.2147,
             "modal_amount": 0.02
           }
         ],
@@ -6121,11 +6121,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 588,
-            "span_days": 29.949,
+            "payments": 589,
+            "span_days": 29.991,
             "median_gap_sec": 3656.0,
-            "band_share": 0.7853,
-            "iqr_ratio": 0.1632,
+            "band_share": 0.7857,
+            "iqr_ratio": 0.1631,
             "modal_amount": 0.02
           }
         ],
@@ -6182,10 +6182,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 557,
-            "span_days": 28.265,
-            "median_gap_sec": 3661.5,
-            "band_share": 0.7644,
+            "payments": 558,
+            "span_days": 28.306,
+            "median_gap_sec": 3661.0,
+            "band_share": 0.7648,
             "iqr_ratio": 0.2117,
             "modal_amount": 0.02
           }
@@ -6316,11 +6316,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 634,
-            "span_days": 29.964,
+            "payments": 633,
+            "span_days": 29.922,
             "median_gap_sec": 3653.0,
-            "band_share": 0.7962,
-            "iqr_ratio": 0.1489,
+            "band_share": 0.7959,
+            "iqr_ratio": 0.1492,
             "modal_amount": 0.02
           }
         ],
@@ -6379,11 +6379,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 627,
-            "span_days": 29.943,
-            "median_gap_sec": 3646.0,
-            "band_share": 0.8099,
-            "iqr_ratio": 0.13,
+            "payments": 628,
+            "span_days": 29.984,
+            "median_gap_sec": 3644.0,
+            "band_share": 0.8102,
+            "iqr_ratio": 0.1301,
             "modal_amount": 0.02
           }
         ],
@@ -6440,11 +6440,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 409,
-            "span_days": 22.854,
+            "payments": 410,
+            "span_days": 22.895,
             "median_gap_sec": 3605.0,
-            "band_share": 0.799,
-            "iqr_ratio": 0.1291,
+            "band_share": 0.7995,
+            "iqr_ratio": 0.1287,
             "modal_amount": 0.02
           }
         ],
@@ -6821,11 +6821,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 600,
-            "span_days": 29.945,
-            "median_gap_sec": 3660.0,
-            "band_share": 0.7913,
-            "iqr_ratio": 0.1604,
+            "payments": 601,
+            "span_days": 29.986,
+            "median_gap_sec": 3659.5,
+            "band_share": 0.7917,
+            "iqr_ratio": 0.1603,
             "modal_amount": 0.02
           }
         ],
@@ -7016,11 +7016,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 373,
-            "span_days": 23.936,
+            "payments": 372,
+            "span_days": 23.894,
             "median_gap_sec": 3667.0,
-            "band_share": 0.828,
-            "iqr_ratio": 0.1199,
+            "band_share": 0.8275,
+            "iqr_ratio": 0.122,
             "modal_amount": 0.02
           }
         ],
@@ -7076,11 +7076,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 303,
-            "span_days": 20.273,
-            "median_gap_sec": 3750.5,
-            "band_share": 0.8013,
-            "iqr_ratio": 0.1733,
+            "payments": 302,
+            "span_days": 20.231,
+            "median_gap_sec": 3769.0,
+            "band_share": 0.8073,
+            "iqr_ratio": 0.173,
             "modal_amount": 0.02
           }
         ],
@@ -7705,11 +7705,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 621,
-            "span_days": 29.791,
+            "payments": 620,
+            "span_days": 29.748,
             "median_gap_sec": 3661.0,
-            "band_share": 0.7855,
-            "iqr_ratio": 0.1695,
+            "band_share": 0.7851,
+            "iqr_ratio": 0.171,
             "modal_amount": 0.02
           }
         ],
@@ -8169,11 +8169,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 543,
-            "span_days": 27.156,
-            "median_gap_sec": 3611.5,
-            "band_share": 0.7509,
-            "iqr_ratio": 0.2007,
+            "payments": 544,
+            "span_days": 27.198,
+            "median_gap_sec": 3611.0,
+            "band_share": 0.7514,
+            "iqr_ratio": 0.2006,
             "modal_amount": 0.02
           }
         ],
@@ -8486,11 +8486,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 527,
-            "span_days": 28.066,
+            "payments": 528,
+            "span_days": 28.108,
             "median_gap_sec": 3606.0,
-            "band_share": 0.8023,
-            "iqr_ratio": 0.1338,
+            "band_share": 0.8027,
+            "iqr_ratio": 0.1334,
             "modal_amount": 0.02
           }
         ],
@@ -8616,7 +8616,7 @@
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 579,
             "span_days": 29.974,
-            "median_gap_sec": 3611.5,
+            "median_gap_sec": 3611.0,
             "band_share": 0.8114,
             "iqr_ratio": 0.1263,
             "modal_amount": 0.02
@@ -8712,11 +8712,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 281,
-            "span_days": 14.115,
-            "median_gap_sec": 4049.5,
-            "band_share": 0.8857,
-            "iqr_ratio": 0.2208,
+            "payments": 280,
+            "span_days": 14.073,
+            "median_gap_sec": 4067.0,
+            "band_share": 0.9032,
+            "iqr_ratio": 0.2198,
             "modal_amount": 0.02
           }
         ],
@@ -8815,10 +8815,10 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 626,
-            "span_days": 29.775,
+            "span_days": 29.953,
             "median_gap_sec": 3659.0,
-            "band_share": 0.776,
-            "iqr_ratio": 0.167,
+            "band_share": 0.7744,
+            "iqr_ratio": 0.176,
             "modal_amount": 0.02
           }
         ],
@@ -8948,11 +8948,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 77,
-            "span_days": 16.581,
-            "median_gap_sec": 3895.5,
-            "band_share": 0.7763,
-            "iqr_ratio": 0.2051,
+            "payments": 76,
+            "span_days": 16.539,
+            "median_gap_sec": 3903.0,
+            "band_share": 0.8,
+            "iqr_ratio": 0.208,
             "modal_amount": 0.02
           }
         ],
@@ -8969,7 +8969,7 @@
       },
       "reasons": [
         "Same-funder fleet: 485 wallets funded by 0x3dd6f35c pay 0x8b29dabd $0.02 every ~1.02h (full chain)",
-        "Moderate non-x402 Base activity (nonce 14)",
+        "Moderate non-x402 Base activity (nonce 15)",
         "Task-paced cadence (median gap 187s)",
         "Uniform micropayments (uniformity=0.96, median=$0.0195)",
         "Pays across 2 distinct endpoints",
@@ -8977,7 +8977,7 @@
         "Dependent-call proxy (1 search-then-detail burst)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 14,
+      "non_x402_tx_count": 15,
       "payments": 55,
       "usdc_volume": 1.0125,
       "median_amount_usdc": 0.0195,
@@ -9071,11 +9071,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 465,
-            "span_days": 27.026,
-            "median_gap_sec": 3775.5,
-            "band_share": 0.778,
-            "iqr_ratio": 0.2056,
+            "payments": 464,
+            "span_days": 26.984,
+            "median_gap_sec": 3776.0,
+            "band_share": 0.7775,
+            "iqr_ratio": 0.2059,
             "modal_amount": 0.02
           }
         ],
@@ -9133,7 +9133,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 637,
-            "span_days": 29.979,
+            "span_days": 29.978,
             "median_gap_sec": 3656.0,
             "band_share": 0.8066,
             "iqr_ratio": 0.1448,
@@ -9265,7 +9265,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 615,
-            "span_days": 29.962,
+            "span_days": 29.961,
             "median_gap_sec": 3659.0,
             "band_share": 0.8046,
             "iqr_ratio": 0.1565,
@@ -9362,8 +9362,8 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 608,
-            "span_days": 29.959,
-            "median_gap_sec": 3659.0,
+            "span_days": 29.958,
+            "median_gap_sec": 3658.0,
             "band_share": 0.8105,
             "iqr_ratio": 0.1438,
             "modal_amount": 0.02
@@ -9421,11 +9421,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 293,
-            "span_days": 20.27,
+            "payments": 292,
+            "span_days": 20.228,
             "median_gap_sec": 3728.0,
-            "band_share": 0.8322,
-            "iqr_ratio": 0.1282,
+            "band_share": 0.8316,
+            "iqr_ratio": 0.1289,
             "modal_amount": 0.02
           }
         ],
@@ -9676,11 +9676,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 458,
-            "span_days": 24.789,
-            "median_gap_sec": 3726.0,
-            "band_share": 0.7549,
-            "iqr_ratio": 0.2252,
+            "payments": 457,
+            "span_days": 24.746,
+            "median_gap_sec": 3726.5,
+            "band_share": 0.7544,
+            "iqr_ratio": 0.2251,
             "modal_amount": 0.02
           }
         ],
@@ -9910,7 +9910,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 581,
-            "span_days": 29.958,
+            "span_days": 29.957,
             "median_gap_sec": 3661.0,
             "band_share": 0.7948,
             "iqr_ratio": 0.1637,
@@ -10107,11 +10107,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 391,
-            "span_days": 23.903,
+            "payments": 390,
+            "span_days": 23.861,
             "median_gap_sec": 3840.0,
-            "band_share": 0.7641,
-            "iqr_ratio": 0.2463,
+            "band_share": 0.7635,
+            "iqr_ratio": 0.2458,
             "modal_amount": 0.02
           }
         ],
@@ -10277,11 +10277,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 329,
-            "span_days": 28.866,
-            "median_gap_sec": 3633.5,
-            "band_share": 0.8171,
-            "iqr_ratio": 0.1309,
+            "payments": 330,
+            "span_days": 28.908,
+            "median_gap_sec": 3618.0,
+            "band_share": 0.8176,
+            "iqr_ratio": 0.1313,
             "modal_amount": 0.02
           }
         ],
@@ -10529,10 +10529,10 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 575,
-            "span_days": 29.94,
-            "median_gap_sec": 3658.0,
+            "span_days": 29.939,
+            "median_gap_sec": 3657.5,
             "band_share": 0.7892,
-            "iqr_ratio": 0.1784,
+            "iqr_ratio": 0.1785,
             "modal_amount": 0.02
           }
         ],
@@ -10592,7 +10592,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 632,
-            "span_days": 29.984,
+            "span_days": 29.983,
             "median_gap_sec": 3659.0,
             "band_share": 0.7845,
             "iqr_ratio": 0.175,
@@ -10750,10 +10750,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 251,
-            "span_days": 13.653,
+            "payments": 252,
+            "span_days": 13.695,
             "median_gap_sec": 3604.0,
-            "band_share": 0.968,
+            "band_share": 0.9681,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -10885,10 +10885,10 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 504,
-            "span_days": 29.969,
-            "median_gap_sec": 3611.0,
-            "band_share": 0.7654,
-            "iqr_ratio": 0.1803,
+            "span_days": 29.968,
+            "median_gap_sec": 3609.0,
+            "band_share": 0.7634,
+            "iqr_ratio": 0.1804,
             "modal_amount": 0.02
           }
         ],
@@ -11151,7 +11151,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 644,
-            "span_days": 29.938,
+            "span_days": 29.937,
             "median_gap_sec": 3659.0,
             "band_share": 0.7963,
             "iqr_ratio": 0.1621,
@@ -11464,11 +11464,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 284,
-            "span_days": 20.315,
-            "median_gap_sec": 3713.0,
-            "band_share": 0.8551,
-            "iqr_ratio": 0.1153,
+            "payments": 283,
+            "span_days": 20.273,
+            "median_gap_sec": 3717.0,
+            "band_share": 0.8546,
+            "iqr_ratio": 0.1154,
             "modal_amount": 0.02
           }
         ],
@@ -11801,10 +11801,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 457,
-            "span_days": 24.557,
-            "median_gap_sec": 3724.5,
-            "band_share": 0.7566,
+            "payments": 456,
+            "span_days": 24.515,
+            "median_gap_sec": 3725.0,
+            "band_share": 0.756,
             "iqr_ratio": 0.2231,
             "modal_amount": 0.02
           }
@@ -12133,10 +12133,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 486,
-            "span_days": 29.768,
-            "median_gap_sec": 3673.0,
-            "band_share": 0.7546,
+            "payments": 487,
+            "span_days": 29.81,
+            "median_gap_sec": 3672.0,
+            "band_share": 0.7551,
             "iqr_ratio": 0.2126,
             "modal_amount": 0.02
           }
@@ -12195,7 +12195,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 590,
-            "span_days": 29.978,
+            "span_days": 29.977,
             "median_gap_sec": 3672.0,
             "band_share": 0.7742,
             "iqr_ratio": 0.1947,
@@ -12563,11 +12563,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 636,
-            "span_days": 29.989,
-            "median_gap_sec": 3658.0,
-            "band_share": 0.7906,
-            "iqr_ratio": 0.1703,
+            "payments": 635,
+            "span_days": 29.946,
+            "median_gap_sec": 3658.5,
+            "band_share": 0.7902,
+            "iqr_ratio": 0.1733,
             "modal_amount": 0.02
           }
         ],
@@ -12622,11 +12622,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 389,
-            "span_days": 19.003,
-            "median_gap_sec": 4016.5,
-            "band_share": 0.866,
-            "iqr_ratio": 0.2277,
+            "payments": 388,
+            "span_days": 18.961,
+            "median_gap_sec": 4019.0,
+            "band_share": 0.8656,
+            "iqr_ratio": 0.23,
             "modal_amount": 0.02
           }
         ],
@@ -12683,11 +12683,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 255,
-            "span_days": 12.758,
+            "payments": 254,
+            "span_days": 12.715,
             "median_gap_sec": 4081.0,
-            "band_share": 0.874,
-            "iqr_ratio": 0.2181,
+            "band_share": 0.8735,
+            "iqr_ratio": 0.2186,
             "modal_amount": 0.02
           }
         ],
@@ -13022,10 +13022,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 579,
-            "span_days": 29.975,
+            "payments": 578,
+            "span_days": 29.932,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7612,
+            "band_share": 0.7608,
             "iqr_ratio": 0.2087,
             "modal_amount": 0.02
           }
@@ -13386,7 +13386,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 371,
-            "span_days": 29.983,
+            "span_days": 29.982,
             "median_gap_sec": 3728.0,
             "band_share": 0.7432,
             "iqr_ratio": 0.2399,
@@ -13447,11 +13447,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 559,
-            "span_days": 27.404,
-            "median_gap_sec": 3617.5,
-            "band_share": 0.7581,
-            "iqr_ratio": 0.1996,
+            "payments": 560,
+            "span_days": 27.446,
+            "median_gap_sec": 3617.0,
+            "band_share": 0.7585,
+            "iqr_ratio": 0.1991,
             "modal_amount": 0.02
           }
         ],
@@ -13509,11 +13509,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 465,
-            "span_days": 29.588,
+            "payments": 466,
+            "span_days": 29.63,
             "median_gap_sec": 3780.0,
-            "band_share": 0.75,
-            "iqr_ratio": 0.2397,
+            "band_share": 0.7505,
+            "iqr_ratio": 0.2368,
             "modal_amount": 0.02
           }
         ],
@@ -13574,7 +13574,7 @@
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 645,
             "span_days": 29.936,
-            "median_gap_sec": 3654.5,
+            "median_gap_sec": 3653.5,
             "band_share": 0.7873,
             "iqr_ratio": 0.161,
             "modal_amount": 0.02
@@ -14045,10 +14045,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 497,
-            "span_days": 29.07,
-            "median_gap_sec": 3708.5,
-            "band_share": 0.7762,
+            "payments": 498,
+            "span_days": 29.112,
+            "median_gap_sec": 3708.0,
+            "band_share": 0.7746,
             "iqr_ratio": 0.2066,
             "modal_amount": 0.02
           }
@@ -14107,11 +14107,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 596,
-            "span_days": 29.963,
+            "payments": 595,
+            "span_days": 29.921,
             "median_gap_sec": 3608.0,
-            "band_share": 0.7933,
-            "iqr_ratio": 0.1469,
+            "band_share": 0.7929,
+            "iqr_ratio": 0.1473,
             "modal_amount": 0.02
           }
         ],
@@ -14170,7 +14170,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 631,
-            "span_days": 29.945,
+            "span_days": 29.944,
             "median_gap_sec": 3660.0,
             "band_share": 0.7873,
             "iqr_ratio": 0.1633,
@@ -14774,11 +14774,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 591,
-            "span_days": 27.383,
+            "payments": 592,
+            "span_days": 27.424,
             "median_gap_sec": 3607.0,
-            "band_share": 0.7627,
-            "iqr_ratio": 0.1939,
+            "band_share": 0.7631,
+            "iqr_ratio": 0.191,
             "modal_amount": 0.02
           }
         ],
@@ -14871,7 +14871,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 644,
-            "span_days": 29.968,
+            "span_days": 29.967,
             "median_gap_sec": 3658.0,
             "band_share": 0.7947,
             "iqr_ratio": 0.1628,
@@ -15081,11 +15081,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 413,
-            "span_days": 29.831,
+            "payments": 412,
+            "span_days": 29.789,
             "median_gap_sec": 3724.0,
-            "band_share": 0.7524,
-            "iqr_ratio": 0.2269,
+            "band_share": 0.7518,
+            "iqr_ratio": 0.2272,
             "modal_amount": 0.02
           }
         ],
@@ -15206,11 +15206,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 622,
-            "span_days": 29.458,
-            "median_gap_sec": 3657.0,
-            "band_share": 0.781,
-            "iqr_ratio": 0.1769,
+            "payments": 623,
+            "span_days": 29.5,
+            "median_gap_sec": 3656.5,
+            "band_share": 0.7814,
+            "iqr_ratio": 0.1744,
             "modal_amount": 0.02
           }
         ],
@@ -15378,10 +15378,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 356,
-            "span_days": 29.052,
-            "median_gap_sec": 3653.0,
-            "band_share": 0.862,
+            "payments": 357,
+            "span_days": 29.094,
+            "median_gap_sec": 3652.5,
+            "band_share": 0.8624,
             "iqr_ratio": 0.1139,
             "modal_amount": 0.02
           }
@@ -15538,11 +15538,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 628,
-            "span_days": 29.208,
+            "payments": 629,
+            "span_days": 29.25,
             "median_gap_sec": 3658.0,
-            "band_share": 0.7751,
-            "iqr_ratio": 0.1765,
+            "band_share": 0.7755,
+            "iqr_ratio": 0.1763,
             "modal_amount": 0.02
           }
         ],
@@ -15601,11 +15601,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 407,
-            "span_days": 19.751,
-            "median_gap_sec": 3962.5,
-            "band_share": 0.8424,
-            "iqr_ratio": 0.2304,
+            "payments": 406,
+            "span_days": 19.709,
+            "median_gap_sec": 3963.0,
+            "band_share": 0.842,
+            "iqr_ratio": 0.2309,
             "modal_amount": 0.02
           }
         ],
@@ -15663,20 +15663,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 671,
-            "span_days": 29.933,
-            "median_gap_sec": 3612.0,
-            "band_share": 0.7507,
-            "iqr_ratio": 0.1466,
+            "payments": 672,
+            "span_days": 29.975,
+            "median_gap_sec": 3611.0,
+            "band_share": 0.7511,
+            "iqr_ratio": 0.1465,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 646,
-            "span_days": 29.933,
+            "payments": 647,
+            "span_days": 29.975,
             "median_gap_sec": 3658.0,
-            "band_share": 0.7969,
-            "iqr_ratio": 0.1594,
+            "band_share": 0.7972,
+            "iqr_ratio": 0.1592,
             "modal_amount": 0.02
           }
         ],
@@ -15733,10 +15733,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 606,
-            "span_days": 29.632,
-            "median_gap_sec": 3615.0,
-            "band_share": 0.7802,
+            "payments": 607,
+            "span_days": 29.673,
+            "median_gap_sec": 3614.5,
+            "band_share": 0.7805,
             "iqr_ratio": 0.1632,
             "modal_amount": 0.02
           }
@@ -16115,11 +16115,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 266,
-            "span_days": 18.145,
+            "payments": 265,
+            "span_days": 18.102,
             "median_gap_sec": 3962.0,
-            "band_share": 0.8453,
-            "iqr_ratio": 0.2231,
+            "band_share": 0.8447,
+            "iqr_ratio": 0.2229,
             "modal_amount": 0.02
           }
         ],
@@ -16174,11 +16174,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 617,
-            "span_days": 29.704,
+            "payments": 616,
+            "span_days": 29.661,
             "median_gap_sec": 3660.0,
-            "band_share": 0.789,
-            "iqr_ratio": 0.1629,
+            "band_share": 0.7886,
+            "iqr_ratio": 0.163,
             "modal_amount": 0.02
           }
         ],
@@ -16237,11 +16237,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 533,
-            "span_days": 28.518,
+            "payments": 534,
+            "span_days": 28.56,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7838,
-            "iqr_ratio": 0.1532,
+            "band_share": 0.7842,
+            "iqr_ratio": 0.1509,
             "modal_amount": 0.02
           }
         ],
@@ -16299,11 +16299,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 624,
-            "span_days": 29.946,
-            "median_gap_sec": 3651.0,
-            "band_share": 0.7913,
-            "iqr_ratio": 0.1487,
+            "payments": 625,
+            "span_days": 29.988,
+            "median_gap_sec": 3650.5,
+            "band_share": 0.7901,
+            "iqr_ratio": 0.1486,
             "modal_amount": 0.02
           }
         ],
@@ -16362,11 +16362,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 302,
-            "span_days": 29.465,
-            "median_gap_sec": 3609.0,
-            "band_share": 0.7508,
-            "iqr_ratio": 0.2003,
+            "payments": 303,
+            "span_days": 29.507,
+            "median_gap_sec": 3608.5,
+            "band_share": 0.7517,
+            "iqr_ratio": 0.2001,
             "modal_amount": 0.02
           }
         ],
@@ -16425,10 +16425,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 568,
-            "span_days": 26.805,
+            "payments": 569,
+            "span_days": 26.847,
             "median_gap_sec": 3607.0,
-            "band_share": 0.7672,
+            "band_share": 0.7676,
             "iqr_ratio": 0.1805,
             "modal_amount": 0.02
           }
@@ -16488,7 +16488,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 645,
-            "span_days": 29.976,
+            "span_days": 29.975,
             "median_gap_sec": 3659.0,
             "band_share": 0.795,
             "iqr_ratio": 0.1627,
@@ -16839,11 +16839,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 230,
-            "span_days": 18.175,
-            "median_gap_sec": 3947.0,
-            "band_share": 0.8297,
-            "iqr_ratio": 0.2382,
+            "payments": 229,
+            "span_days": 18.134,
+            "median_gap_sec": 3950.0,
+            "band_share": 0.8333,
+            "iqr_ratio": 0.2389,
             "modal_amount": 0.02
           }
         ],
@@ -16900,10 +16900,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 293,
-            "span_days": 19.715,
-            "median_gap_sec": 3962.5,
-            "band_share": 0.8151,
+            "payments": 292,
+            "span_days": 19.673,
+            "median_gap_sec": 3963.0,
+            "band_share": 0.8144,
             "iqr_ratio": 0.2448,
             "modal_amount": 0.02
           }
@@ -17002,10 +17002,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 565,
-            "span_days": 26.437,
+            "payments": 566,
+            "span_days": 26.479,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7801,
+            "band_share": 0.7805,
             "iqr_ratio": 0.1681,
             "modal_amount": 0.02
           }
@@ -17106,10 +17106,10 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 647,
-            "span_days": 29.966,
-            "median_gap_sec": 3657.0,
-            "band_share": 0.7972,
-            "iqr_ratio": 0.1488,
+            "span_days": 29.965,
+            "median_gap_sec": 3655.5,
+            "band_share": 0.7941,
+            "iqr_ratio": 0.1489,
             "modal_amount": 0.02
           }
         ],
@@ -17166,11 +17166,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 518,
-            "span_days": 29.604,
-            "median_gap_sec": 3674.0,
-            "band_share": 0.7524,
-            "iqr_ratio": 0.2115,
+            "payments": 519,
+            "span_days": 29.645,
+            "median_gap_sec": 3673.5,
+            "band_share": 0.7529,
+            "iqr_ratio": 0.2114,
             "modal_amount": 0.02
           }
         ],
@@ -17739,7 +17739,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 626,
-            "span_days": 29.979,
+            "span_days": 29.978,
             "median_gap_sec": 3652.0,
             "band_share": 0.7872,
             "iqr_ratio": 0.1501,
@@ -17800,20 +17800,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 626,
-            "span_days": 29.149,
+            "payments": 627,
+            "span_days": 29.191,
             "median_gap_sec": 3651.0,
-            "band_share": 0.7888,
-            "iqr_ratio": 0.1632,
+            "band_share": 0.7891,
+            "iqr_ratio": 0.1626,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 627,
-            "span_days": 29.149,
-            "median_gap_sec": 3651.5,
-            "band_share": 0.7891,
-            "iqr_ratio": 0.1623,
+            "payments": 628,
+            "span_days": 29.191,
+            "median_gap_sec": 3651.0,
+            "band_share": 0.7895,
+            "iqr_ratio": 0.1617,
             "modal_amount": 0.02
           }
         ],
@@ -18200,11 +18200,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 94,
-            "span_days": 5.8,
+            "payments": 93,
+            "span_days": 5.758,
             "median_gap_sec": 3721.0,
-            "band_share": 0.8602,
-            "iqr_ratio": 0.0986,
+            "band_share": 0.8587,
+            "iqr_ratio": 0.1021,
             "modal_amount": 0.02
           }
         ],
@@ -18324,11 +18324,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 630,
-            "span_days": 29.933,
+            "payments": 631,
+            "span_days": 29.975,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7933,
-            "iqr_ratio": 0.1631,
+            "band_share": 0.7937,
+            "iqr_ratio": 0.1629,
             "modal_amount": 0.02
           }
         ],
@@ -18386,20 +18386,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 500,
-            "span_days": 28.652,
-            "median_gap_sec": 3662.0,
-            "band_share": 0.7515,
-            "iqr_ratio": 0.2146,
+            "payments": 501,
+            "span_days": 28.694,
+            "median_gap_sec": 3661.5,
+            "band_share": 0.752,
+            "iqr_ratio": 0.2143,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 500,
-            "span_days": 28.652,
+            "payments": 501,
+            "span_days": 28.694,
             "median_gap_sec": 3662.0,
-            "band_share": 0.7515,
-            "iqr_ratio": 0.2138,
+            "band_share": 0.752,
+            "iqr_ratio": 0.2131,
             "modal_amount": 0.02
           }
         ],
@@ -18458,7 +18458,7 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 646,
-            "span_days": 29.966,
+            "span_days": 29.965,
             "median_gap_sec": 3659.0,
             "band_share": 0.7969,
             "iqr_ratio": 0.1492,
@@ -18467,7 +18467,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 646,
-            "span_days": 29.966,
+            "span_days": 29.965,
             "median_gap_sec": 3659.0,
             "band_share": 0.7969,
             "iqr_ratio": 0.1492,
@@ -18527,20 +18527,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 364,
-            "span_days": 27.881,
+            "payments": 363,
+            "span_days": 27.839,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9091,
-            "iqr_ratio": 0.0143,
+            "band_share": 0.9088,
+            "iqr_ratio": 0.0144,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 364,
-            "span_days": 27.881,
+            "payments": 363,
+            "span_days": 27.839,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9091,
-            "iqr_ratio": 0.0144,
+            "band_share": 0.9088,
+            "iqr_ratio": 0.0146,
             "modal_amount": 0.02
           }
         ],
@@ -18598,11 +18598,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 593,
-            "span_days": 28.068,
+            "payments": 594,
+            "span_days": 28.109,
             "median_gap_sec": 3608.0,
-            "band_share": 0.7736,
-            "iqr_ratio": 0.1675,
+            "band_share": 0.774,
+            "iqr_ratio": 0.1671,
             "modal_amount": 0.02
           }
         ],
@@ -19356,11 +19356,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 437,
-            "span_days": 21.501,
+            "payments": 438,
+            "span_days": 21.543,
             "median_gap_sec": 3605.0,
-            "band_share": 0.7706,
-            "iqr_ratio": 0.166,
+            "band_share": 0.7712,
+            "iqr_ratio": 0.1656,
             "modal_amount": 0.02
           }
         ],
@@ -19619,11 +19619,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 519,
-            "span_days": 24.542,
+            "payments": 520,
+            "span_days": 24.584,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7838,
-            "iqr_ratio": 0.1531,
+            "band_share": 0.7842,
+            "iqr_ratio": 0.1527,
             "modal_amount": 0.02
           }
         ],
@@ -19722,7 +19722,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 649,
-            "span_days": 29.986,
+            "span_days": 29.985,
             "median_gap_sec": 3659.0,
             "band_share": 0.7994,
             "iqr_ratio": 0.1627,
@@ -19846,11 +19846,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 650,
-            "span_days": 29.986,
-            "median_gap_sec": 3658.0,
-            "band_share": 0.792,
-            "iqr_ratio": 0.1629,
+            "payments": 649,
+            "span_days": 29.944,
+            "median_gap_sec": 3658.5,
+            "band_share": 0.7917,
+            "iqr_ratio": 0.163,
             "modal_amount": 0.02
           }
         ],
@@ -20886,10 +20886,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 260,
-            "span_days": 17.611,
-            "median_gap_sec": 3944.0,
-            "band_share": 0.8263,
+            "payments": 259,
+            "span_days": 17.569,
+            "median_gap_sec": 3944.5,
+            "band_share": 0.8256,
             "iqr_ratio": 0.2123,
             "modal_amount": 0.02
           }
@@ -21189,11 +21189,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 603,
-            "span_days": 28.081,
-            "median_gap_sec": 3617.0,
-            "band_share": 0.7641,
-            "iqr_ratio": 0.1803,
+            "payments": 604,
+            "span_days": 28.123,
+            "median_gap_sec": 3615.0,
+            "band_share": 0.7645,
+            "iqr_ratio": 0.1804,
             "modal_amount": 0.02
           }
         ],
@@ -21253,8 +21253,8 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 645,
-            "span_days": 29.961,
-            "median_gap_sec": 3655.5,
+            "span_days": 29.96,
+            "median_gap_sec": 3655.0,
             "band_share": 0.795,
             "iqr_ratio": 0.1523,
             "modal_amount": 0.02
@@ -21314,19 +21314,19 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 642,
-            "span_days": 29.617,
+            "payments": 643,
+            "span_days": 29.659,
             "median_gap_sec": 3655.0,
-            "band_share": 0.7847,
+            "band_share": 0.785,
             "iqr_ratio": 0.1622,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 642,
-            "span_days": 29.617,
+            "payments": 643,
+            "span_days": 29.659,
             "median_gap_sec": 3654.0,
-            "band_share": 0.7847,
+            "band_share": 0.785,
             "iqr_ratio": 0.162,
             "modal_amount": 0.02
           }
@@ -21385,20 +21385,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 553,
-            "span_days": 26.54,
+            "payments": 554,
+            "span_days": 26.582,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7536,
-            "iqr_ratio": 0.1794,
+            "band_share": 0.7541,
+            "iqr_ratio": 0.1791,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 548,
-            "span_days": 26.54,
+            "payments": 549,
+            "span_days": 26.582,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7605,
-            "iqr_ratio": 0.1805,
+            "band_share": 0.7609,
+            "iqr_ratio": 0.1801,
             "modal_amount": 0.02
           }
         ],
@@ -21457,9 +21457,9 @@
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 619,
             "span_days": 29.941,
-            "median_gap_sec": 3613.5,
+            "median_gap_sec": 3610.5,
             "band_share": 0.7767,
-            "iqr_ratio": 0.1647,
+            "iqr_ratio": 0.1649,
             "modal_amount": 0.02
           }
         ],
@@ -21517,20 +21517,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 611,
-            "span_days": 27.394,
+            "payments": 612,
+            "span_days": 27.435,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7246,
-            "iqr_ratio": 0.1802,
+            "band_share": 0.725,
+            "iqr_ratio": 0.1801,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 587,
-            "span_days": 27.394,
+            "payments": 588,
+            "span_days": 27.435,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7594,
-            "iqr_ratio": 0.185,
+            "band_share": 0.7598,
+            "iqr_ratio": 0.1847,
             "modal_amount": 0.02
           }
         ],
@@ -22185,11 +22185,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 241,
-            "span_days": 29.056,
-            "median_gap_sec": 3778.5,
-            "band_share": 0.775,
-            "iqr_ratio": 0.1896,
+            "payments": 240,
+            "span_days": 29.014,
+            "median_gap_sec": 3779.0,
+            "band_share": 0.7741,
+            "iqr_ratio": 0.1897,
             "modal_amount": 0.02
           }
         ],
@@ -22246,11 +22246,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 369,
-            "span_days": 20.986,
-            "median_gap_sec": 3958.5,
-            "band_share": 0.8315,
-            "iqr_ratio": 0.2294,
+            "payments": 368,
+            "span_days": 20.944,
+            "median_gap_sec": 3960.0,
+            "band_share": 0.8311,
+            "iqr_ratio": 0.2293,
             "modal_amount": 0.02
           }
         ],
@@ -22426,11 +22426,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 558,
-            "span_days": 26.431,
+            "payments": 559,
+            "span_days": 26.472,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7666,
-            "iqr_ratio": 0.1667,
+            "band_share": 0.767,
+            "iqr_ratio": 0.1666,
             "modal_amount": 0.02
           }
         ],
@@ -22488,10 +22488,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 638,
-            "span_days": 29.966,
+            "payments": 637,
+            "span_days": 29.923,
             "median_gap_sec": 3655.0,
-            "band_share": 0.8069,
+            "band_share": 0.8066,
             "iqr_ratio": 0.1464,
             "modal_amount": 0.02
           }
@@ -22562,7 +22562,7 @@
             "span_days": 29.959,
             "median_gap_sec": 3658.0,
             "band_share": 0.8,
-            "iqr_ratio": 0.161,
+            "iqr_ratio": 0.1613,
             "modal_amount": 0.02
           }
         ],
@@ -23063,11 +23063,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 610,
-            "span_days": 28.523,
-            "median_gap_sec": 3653.0,
-            "band_share": 0.7767,
-            "iqr_ratio": 0.1766,
+            "payments": 611,
+            "span_days": 28.565,
+            "median_gap_sec": 3650.0,
+            "band_share": 0.7754,
+            "iqr_ratio": 0.1767,
             "modal_amount": 0.02
           }
         ],
@@ -23166,11 +23166,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 289,
-            "span_days": 28.838,
-            "median_gap_sec": 3689.5,
-            "band_share": 0.8229,
-            "iqr_ratio": 0.1571,
+            "payments": 290,
+            "span_days": 28.88,
+            "median_gap_sec": 3672.0,
+            "band_share": 0.8201,
+            "iqr_ratio": 0.1577,
             "modal_amount": 0.02
           }
         ],
@@ -23227,11 +23227,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 524,
-            "span_days": 25.522,
+            "payments": 525,
+            "span_days": 25.564,
             "median_gap_sec": 3605.0,
-            "band_share": 0.7591,
-            "iqr_ratio": 0.1814,
+            "band_share": 0.7595,
+            "iqr_ratio": 0.1809,
             "modal_amount": 0.02
           }
         ],
@@ -23353,19 +23353,19 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 301,
-            "span_days": 16.282,
+            "payments": 302,
+            "span_days": 16.324,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8833,
+            "band_share": 0.8837,
             "iqr_ratio": 0.0006,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 302,
-            "span_days": 16.282,
+            "payments": 303,
+            "span_days": 16.324,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8837,
+            "band_share": 0.8841,
             "iqr_ratio": 0.0006,
             "modal_amount": 0.02
           }
@@ -23494,20 +23494,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 647,
-            "span_days": 29.952,
-            "median_gap_sec": 3655.5,
-            "band_share": 0.8019,
-            "iqr_ratio": 0.1504,
+            "payments": 648,
+            "span_days": 29.994,
+            "median_gap_sec": 3655.0,
+            "band_share": 0.8022,
+            "iqr_ratio": 0.1501,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 647,
-            "span_days": 29.952,
+            "payments": 648,
+            "span_days": 29.994,
             "median_gap_sec": 3655.0,
-            "band_share": 0.8034,
-            "iqr_ratio": 0.1504,
+            "band_share": 0.8037,
+            "iqr_ratio": 0.1501,
             "modal_amount": 0.02
           }
         ],
@@ -23565,20 +23565,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 618,
-            "span_days": 29.928,
+            "payments": 619,
+            "span_days": 29.97,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7893,
-            "iqr_ratio": 0.1642,
+            "band_share": 0.7896,
+            "iqr_ratio": 0.1639,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 619,
-            "span_days": 29.928,
+            "payments": 620,
+            "span_days": 29.97,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7896,
-            "iqr_ratio": 0.1636,
+            "band_share": 0.79,
+            "iqr_ratio": 0.1633,
             "modal_amount": 0.02
           }
         ],
@@ -24073,10 +24073,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 231,
-            "span_days": 14.026,
-            "median_gap_sec": 4024.5,
-            "band_share": 0.8522,
+            "payments": 230,
+            "span_days": 13.984,
+            "median_gap_sec": 4028.0,
+            "band_share": 0.8515,
             "iqr_ratio": 0.2242,
             "modal_amount": 0.02
           }
@@ -24215,11 +24215,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 556,
-            "span_days": 26.796,
+            "payments": 557,
+            "span_days": 26.837,
             "median_gap_sec": 3606.0,
-            "band_share": 0.764,
-            "iqr_ratio": 0.1721,
+            "band_share": 0.7644,
+            "iqr_ratio": 0.1699,
             "modal_amount": 0.02
           }
         ],
@@ -24277,11 +24277,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 651,
-            "span_days": 29.97,
+            "payments": 650,
+            "span_days": 29.928,
             "median_gap_sec": 3659.0,
-            "band_share": 0.7938,
-            "iqr_ratio": 0.1619,
+            "band_share": 0.7935,
+            "iqr_ratio": 0.1623,
             "modal_amount": 0.02
           }
         ],
@@ -25177,11 +25177,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 248,
-            "span_days": 18.201,
-            "median_gap_sec": 3914.0,
-            "band_share": 0.8259,
-            "iqr_ratio": 0.2237,
+            "payments": 247,
+            "span_days": 18.16,
+            "median_gap_sec": 3928.5,
+            "band_share": 0.8252,
+            "iqr_ratio": 0.2256,
             "modal_amount": 0.02
           }
         ],
@@ -25446,10 +25446,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 213,
-            "span_days": 10.876,
+            "payments": 214,
+            "span_days": 10.918,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9764,
+            "band_share": 0.9765,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -25509,11 +25509,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 463,
-            "span_days": 29.949,
+            "payments": 464,
+            "span_days": 29.991,
             "median_gap_sec": 3606.0,
-            "band_share": 0.8333,
-            "iqr_ratio": 0.1025,
+            "band_share": 0.8337,
+            "iqr_ratio": 0.1023,
             "modal_amount": 0.02
           }
         ],
@@ -25572,10 +25572,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.254,
+            "payments": 259,
+            "span_days": 11.296,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9883,
+            "band_share": 0.9884,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -25634,8 +25634,8 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 257,
-            "span_days": 11.255,
+            "payments": 258,
+            "span_days": 11.296,
             "median_gap_sec": 3605.0,
             "band_share": 0.9844,
             "iqr_ratio": 0.0003,
@@ -25697,11 +25697,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 636,
-            "span_days": 29.933,
+            "payments": 637,
+            "span_days": 29.975,
             "median_gap_sec": 3652.0,
-            "band_share": 0.7984,
-            "iqr_ratio": 0.1464,
+            "band_share": 0.7987,
+            "iqr_ratio": 0.1463,
             "modal_amount": 0.02
           }
         ],
@@ -25759,10 +25759,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 542,
-            "span_days": 27.303,
-            "median_gap_sec": 3667.0,
-            "band_share": 0.756,
+            "payments": 543,
+            "span_days": 27.345,
+            "median_gap_sec": 3666.5,
+            "band_share": 0.7565,
             "iqr_ratio": 0.2116,
             "modal_amount": 0.02
           }
@@ -25892,19 +25892,19 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 301,
-            "span_days": 16.283,
+            "payments": 302,
+            "span_days": 16.324,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8833,
+            "band_share": 0.8837,
             "iqr_ratio": 0.0006,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 302,
-            "span_days": 16.283,
+            "payments": 303,
+            "span_days": 16.324,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8837,
+            "band_share": 0.8841,
             "iqr_ratio": 0.0006,
             "modal_amount": 0.02
           }
@@ -25962,20 +25962,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 626,
-            "span_days": 29.139,
-            "median_gap_sec": 3650.0,
-            "band_share": 0.7872,
-            "iqr_ratio": 0.163,
+            "payments": 627,
+            "span_days": 29.18,
+            "median_gap_sec": 3635.0,
+            "band_share": 0.7764,
+            "iqr_ratio": 0.1635,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 626,
-            "span_days": 29.139,
-            "median_gap_sec": 3649.0,
-            "band_share": 0.7856,
-            "iqr_ratio": 0.1628,
+            "payments": 627,
+            "span_days": 29.18,
+            "median_gap_sec": 3634.0,
+            "band_share": 0.778,
+            "iqr_ratio": 0.1634,
             "modal_amount": 0.02
           }
         ],
@@ -26034,7 +26034,7 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 442,
-            "span_days": 29.937,
+            "span_days": 29.936,
             "median_gap_sec": 3673.0,
             "band_share": 0.7914,
             "iqr_ratio": 0.1655,
@@ -26043,7 +26043,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 442,
-            "span_days": 29.937,
+            "span_days": 29.936,
             "median_gap_sec": 3676.0,
             "band_share": 0.7914,
             "iqr_ratio": 0.1654,
@@ -26175,19 +26175,19 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 301,
-            "span_days": 16.333,
+            "payments": 302,
+            "span_days": 16.374,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8767,
+            "band_share": 0.8771,
             "iqr_ratio": 0.0006,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 301,
-            "span_days": 16.333,
+            "payments": 302,
+            "span_days": 16.374,
             "median_gap_sec": 3605.0,
-            "band_share": 0.88,
+            "band_share": 0.8804,
             "iqr_ratio": 0.0006,
             "modal_amount": 0.02
           }
@@ -26923,10 +26923,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 213,
-            "span_days": 10.874,
-            "median_gap_sec": 3604.5,
-            "band_share": 0.9811,
+            "payments": 214,
+            "span_days": 10.916,
+            "median_gap_sec": 3604.0,
+            "band_share": 0.9812,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -27894,11 +27894,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 644,
-            "span_days": 29.95,
-            "median_gap_sec": 3655.0,
-            "band_share": 0.7947,
-            "iqr_ratio": 0.1488,
+            "payments": 645,
+            "span_days": 29.991,
+            "median_gap_sec": 3654.5,
+            "band_share": 0.795,
+            "iqr_ratio": 0.1486,
             "modal_amount": 0.02
           }
         ],
@@ -28019,7 +28019,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 648,
-            "span_days": 29.958,
+            "span_days": 29.957,
             "median_gap_sec": 3658.0,
             "band_share": 0.8053,
             "iqr_ratio": 0.1613,
@@ -28081,10 +28081,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 214,
-            "span_days": 10.874,
+            "payments": 215,
+            "span_days": 10.916,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9859,
+            "band_share": 0.986,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -28144,10 +28144,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 404,
-            "span_days": 23.077,
+            "payments": 405,
+            "span_days": 23.119,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8759,
+            "band_share": 0.8762,
             "iqr_ratio": 0.0015,
             "modal_amount": 0.02
           }
@@ -28206,10 +28206,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 212,
-            "span_days": 10.868,
+            "payments": 213,
+            "span_days": 10.909,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9763,
+            "band_share": 0.9764,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -28269,11 +28269,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 347,
-            "span_days": 19.464,
-            "median_gap_sec": 3989.5,
-            "band_share": 0.8208,
-            "iqr_ratio": 0.2388,
+            "payments": 346,
+            "span_days": 19.422,
+            "median_gap_sec": 4005.0,
+            "band_share": 0.8261,
+            "iqr_ratio": 0.238,
             "modal_amount": 0.02
           }
         ],
@@ -28332,10 +28332,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.253,
+            "payments": 259,
+            "span_days": 11.295,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9883,
+            "band_share": 0.9884,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -28395,10 +28395,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.253,
+            "payments": 259,
+            "span_days": 11.295,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9844,
+            "band_share": 0.9845,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -28521,10 +28521,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.256,
+            "payments": 259,
+            "span_days": 11.298,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9883,
+            "band_share": 0.9884,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -28623,20 +28623,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 623,
-            "span_days": 29.969,
-            "median_gap_sec": 3651.5,
-            "band_share": 0.799,
-            "iqr_ratio": 0.1481,
+            "payments": 622,
+            "span_days": 29.926,
+            "median_gap_sec": 3651.0,
+            "band_share": 0.7987,
+            "iqr_ratio": 0.1482,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 623,
-            "span_days": 29.969,
-            "median_gap_sec": 3652.0,
-            "band_share": 0.8006,
-            "iqr_ratio": 0.1477,
+            "payments": 622,
+            "span_days": 29.926,
+            "median_gap_sec": 3651.0,
+            "band_share": 0.8003,
+            "iqr_ratio": 0.1479,
             "modal_amount": 0.02
           }
         ],
@@ -28694,11 +28694,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 615,
-            "span_days": 29.082,
-            "median_gap_sec": 3657.5,
-            "band_share": 0.7736,
-            "iqr_ratio": 0.1792,
+            "payments": 616,
+            "span_days": 29.124,
+            "median_gap_sec": 3657.0,
+            "band_share": 0.774,
+            "iqr_ratio": 0.1791,
             "modal_amount": 0.02
           }
         ],
@@ -28757,16 +28757,16 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 665,
-            "span_days": 29.975,
-            "median_gap_sec": 3612.0,
+            "span_days": 29.974,
+            "median_gap_sec": 3611.5,
             "band_share": 0.7515,
-            "iqr_ratio": 0.1485,
+            "iqr_ratio": 0.1486,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 644,
-            "span_days": 29.975,
+            "span_days": 29.974,
             "median_gap_sec": 3655.0,
             "band_share": 0.7916,
             "iqr_ratio": 0.149,
@@ -28899,9 +28899,9 @@
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 669,
             "span_days": 29.969,
-            "median_gap_sec": 3614.0,
+            "median_gap_sec": 3612.0,
             "band_share": 0.7545,
-            "iqr_ratio": 0.1492,
+            "iqr_ratio": 0.1493,
             "modal_amount": 0.01
           },
           {
@@ -30073,10 +30073,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 282,
-            "span_days": 20.5,
+            "payments": 281,
+            "span_days": 20.457,
             "median_gap_sec": 4079.0,
-            "band_share": 0.8683,
+            "band_share": 0.8679,
             "iqr_ratio": 0.2329,
             "modal_amount": 0.02
           }
@@ -30134,11 +30134,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 640,
-            "span_days": 29.966,
-            "median_gap_sec": 3652.0,
-            "band_share": 0.8013,
-            "iqr_ratio": 0.1609,
+            "payments": 639,
+            "span_days": 29.923,
+            "median_gap_sec": 3651.5,
+            "band_share": 0.7947,
+            "iqr_ratio": 0.1611,
             "modal_amount": 0.02
           }
         ],
@@ -30359,11 +30359,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 595,
-            "span_days": 27.674,
-            "median_gap_sec": 3607.5,
-            "band_share": 0.7609,
-            "iqr_ratio": 0.1836,
+            "payments": 596,
+            "span_days": 27.716,
+            "median_gap_sec": 3607.0,
+            "band_share": 0.7597,
+            "iqr_ratio": 0.1835,
             "modal_amount": 0.02
           }
         ],
@@ -30422,11 +30422,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 633,
-            "span_days": 29.953,
+            "payments": 634,
+            "span_days": 29.995,
             "median_gap_sec": 3653.0,
-            "band_share": 0.7975,
-            "iqr_ratio": 0.1526,
+            "band_share": 0.7978,
+            "iqr_ratio": 0.1503,
             "modal_amount": 0.02
           }
         ],
@@ -31163,11 +31163,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 146,
-            "span_days": 26.676,
-            "median_gap_sec": 3659.0,
-            "band_share": 0.8759,
-            "iqr_ratio": 0.0322,
+            "payments": 145,
+            "span_days": 26.633,
+            "median_gap_sec": 3658.5,
+            "band_share": 0.875,
+            "iqr_ratio": 0.0327,
             "modal_amount": 0.02
           }
         ],
@@ -31286,11 +31286,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 562,
-            "span_days": 26.222,
+            "payments": 563,
+            "span_days": 26.264,
             "median_gap_sec": 3606.0,
-            "band_share": 0.779,
-            "iqr_ratio": 0.1675,
+            "band_share": 0.7794,
+            "iqr_ratio": 0.1674,
             "modal_amount": 0.02
           }
         ],
@@ -31345,10 +31345,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 523,
-            "span_days": 29.962,
+            "payments": 522,
+            "span_days": 29.92,
             "median_gap_sec": 3715.0,
-            "band_share": 0.7778,
+            "band_share": 0.7774,
             "iqr_ratio": 0.2086,
             "modal_amount": 0.02
           }
@@ -31405,11 +31405,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 165,
-            "span_days": 16.859,
-            "median_gap_sec": 3975.5,
-            "band_share": 0.8232,
-            "iqr_ratio": 0.2204,
+            "payments": 164,
+            "span_days": 16.817,
+            "median_gap_sec": 3977.0,
+            "band_share": 0.8221,
+            "iqr_ratio": 0.2169,
             "modal_amount": 0.02
           }
         ],
@@ -31656,10 +31656,10 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 626,
-            "span_days": 29.961,
-            "median_gap_sec": 3657.0,
+            "span_days": 29.96,
+            "median_gap_sec": 3656.0,
             "band_share": 0.7968,
-            "iqr_ratio": 0.1479,
+            "iqr_ratio": 0.148,
             "modal_amount": 0.02
           }
         ],
@@ -31777,10 +31777,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 649,
-            "span_days": 29.987,
+            "payments": 648,
+            "span_days": 29.945,
             "median_gap_sec": 3659.0,
-            "band_share": 0.7948,
+            "band_share": 0.7944,
             "iqr_ratio": 0.1623,
             "modal_amount": 0.02
           }
@@ -31840,8 +31840,8 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 257,
-            "span_days": 11.246,
+            "payments": 258,
+            "span_days": 11.288,
             "median_gap_sec": 3605.0,
             "band_share": 0.9844,
             "iqr_ratio": 0.0003,
@@ -31903,7 +31903,7 @@
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 637,
             "span_days": 29.973,
-            "median_gap_sec": 3654.5,
+            "median_gap_sec": 3654.0,
             "band_share": 0.8003,
             "iqr_ratio": 0.1435,
             "modal_amount": 0.02
@@ -31963,11 +31963,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 514,
-            "span_days": 24.279,
-            "median_gap_sec": 3606.0,
-            "band_share": 0.7856,
-            "iqr_ratio": 0.1642,
+            "payments": 515,
+            "span_days": 24.32,
+            "median_gap_sec": 3605.5,
+            "band_share": 0.784,
+            "iqr_ratio": 0.1641,
             "modal_amount": 0.02
           }
         ],
@@ -32027,16 +32027,16 @@
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 637,
             "span_days": 29.982,
-            "median_gap_sec": 3658.5,
+            "median_gap_sec": 3658.0,
             "band_share": 0.7893,
-            "iqr_ratio": 0.1624,
+            "iqr_ratio": 0.1625,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 637,
             "span_days": 29.982,
-            "median_gap_sec": 3658.0,
+            "median_gap_sec": 3657.5,
             "band_share": 0.7893,
             "iqr_ratio": 0.1622,
             "modal_amount": 0.02
@@ -32169,7 +32169,7 @@
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 646,
             "span_days": 29.986,
-            "median_gap_sec": 3659.0,
+            "median_gap_sec": 3658.0,
             "band_share": 0.7922,
             "iqr_ratio": 0.1602,
             "modal_amount": 0.01
@@ -32178,7 +32178,7 @@
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 647,
             "span_days": 29.986,
-            "median_gap_sec": 3657.5,
+            "median_gap_sec": 3657.0,
             "band_share": 0.7941,
             "iqr_ratio": 0.1599,
             "modal_amount": 0.02
@@ -32239,7 +32239,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 646,
-            "span_days": 29.957,
+            "span_days": 29.956,
             "median_gap_sec": 3658.0,
             "band_share": 0.8,
             "iqr_ratio": 0.1487,
@@ -32300,20 +32300,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 157,
-            "span_days": 16.333,
+            "payments": 158,
+            "span_days": 16.375,
             "median_gap_sec": 3605.0,
-            "band_share": 0.7756,
-            "iqr_ratio": 0.1532,
+            "band_share": 0.7771,
+            "iqr_ratio": 0.1492,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 157,
-            "span_days": 16.333,
+            "payments": 158,
+            "span_days": 16.375,
             "median_gap_sec": 3605.0,
-            "band_share": 0.7756,
-            "iqr_ratio": 0.1527,
+            "band_share": 0.7771,
+            "iqr_ratio": 0.1487,
             "modal_amount": 0.02
           }
         ],
@@ -32371,20 +32371,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 636,
-            "span_days": 29.98,
+            "payments": 635,
+            "span_days": 29.937,
             "median_gap_sec": 3656.0,
-            "band_share": 0.7921,
-            "iqr_ratio": 0.1502,
+            "band_share": 0.7918,
+            "iqr_ratio": 0.1504,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 636,
-            "span_days": 29.98,
+            "payments": 635,
+            "span_days": 29.937,
             "median_gap_sec": 3656.0,
-            "band_share": 0.7921,
-            "iqr_ratio": 0.15,
+            "band_share": 0.7918,
+            "iqr_ratio": 0.1504,
             "modal_amount": 0.02
           }
         ],
@@ -32442,8 +32442,8 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 607,
-            "span_days": 29.929,
-            "median_gap_sec": 3659.5,
+            "span_days": 29.928,
+            "median_gap_sec": 3659.0,
             "band_share": 0.7723,
             "iqr_ratio": 0.1625,
             "modal_amount": 0.01
@@ -32451,7 +32451,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 596,
-            "span_days": 29.929,
+            "span_days": 29.928,
             "median_gap_sec": 3661.0,
             "band_share": 0.7916,
             "iqr_ratio": 0.1635,
@@ -32512,20 +32512,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 508,
-            "span_days": 25.367,
+            "payments": 507,
+            "span_days": 25.325,
             "median_gap_sec": 3718.0,
-            "band_share": 0.7613,
-            "iqr_ratio": 0.222,
+            "band_share": 0.7609,
+            "iqr_ratio": 0.2224,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 508,
-            "span_days": 25.367,
-            "median_gap_sec": 3717.0,
-            "band_share": 0.7594,
-            "iqr_ratio": 0.2228,
+            "payments": 507,
+            "span_days": 25.325,
+            "median_gap_sec": 3717.5,
+            "band_share": 0.7589,
+            "iqr_ratio": 0.2227,
             "modal_amount": 0.02
           }
         ],
@@ -32583,19 +32583,19 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 316,
-            "span_days": 16.248,
+            "payments": 317,
+            "span_days": 16.29,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8762,
+            "band_share": 0.8766,
             "iqr_ratio": 0.0008,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 316,
-            "span_days": 16.248,
+            "payments": 317,
+            "span_days": 16.29,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8762,
+            "band_share": 0.8766,
             "iqr_ratio": 0.0006,
             "modal_amount": 0.02
           }
@@ -32654,11 +32654,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 650,
-            "span_days": 29.931,
-            "median_gap_sec": 3658.0,
-            "band_share": 0.792,
-            "iqr_ratio": 0.1586,
+            "payments": 651,
+            "span_days": 29.973,
+            "median_gap_sec": 3657.5,
+            "band_share": 0.7923,
+            "iqr_ratio": 0.1563,
             "modal_amount": 0.02
           }
         ],
@@ -32717,7 +32717,7 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 639,
-            "span_days": 29.974,
+            "span_days": 29.973,
             "median_gap_sec": 3659.0,
             "band_share": 0.79,
             "iqr_ratio": 0.1607,
@@ -32726,7 +32726,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 639,
-            "span_days": 29.974,
+            "span_days": 29.973,
             "median_gap_sec": 3658.0,
             "band_share": 0.7884,
             "iqr_ratio": 0.1608,
@@ -32787,11 +32787,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 627,
-            "span_days": 29.971,
+            "payments": 626,
+            "span_days": 29.929,
             "median_gap_sec": 3656.0,
-            "band_share": 0.8035,
-            "iqr_ratio": 0.1337,
+            "band_share": 0.8032,
+            "iqr_ratio": 0.1343,
             "modal_amount": 0.02
           }
         ],
@@ -33798,11 +33798,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 251,
-            "span_days": 29.776,
+            "payments": 250,
+            "span_days": 29.734,
             "median_gap_sec": 3664.0,
-            "band_share": 0.808,
-            "iqr_ratio": 0.1298,
+            "band_share": 0.8072,
+            "iqr_ratio": 0.1299,
             "modal_amount": 0.02
           }
         ],
@@ -33999,11 +33999,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 242,
-            "span_days": 25.768,
+            "payments": 243,
+            "span_days": 25.809,
             "median_gap_sec": 3605.0,
-            "band_share": 0.7635,
-            "iqr_ratio": 0.1786,
+            "band_share": 0.7645,
+            "iqr_ratio": 0.176,
             "modal_amount": 0.02
           }
         ],
@@ -34122,11 +34122,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 571,
-            "span_days": 29.519,
-            "median_gap_sec": 3668.5,
-            "band_share": 0.7807,
-            "iqr_ratio": 0.193,
+            "payments": 572,
+            "span_days": 29.561,
+            "median_gap_sec": 3668.0,
+            "band_share": 0.7811,
+            "iqr_ratio": 0.1922,
             "modal_amount": 0.02
           }
         ],
@@ -34248,11 +34248,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 280,
-            "span_days": 26.651,
+            "payments": 281,
+            "span_days": 26.693,
             "median_gap_sec": 3606.0,
-            "band_share": 0.767,
-            "iqr_ratio": 0.1807,
+            "band_share": 0.7679,
+            "iqr_ratio": 0.1802,
             "modal_amount": 0.02
           }
         ],
@@ -34373,11 +34373,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 650,
-            "span_days": 29.949,
+            "payments": 651,
+            "span_days": 29.991,
             "median_gap_sec": 3657.0,
-            "band_share": 0.8012,
-            "iqr_ratio": 0.1496,
+            "band_share": 0.8015,
+            "iqr_ratio": 0.1494,
             "modal_amount": 0.02
           }
         ],
@@ -34435,11 +34435,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 609,
-            "span_days": 29.943,
+            "payments": 610,
+            "span_days": 29.984,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7928,
-            "iqr_ratio": 0.1654,
+            "band_share": 0.7931,
+            "iqr_ratio": 0.165,
             "modal_amount": 0.02
           }
         ],
@@ -35235,13 +35235,13 @@
         "script": 5.7
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1025)",
+        "High non-x402 Base activity (nonce 1026)",
         "Rapid automated burst (median gap 37s)",
         "Varied payment amounts (uniformity=0.62)",
         "Multi-endpoint API consumer (4 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1025,
+      "non_x402_tx_count": 1026,
       "payments": 14,
       "usdc_volume": 2.182002,
       "median_amount_usdc": 0.01,
@@ -36132,10 +36132,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 214,
-            "span_days": 13.933,
+            "payments": 213,
+            "span_days": 13.891,
             "median_gap_sec": 3956.0,
-            "band_share": 0.8451,
+            "band_share": 0.8443,
             "iqr_ratio": 0.2141,
             "modal_amount": 0.02
           }
@@ -36232,7 +36232,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 642,
-            "span_days": 29.959,
+            "span_days": 29.958,
             "median_gap_sec": 3657.0,
             "band_share": 0.8034,
             "iqr_ratio": 0.1597,
@@ -36490,11 +36490,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 406,
-            "span_days": 19.753,
-            "median_gap_sec": 3958.0,
-            "band_share": 0.8346,
-            "iqr_ratio": 0.2276,
+            "payments": 405,
+            "span_days": 19.711,
+            "median_gap_sec": 3959.0,
+            "band_share": 0.8342,
+            "iqr_ratio": 0.2275,
             "modal_amount": 0.02
           }
         ],
@@ -36551,7 +36551,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 560,
-            "span_days": 29.954,
+            "span_days": 29.953,
             "median_gap_sec": 3658.0,
             "band_share": 0.7907,
             "iqr_ratio": 0.1636,
@@ -36674,11 +36674,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 275,
-            "span_days": 26.657,
+            "payments": 276,
+            "span_days": 26.698,
             "median_gap_sec": 3608.0,
-            "band_share": 0.7555,
-            "iqr_ratio": 0.197,
+            "band_share": 0.7564,
+            "iqr_ratio": 0.1958,
             "modal_amount": 0.02
           }
         ],
@@ -36736,11 +36736,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 328,
-            "span_days": 29.126,
+            "payments": 329,
+            "span_days": 29.168,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8746,
-            "iqr_ratio": 0.03,
+            "band_share": 0.875,
+            "iqr_ratio": 0.0298,
             "modal_amount": 0.02
           }
         ],
@@ -36861,10 +36861,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 308,
-            "span_days": 28.847,
+            "payments": 309,
+            "span_days": 28.888,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7948,
+            "band_share": 0.7955,
             "iqr_ratio": 0.1492,
             "modal_amount": 0.02
           }
@@ -37049,10 +37049,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.246,
+            "payments": 259,
+            "span_days": 11.288,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9883,
+            "band_share": 0.9884,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -37112,8 +37112,8 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 268,
-            "span_days": 11.718,
+            "payments": 269,
+            "span_days": 11.759,
             "median_gap_sec": 3604.0,
             "band_share": 0.9813,
             "iqr_ratio": 0.0003,
@@ -37236,10 +37236,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.243,
+            "payments": 259,
+            "span_days": 11.285,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9883,
+            "band_share": 0.9884,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -37337,20 +37337,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 670,
-            "span_days": 29.927,
-            "median_gap_sec": 3612.0,
-            "band_share": 0.7519,
-            "iqr_ratio": 0.1509,
+            "payments": 671,
+            "span_days": 29.968,
+            "median_gap_sec": 3611.5,
+            "band_share": 0.7522,
+            "iqr_ratio": 0.1506,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 646,
-            "span_days": 29.927,
+            "payments": 647,
+            "span_days": 29.968,
             "median_gap_sec": 3655.0,
-            "band_share": 0.7953,
-            "iqr_ratio": 0.1622,
+            "band_share": 0.7957,
+            "iqr_ratio": 0.1621,
             "modal_amount": 0.02
           }
         ],
@@ -37477,11 +37477,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 491,
-            "span_days": 22.563,
+            "payments": 492,
+            "span_days": 22.605,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8,
-            "iqr_ratio": 0.1354,
+            "band_share": 0.8004,
+            "iqr_ratio": 0.1351,
             "modal_amount": 0.02
           }
         ],
@@ -37611,7 +37611,7 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 646,
-            "span_days": 29.975,
+            "span_days": 29.974,
             "median_gap_sec": 3660.0,
             "band_share": 0.7922,
             "iqr_ratio": 0.1628,
@@ -37620,7 +37620,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 646,
-            "span_days": 29.975,
+            "span_days": 29.974,
             "median_gap_sec": 3659.0,
             "band_share": 0.7938,
             "iqr_ratio": 0.1629,
@@ -37743,20 +37743,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 641,
-            "span_days": 29.943,
-            "median_gap_sec": 3656.5,
-            "band_share": 0.7937,
-            "iqr_ratio": 0.1529,
+            "payments": 642,
+            "span_days": 29.985,
+            "median_gap_sec": 3656.0,
+            "band_share": 0.7941,
+            "iqr_ratio": 0.1499,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 641,
-            "span_days": 29.943,
+            "payments": 642,
+            "span_days": 29.985,
             "median_gap_sec": 3657.0,
-            "band_share": 0.7953,
-            "iqr_ratio": 0.1529,
+            "band_share": 0.7956,
+            "iqr_ratio": 0.1498,
             "modal_amount": 0.02
           }
         ],
@@ -39786,7 +39786,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 648,
-            "span_days": 29.962,
+            "span_days": 29.961,
             "median_gap_sec": 3656.0,
             "band_share": 0.7991,
             "iqr_ratio": 0.1606,
@@ -40191,11 +40191,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 575,
-            "span_days": 28.42,
-            "median_gap_sec": 3659.5,
-            "band_share": 0.7683,
-            "iqr_ratio": 0.1826,
+            "payments": 576,
+            "span_days": 28.462,
+            "median_gap_sec": 3659.0,
+            "band_share": 0.7687,
+            "iqr_ratio": 0.1824,
             "modal_amount": 0.02
           }
         ],
@@ -40253,10 +40253,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.245,
+            "payments": 259,
+            "span_days": 11.287,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9883,
+            "band_share": 0.9884,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -40315,10 +40315,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.256,
+            "payments": 259,
+            "span_days": 11.298,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9883,
+            "band_share": 0.9884,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -40377,7 +40377,7 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 644,
-            "span_days": 29.981,
+            "span_days": 29.98,
             "median_gap_sec": 3657.0,
             "band_share": 0.79,
             "iqr_ratio": 0.165,
@@ -40386,7 +40386,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 644,
-            "span_days": 29.981,
+            "span_days": 29.98,
             "median_gap_sec": 3656.0,
             "band_share": 0.79,
             "iqr_ratio": 0.1662,
@@ -42065,11 +42065,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 607,
-            "span_days": 28.075,
+            "payments": 608,
+            "span_days": 28.117,
             "median_gap_sec": 3608.0,
-            "band_share": 0.764,
-            "iqr_ratio": 0.1812,
+            "band_share": 0.7644,
+            "iqr_ratio": 0.1811,
             "modal_amount": 0.02
           }
         ],
@@ -42190,11 +42190,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 450,
-            "span_days": 24.129,
+            "payments": 449,
+            "span_days": 24.086,
             "median_gap_sec": 3841.0,
-            "band_share": 0.7906,
-            "iqr_ratio": 0.2377,
+            "band_share": 0.7902,
+            "iqr_ratio": 0.2395,
             "modal_amount": 0.02
           }
         ],
@@ -42686,11 +42686,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 164,
-            "span_days": 29.444,
+            "payments": 165,
+            "span_days": 29.486,
             "median_gap_sec": 3660.0,
-            "band_share": 0.9202,
-            "iqr_ratio": 0.0973,
+            "band_share": 0.9207,
+            "iqr_ratio": 0.0971,
             "modal_amount": 0.02
           }
         ],
@@ -42789,11 +42789,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 635,
-            "span_days": 29.586,
-            "median_gap_sec": 3650.5,
-            "band_share": 0.7997,
-            "iqr_ratio": 0.1485,
+            "payments": 636,
+            "span_days": 29.627,
+            "median_gap_sec": 3650.0,
+            "band_share": 0.8,
+            "iqr_ratio": 0.1482,
             "modal_amount": 0.02
           }
         ],
@@ -42993,10 +42993,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 562,
-            "span_days": 26.236,
+            "payments": 563,
+            "span_days": 26.278,
             "median_gap_sec": 3606.0,
-            "band_share": 0.7736,
+            "band_share": 0.774,
             "iqr_ratio": 0.1816,
             "modal_amount": 0.02
           }
@@ -43055,20 +43055,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 469,
-            "span_days": 21.498,
+            "payments": 470,
+            "span_days": 21.54,
             "median_gap_sec": 3605.0,
-            "band_share": 0.7842,
-            "iqr_ratio": 0.1495,
+            "band_share": 0.7846,
+            "iqr_ratio": 0.1492,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 469,
-            "span_days": 21.498,
+            "payments": 470,
+            "span_days": 21.54,
             "median_gap_sec": 3605.0,
-            "band_share": 0.7842,
-            "iqr_ratio": 0.1502,
+            "band_share": 0.7846,
+            "iqr_ratio": 0.1501,
             "modal_amount": 0.02
           }
         ],
@@ -43125,19 +43125,19 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 499,
-            "span_days": 29.565,
+            "payments": 500,
+            "span_days": 29.606,
             "median_gap_sec": 3606.0,
-            "band_share": 0.8012,
-            "iqr_ratio": 0.1294,
+            "band_share": 0.8016,
+            "iqr_ratio": 0.129,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 500,
-            "span_days": 29.565,
+            "payments": 501,
+            "span_days": 29.606,
             "median_gap_sec": 3606.0,
-            "band_share": 0.8036,
+            "band_share": 0.804,
             "iqr_ratio": 0.1299,
             "modal_amount": 0.02
           }
@@ -43196,7 +43196,7 @@
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 645,
             "span_days": 29.982,
-            "median_gap_sec": 3659.0,
+            "median_gap_sec": 3658.5,
             "band_share": 0.7904,
             "iqr_ratio": 0.1605,
             "modal_amount": 0.01
@@ -43205,7 +43205,7 @@
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 645,
             "span_days": 29.982,
-            "median_gap_sec": 3659.0,
+            "median_gap_sec": 3658.5,
             "band_share": 0.7873,
             "iqr_ratio": 0.1627,
             "modal_amount": 0.02
@@ -43265,20 +43265,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 646,
-            "span_days": 29.967,
+            "payments": 645,
+            "span_days": 29.925,
             "median_gap_sec": 3657.0,
-            "band_share": 0.7984,
-            "iqr_ratio": 0.1594,
+            "band_share": 0.7981,
+            "iqr_ratio": 0.16,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 647,
-            "span_days": 29.967,
+            "payments": 646,
+            "span_days": 29.925,
             "median_gap_sec": 3658.0,
-            "band_share": 0.8003,
-            "iqr_ratio": 0.1591,
+            "band_share": 0.8,
+            "iqr_ratio": 0.1594,
             "modal_amount": 0.02
           }
         ],
@@ -45455,11 +45455,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 262,
-            "span_days": 28.844,
-            "median_gap_sec": 3656.0,
-            "band_share": 0.8467,
-            "iqr_ratio": 0.1018,
+            "payments": 263,
+            "span_days": 28.886,
+            "median_gap_sec": 3655.5,
+            "band_share": 0.8473,
+            "iqr_ratio": 0.1014,
             "modal_amount": 0.02
           }
         ],
@@ -45514,11 +45514,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 289,
-            "span_days": 18.699,
-            "median_gap_sec": 3963.5,
-            "band_share": 0.8194,
-            "iqr_ratio": 0.2394,
+            "payments": 288,
+            "span_days": 18.656,
+            "median_gap_sec": 3964.0,
+            "band_share": 0.8188,
+            "iqr_ratio": 0.2395,
             "modal_amount": 0.02
           }
         ],
@@ -46030,10 +46030,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 214,
-            "span_days": 10.874,
+            "payments": 215,
+            "span_days": 10.916,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9859,
+            "band_share": 0.986,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -46278,10 +46278,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 250,
-            "span_days": 10.896,
+            "payments": 251,
+            "span_days": 10.938,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9839,
+            "band_share": 0.984,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -48117,12 +48117,12 @@
         "script": 3.2
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 963897)",
+        "High non-x402 Base activity (nonce 963904)",
         "Task-paced cadence (median gap 215s)",
         "Multi-endpoint API consumer (3 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 963897,
+      "non_x402_tx_count": 963904,
       "payments": 10,
       "usdc_volume": 2.41,
       "median_amount_usdc": 0.05,
@@ -48187,12 +48187,12 @@
         "script": 3.2
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1672102)",
+        "High non-x402 Base activity (nonce 1672114)",
         "Task-paced cadence (median gap 368s)",
         "Multi-endpoint API consumer (3 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1672102,
+      "non_x402_tx_count": 1672114,
       "payments": 10,
       "usdc_volume": 0.53,
       "median_amount_usdc": 0.05,
@@ -49375,9 +49375,9 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 626,
-            "span_days": 29.956,
-            "median_gap_sec": 3651.0,
-            "band_share": 0.7824,
+            "span_days": 29.955,
+            "median_gap_sec": 3650.0,
+            "band_share": 0.7808,
             "iqr_ratio": 0.1608,
             "modal_amount": 0.02
           }
@@ -49659,11 +49659,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 598,
-            "span_days": 29.986,
+            "payments": 597,
+            "span_days": 29.944,
             "median_gap_sec": 3667.0,
-            "band_share": 0.7806,
-            "iqr_ratio": 0.1819,
+            "band_share": 0.7802,
+            "iqr_ratio": 0.1843,
             "modal_amount": 0.02
           }
         ],
@@ -49790,20 +49790,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 625,
-            "span_days": 29.155,
-            "median_gap_sec": 3651.5,
-            "band_share": 0.7837,
-            "iqr_ratio": 0.1701,
+            "payments": 626,
+            "span_days": 29.197,
+            "median_gap_sec": 3651.0,
+            "band_share": 0.784,
+            "iqr_ratio": 0.1679,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 626,
-            "span_days": 29.155,
+            "payments": 627,
+            "span_days": 29.197,
             "median_gap_sec": 3651.0,
-            "band_share": 0.7856,
-            "iqr_ratio": 0.1679,
+            "band_share": 0.7859,
+            "iqr_ratio": 0.1674,
             "modal_amount": 0.02
           }
         ],
@@ -49860,11 +49860,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 649,
-            "span_days": 29.973,
+            "payments": 648,
+            "span_days": 29.932,
             "median_gap_sec": 3658.0,
-            "band_share": 0.8025,
-            "iqr_ratio": 0.1497,
+            "band_share": 0.8022,
+            "iqr_ratio": 0.1532,
             "modal_amount": 0.02
           }
         ],
@@ -50187,7 +50187,7 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 612,
-            "span_days": 29.93,
+            "span_days": 29.929,
             "median_gap_sec": 3652.0,
             "band_share": 0.7905,
             "iqr_ratio": 0.1614,
@@ -50196,10 +50196,10 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 613,
-            "span_days": 29.93,
-            "median_gap_sec": 3653.0,
+            "span_days": 29.929,
+            "median_gap_sec": 3652.0,
             "band_share": 0.7925,
-            "iqr_ratio": 0.1608,
+            "iqr_ratio": 0.1609,
             "modal_amount": 0.02
           }
         ],
@@ -50259,8 +50259,8 @@
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 669,
             "span_days": 29.936,
-            "median_gap_sec": 3615.0,
-            "band_share": 0.744,
+            "median_gap_sec": 3613.0,
+            "band_share": 0.7425,
             "iqr_ratio": 0.1506,
             "modal_amount": 0.01
           },
@@ -50328,20 +50328,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 619,
-            "span_days": 29.989,
+            "payments": 618,
+            "span_days": 29.947,
             "median_gap_sec": 3651.0,
-            "band_share": 0.7735,
-            "iqr_ratio": 0.1776,
+            "band_share": 0.7731,
+            "iqr_ratio": 0.1783,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 620,
-            "span_days": 29.989,
-            "median_gap_sec": 3652.0,
-            "band_share": 0.7787,
-            "iqr_ratio": 0.1765,
+            "payments": 619,
+            "span_days": 29.947,
+            "median_gap_sec": 3652.5,
+            "band_share": 0.7783,
+            "iqr_ratio": 0.1772,
             "modal_amount": 0.02
           }
         ],
@@ -53281,11 +53281,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1846283)",
+        "High non-x402 Base activity (nonce 1846305)",
         "Multi-endpoint API consumer (3 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1846283,
+      "non_x402_tx_count": 1846305,
       "payments": 9,
       "usdc_volume": 0.363,
       "median_amount_usdc": 0.05,
@@ -58040,13 +58040,13 @@
         "script": 6.8
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 947268)",
+        "High non-x402 Base activity (nonce 947274)",
         "Task-paced cadence (median gap 320s)",
         "Uniform micropayments (uniformity=1.00, median=$0.0500)",
         "Single-endpoint loop (8 txs to 1 payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 947268,
+      "non_x402_tx_count": 947274,
       "payments": 8,
       "usdc_volume": 0.4,
       "median_amount_usdc": 0.05,
@@ -58075,12 +58075,12 @@
         "script": 3.8
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 2108715)",
+        "High non-x402 Base activity (nonce 2108721)",
         "Uniform micropayments (uniformity=0.86, median=$0.0500)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 2108715,
+      "non_x402_tx_count": 2108721,
       "payments": 8,
       "usdc_volume": 0.32,
       "median_amount_usdc": 0.05,
@@ -59138,11 +59138,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 251,
-            "span_days": 25.811,
+            "payments": 252,
+            "span_days": 25.852,
             "median_gap_sec": 3605.0,
-            "band_share": 0.736,
-            "iqr_ratio": 0.2148,
+            "band_share": 0.7371,
+            "iqr_ratio": 0.2144,
             "modal_amount": 0.02
           }
         ],
@@ -59356,11 +59356,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 265,
-            "span_days": 25.833,
+            "payments": 266,
+            "span_days": 25.875,
             "median_gap_sec": 3605.0,
-            "band_share": 0.7652,
-            "iqr_ratio": 0.1803,
+            "band_share": 0.766,
+            "iqr_ratio": 0.1798,
             "modal_amount": 0.02
           }
         ],
@@ -59538,10 +59538,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 258,
-            "span_days": 11.245,
+            "payments": 259,
+            "span_days": 11.287,
             "median_gap_sec": 3605.0,
-            "band_share": 0.9883,
+            "band_share": 0.9884,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -59600,11 +59600,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 139,
-            "span_days": 7.767,
-            "median_gap_sec": 3780.0,
-            "band_share": 0.8261,
-            "iqr_ratio": 0.1745,
+            "payments": 138,
+            "span_days": 7.724,
+            "median_gap_sec": 3781.0,
+            "band_share": 0.8248,
+            "iqr_ratio": 0.1746,
             "modal_amount": 0.02
           }
         ],
@@ -59861,11 +59861,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 191,
-            "span_days": 13.792,
-            "median_gap_sec": 3868.0,
-            "band_share": 0.8632,
-            "iqr_ratio": 0.1805,
+            "payments": 190,
+            "span_days": 13.749,
+            "median_gap_sec": 3882.0,
+            "band_share": 0.8624,
+            "iqr_ratio": 0.1824,
             "modal_amount": 0.02
           }
         ],
@@ -60112,7 +60112,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 642,
-            "span_days": 29.957,
+            "span_days": 29.956,
             "median_gap_sec": 3658.0,
             "band_share": 0.7988,
             "iqr_ratio": 0.1613,
@@ -60174,7 +60174,7 @@
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 647,
             "span_days": 29.982,
-            "median_gap_sec": 3657.5,
+            "median_gap_sec": 3657.0,
             "band_share": 0.7988,
             "iqr_ratio": 0.1484,
             "modal_amount": 0.01
@@ -60183,9 +60183,9 @@
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 647,
             "span_days": 29.982,
-            "median_gap_sec": 3657.0,
+            "median_gap_sec": 3656.5,
             "band_share": 0.8003,
-            "iqr_ratio": 0.1494,
+            "iqr_ratio": 0.1495,
             "modal_amount": 0.02
           }
         ],
@@ -60362,11 +60362,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 571,
-            "span_days": 27.302,
-            "median_gap_sec": 3608.5,
-            "band_share": 0.7526,
-            "iqr_ratio": 0.1974,
+            "payments": 572,
+            "span_days": 27.343,
+            "median_gap_sec": 3608.0,
+            "band_share": 0.7531,
+            "iqr_ratio": 0.1969,
             "modal_amount": 0.02
           }
         ],
@@ -60423,8 +60423,8 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 647,
-            "span_days": 29.935,
-            "median_gap_sec": 3657.5,
+            "span_days": 29.933,
+            "median_gap_sec": 3656.5,
             "band_share": 0.8065,
             "iqr_ratio": 0.149,
             "modal_amount": 0.01
@@ -60432,10 +60432,10 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 647,
-            "span_days": 29.935,
-            "median_gap_sec": 3657.5,
-            "band_share": 0.8065,
-            "iqr_ratio": 0.1492,
+            "span_days": 29.933,
+            "median_gap_sec": 3656.5,
+            "band_share": 0.805,
+            "iqr_ratio": 0.1493,
             "modal_amount": 0.02
           }
         ],
@@ -60493,7 +60493,7 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 648,
-            "span_days": 29.989,
+            "span_days": 29.988,
             "median_gap_sec": 3658.0,
             "band_share": 0.8022,
             "iqr_ratio": 0.1598,
@@ -60502,8 +60502,8 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 649,
-            "span_days": 29.989,
-            "median_gap_sec": 3657.0,
+            "span_days": 29.988,
+            "median_gap_sec": 3656.5,
             "band_share": 0.804,
             "iqr_ratio": 0.1596,
             "modal_amount": 0.02
@@ -64620,12 +64620,12 @@
         "script": 5.9
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1951580)",
+        "High non-x402 Base activity (nonce 1951587)",
         "Uniform micropayments (uniformity=1.00, median=$0.0500)",
         "Single-endpoint loop (7 txs to 1 payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1951580,
+      "non_x402_tx_count": 1951587,
       "payments": 7,
       "usdc_volume": 0.35,
       "median_amount_usdc": 0.05,
@@ -64732,11 +64732,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 5282195)",
+        "High non-x402 Base activity (nonce 5282206)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 5282195,
+      "non_x402_tx_count": 5282206,
       "payments": 7,
       "usdc_volume": 0.31,
       "median_amount_usdc": 0.05,
@@ -64798,11 +64798,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1950145)",
+        "High non-x402 Base activity (nonce 1950152)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1950145,
+      "non_x402_tx_count": 1950152,
       "payments": 7,
       "usdc_volume": 0.27,
       "median_amount_usdc": 0.05,
@@ -66536,8 +66536,8 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 517,
-            "span_days": 29.98,
-            "median_gap_sec": 3658.0,
+            "span_days": 29.979,
+            "median_gap_sec": 3657.5,
             "band_share": 0.7868,
             "iqr_ratio": 0.1641,
             "modal_amount": 0.02
@@ -66898,11 +66898,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 637,
-            "span_days": 29.977,
+            "payments": 636,
+            "span_days": 29.935,
             "median_gap_sec": 3654.0,
-            "band_share": 0.7987,
-            "iqr_ratio": 0.1541,
+            "band_share": 0.7984,
+            "iqr_ratio": 0.1571,
             "modal_amount": 0.02
           }
         ],
@@ -67018,10 +67018,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 256,
-            "span_days": 11.246,
+            "payments": 257,
+            "span_days": 11.288,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9804,
+            "band_share": 0.9805,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -73696,11 +73696,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 534,
-            "span_days": 29.993,
+            "payments": 533,
+            "span_days": 29.951,
             "median_gap_sec": 3606.0,
-            "band_share": 0.8349,
-            "iqr_ratio": 0.0677,
+            "band_share": 0.8346,
+            "iqr_ratio": 0.0678,
             "modal_amount": 0.02
           }
         ],
@@ -74170,20 +74170,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 649,
-            "span_days": 29.994,
-            "median_gap_sec": 3654.5,
-            "band_share": 0.7948,
-            "iqr_ratio": 0.1587,
+            "payments": 648,
+            "span_days": 29.951,
+            "median_gap_sec": 3654.0,
+            "band_share": 0.7944,
+            "iqr_ratio": 0.1593,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 650,
-            "span_days": 29.994,
-            "median_gap_sec": 3655.0,
-            "band_share": 0.7997,
-            "iqr_ratio": 0.1584,
+            "payments": 649,
+            "span_days": 29.951,
+            "median_gap_sec": 3654.5,
+            "band_share": 0.7994,
+            "iqr_ratio": 0.159,
             "modal_amount": 0.02
           }
         ],
@@ -74340,11 +74340,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 514,
-            "span_days": 29.995,
+            "payments": 513,
+            "span_days": 29.953,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7934,
-            "iqr_ratio": 0.1492,
+            "band_share": 0.793,
+            "iqr_ratio": 0.1494,
             "modal_amount": 0.02
           }
         ],
@@ -74440,10 +74440,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 264,
-            "span_days": 29.821,
-            "median_gap_sec": 3732.0,
-            "band_share": 0.7681,
+            "payments": 265,
+            "span_days": 29.862,
+            "median_gap_sec": 3731.0,
+            "band_share": 0.7689,
             "iqr_ratio": 0.2078,
             "modal_amount": 0.02
           }
@@ -74606,11 +74606,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 541,
-            "span_days": 27.298,
-            "median_gap_sec": 3661.5,
-            "band_share": 0.7556,
-            "iqr_ratio": 0.2121,
+            "payments": 542,
+            "span_days": 27.34,
+            "median_gap_sec": 3661.0,
+            "band_share": 0.756,
+            "iqr_ratio": 0.212,
             "modal_amount": 0.02
           }
         ],
@@ -78795,12 +78795,12 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1860030)",
+        "High non-x402 Base activity (nonce 1860040)",
         "Varied payment amounts (uniformity=0.50)",
         "Multi-endpoint API consumer (3 unique payTo)"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1860030,
+      "non_x402_tx_count": 1860040,
       "payments": 5,
       "usdc_volume": 0.36,
       "median_amount_usdc": 0.05,
@@ -81016,10 +81016,10 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 119,
-            "span_days": 5.363,
+            "payments": 120,
+            "span_days": 5.405,
             "median_gap_sec": 3604.0,
-            "band_share": 0.9831,
+            "band_share": 0.9832,
             "iqr_ratio": 0.0003,
             "modal_amount": 0.02
           }
@@ -81565,11 +81565,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 600,
-            "span_days": 27.982,
+            "payments": 601,
+            "span_days": 28.024,
             "median_gap_sec": 3608.0,
-            "band_share": 0.7629,
-            "iqr_ratio": 0.1813,
+            "band_share": 0.7633,
+            "iqr_ratio": 0.181,
             "modal_amount": 0.02
           }
         ],
@@ -88613,11 +88613,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 142,
-            "span_days": 7.505,
-            "median_gap_sec": 3731.0,
-            "band_share": 0.8156,
-            "iqr_ratio": 0.1442,
+            "payments": 141,
+            "span_days": 7.463,
+            "median_gap_sec": 3732.0,
+            "band_share": 0.8143,
+            "iqr_ratio": 0.148,
             "modal_amount": 0.02
           }
         ],
@@ -88805,20 +88805,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 241,
-            "span_days": 29.196,
-            "median_gap_sec": 3847.0,
-            "band_share": 0.8333,
-            "iqr_ratio": 0.1611,
+            "payments": 240,
+            "span_days": 29.154,
+            "median_gap_sec": 3848.0,
+            "band_share": 0.8368,
+            "iqr_ratio": 0.1631,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 239,
-            "span_days": 29.196,
-            "median_gap_sec": 3840.5,
-            "band_share": 0.8319,
-            "iqr_ratio": 0.154,
+            "payments": 238,
+            "span_days": 29.154,
+            "median_gap_sec": 3847.0,
+            "band_share": 0.8397,
+            "iqr_ratio": 0.1567,
             "modal_amount": 0.02
           }
         ],
@@ -88876,20 +88876,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 678,
-            "span_days": 29.97,
+            "payments": 677,
+            "span_days": 29.928,
             "median_gap_sec": 3611.0,
-            "band_share": 0.7533,
-            "iqr_ratio": 0.1476,
+            "band_share": 0.753,
+            "iqr_ratio": 0.1477,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 649,
-            "span_days": 29.97,
-            "median_gap_sec": 3656.5,
-            "band_share": 0.7994,
-            "iqr_ratio": 0.1596,
+            "payments": 648,
+            "span_days": 29.928,
+            "median_gap_sec": 3656.0,
+            "band_share": 0.7991,
+            "iqr_ratio": 0.1599,
             "modal_amount": 0.02
           }
         ],
@@ -88947,11 +88947,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 649,
-            "span_days": 29.978,
-            "median_gap_sec": 3657.5,
-            "band_share": 0.8025,
-            "iqr_ratio": 0.1511,
+            "payments": 648,
+            "span_days": 29.936,
+            "median_gap_sec": 3657.0,
+            "band_share": 0.8022,
+            "iqr_ratio": 0.1514,
             "modal_amount": 0.02
           }
         ],
@@ -89009,20 +89009,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 79,
-            "span_days": 3.277,
+            "payments": 78,
+            "span_days": 3.235,
             "median_gap_sec": 3662.0,
-            "band_share": 0.8846,
+            "band_share": 0.8831,
             "iqr_ratio": 0.0169,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 76,
-            "span_days": 3.277,
-            "median_gap_sec": 3663.0,
-            "band_share": 0.92,
-            "iqr_ratio": 0.0192,
+            "payments": 75,
+            "span_days": 3.235,
+            "median_gap_sec": 3665.5,
+            "band_share": 0.9189,
+            "iqr_ratio": 0.0202,
             "modal_amount": 0.02
           }
         ],
@@ -89080,19 +89080,19 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 299,
-            "span_days": 16.264,
+            "payments": 300,
+            "span_days": 16.306,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8758,
-            "iqr_ratio": 0.0008,
+            "band_share": 0.8763,
+            "iqr_ratio": 0.0007,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 300,
-            "span_days": 16.264,
+            "payments": 301,
+            "span_days": 16.306,
             "median_gap_sec": 3605.0,
-            "band_share": 0.8796,
+            "band_share": 0.88,
             "iqr_ratio": 0.0008,
             "modal_amount": 0.02
           }
@@ -89348,19 +89348,19 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 429,
-            "span_days": 29.525,
-            "median_gap_sec": 3734.0,
-            "band_share": 0.7547,
+            "payments": 430,
+            "span_days": 29.567,
+            "median_gap_sec": 3729.0,
+            "band_share": 0.7552,
             "iqr_ratio": 0.225,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 429,
-            "span_days": 29.525,
-            "median_gap_sec": 3733.0,
-            "band_share": 0.7547,
+            "payments": 430,
+            "span_days": 29.567,
+            "median_gap_sec": 3729.0,
+            "band_share": 0.7552,
             "iqr_ratio": 0.225,
             "modal_amount": 0.02
           }
@@ -89420,19 +89420,19 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 535,
-            "span_days": 29.978,
-            "median_gap_sec": 3611.0,
-            "band_share": 0.7715,
-            "iqr_ratio": 0.1514,
+            "span_days": 29.977,
+            "median_gap_sec": 3610.0,
+            "band_share": 0.7697,
+            "iqr_ratio": 0.1515,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 535,
-            "span_days": 29.978,
-            "median_gap_sec": 3611.5,
+            "span_days": 29.977,
+            "median_gap_sec": 3610.0,
             "band_share": 0.7697,
-            "iqr_ratio": 0.1499,
+            "iqr_ratio": 0.15,
             "modal_amount": 0.02
           }
         ],
@@ -89640,11 +89640,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 292,
-            "span_days": 27.168,
-            "median_gap_sec": 3777.0,
-            "band_share": 0.8213,
-            "iqr_ratio": 0.1541,
+            "payments": 291,
+            "span_days": 27.126,
+            "median_gap_sec": 3777.5,
+            "band_share": 0.8207,
+            "iqr_ratio": 0.1543,
             "modal_amount": 0.02
           }
         ],
@@ -89896,11 +89896,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 190,
-            "span_days": 13.789,
-            "median_gap_sec": 3840.0,
-            "band_share": 0.8519,
-            "iqr_ratio": 0.1669,
+            "payments": 189,
+            "span_days": 13.747,
+            "median_gap_sec": 3841.0,
+            "band_share": 0.8511,
+            "iqr_ratio": 0.1672,
             "modal_amount": 0.02
           }
         ],
@@ -90101,7 +90101,7 @@
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
             "payments": 648,
-            "span_days": 29.96,
+            "span_days": 29.959,
             "median_gap_sec": 3658.0,
             "band_share": 0.7975,
             "iqr_ratio": 0.1613,
@@ -90110,7 +90110,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 649,
-            "span_days": 29.96,
+            "span_days": 29.959,
             "median_gap_sec": 3658.0,
             "band_share": 0.7994,
             "iqr_ratio": 0.1606,
@@ -108890,20 +108890,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 100,
-            "span_days": 4.391,
-            "median_gap_sec": 3681.0,
-            "band_share": 0.8586,
-            "iqr_ratio": 0.0329,
+            "payments": 99,
+            "span_days": 4.348,
+            "median_gap_sec": 3690.0,
+            "band_share": 0.8571,
+            "iqr_ratio": 0.0335,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 96,
-            "span_days": 4.196,
+            "payments": 95,
+            "span_days": 4.153,
             "median_gap_sec": 3701.0,
-            "band_share": 0.8947,
-            "iqr_ratio": 0.0327,
+            "band_share": 0.8936,
+            "iqr_ratio": 0.0336,
             "modal_amount": 0.02
           }
         ],
@@ -108950,7 +108950,7 @@
           "funder": "0x23d137182e9debfe42ceed9f07f2fa7d8460d224",
           "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
           "amount_usdc": 0.02,
-          "median_gap_sec": 3658.0,
+          "median_gap_sec": 3657.5,
           "wallets": 326
         },
         "cadence_pairs": [
@@ -109094,11 +109094,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 645,
-            "span_days": 29.959,
-            "median_gap_sec": 3654.5,
-            "band_share": 0.8028,
-            "iqr_ratio": 0.1604,
+            "payments": 644,
+            "span_days": 29.917,
+            "median_gap_sec": 3654.0,
+            "band_share": 0.8025,
+            "iqr_ratio": 0.1605,
             "modal_amount": 0.02
           }
         ],
@@ -109247,20 +109247,20 @@
         "cadence_pairs": [
           {
             "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
-            "payments": 75,
-            "span_days": 3.279,
+            "payments": 74,
+            "span_days": 3.237,
             "median_gap_sec": 3668.0,
-            "band_share": 0.9054,
-            "iqr_ratio": 0.0288,
+            "band_share": 0.9041,
+            "iqr_ratio": 0.0289,
             "modal_amount": 0.01
           },
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 75,
-            "span_days": 3.279,
+            "payments": 74,
+            "span_days": 3.237,
             "median_gap_sec": 3668.0,
-            "band_share": 0.9054,
-            "iqr_ratio": 0.029,
+            "band_share": 0.9041,
+            "iqr_ratio": 0.0292,
             "modal_amount": 0.02
           }
         ],
@@ -109648,11 +109648,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 162,
-            "span_days": 13.861,
-            "median_gap_sec": 3777.0,
-            "band_share": 0.8571,
-            "iqr_ratio": 0.1364,
+            "payments": 161,
+            "span_days": 13.819,
+            "median_gap_sec": 3778.5,
+            "band_share": 0.8562,
+            "iqr_ratio": 0.1377,
             "modal_amount": 0.02
           }
         ],
@@ -150349,7 +150349,7 @@
           "funder": "0x3dd6f35c88f3ae22feccbde524caf9874aab1af7",
           "seller": "0x7284d41b5b852f2bd4c99bdf95043d84452d299c",
           "amount_usdc": 0.01,
-          "median_gap_sec": 3657.5,
+          "median_gap_sec": 3657.0,
           "wallets": 86
         },
         "cadence_pairs": [

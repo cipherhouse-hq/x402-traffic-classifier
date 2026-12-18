@@ -1,11 +1,11 @@
 {
   "meta": {
     "brand": "CipherHouse",
-    "generated_at": "2026-12-17T23:31:53+00:00",
+    "generated_at": "2026-12-18T00:18:36+00:00",
     "network": "Base Mainnet",
     "chain_id": 8453,
     "usdc_contract": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-    "latest_block": 71786685,
+    "latest_block": 71800975,
     "observed_block_time_sec": 0.2,
     "timestamp_source": "block_header",
     "window_days": 30,
@@ -17,7 +17,7 @@
     "total_seconds_sampled": 30000,
     "total_blocks_scanned": 150060,
     "window_start_block": 58848125,
-    "window_total_blocks": 12938561,
+    "window_total_blocks": 12952851,
     "coverage_pct": 1.16,
     "sample_covered_utc_hours": 8,
     "hour_spread_threshold": 5,
@@ -2116,11 +2116,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 193,
-            "span_days": 16.258,
-            "median_gap_sec": 3867.0,
-            "band_share": 0.7552,
-            "iqr_ratio": 0.2473,
+            "payments": 192,
+            "span_days": 16.215,
+            "median_gap_sec": 3884.0,
+            "band_share": 0.7539,
+            "iqr_ratio": 0.2465,
             "modal_amount": 0.02
           }
         ],
@@ -2706,7 +2706,7 @@
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
             "payments": 505,
-            "span_days": 29.966,
+            "span_days": 29.965,
             "median_gap_sec": 3659.0,
             "band_share": 0.8016,
             "iqr_ratio": 0.1475,
@@ -2882,11 +2882,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 587,
-            "span_days": 29.937,
+            "payments": 588,
+            "span_days": 29.979,
             "median_gap_sec": 3659.0,
-            "band_share": 0.8089,
-            "iqr_ratio": 0.1478,
+            "band_share": 0.8092,
+            "iqr_ratio": 0.1474,
             "modal_amount": 0.02
           }
         ],
@@ -2944,11 +2944,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 465,
-            "span_days": 29.931,
+            "payments": 466,
+            "span_days": 29.973,
             "median_gap_sec": 3660.0,
-            "band_share": 0.8254,
-            "iqr_ratio": 0.1468,
+            "band_share": 0.8258,
+            "iqr_ratio": 0.1467,
             "modal_amount": 0.02
           }
         ],
@@ -3706,11 +3706,11 @@
         "cadence_pairs": [
           {
             "seller": "0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d",
-            "payments": 544,
-            "span_days": 29.931,
+            "payments": 545,
+            "span_days": 29.973,
             "median_gap_sec": 3660.0,
-            "band_share": 0.7993,
-            "iqr_ratio": 0.1638,
+            "band_share": 0.7996,
+            "iqr_ratio": 0.1635,
             "modal_amount": 0.02
           }
         ],
@@ -5015,11 +5015,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 5282195)",
+        "High non-x402 Base activity (nonce 5282206)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 5282195,
+      "non_x402_tx_count": 5282206,
       "payments": 7,
       "usdc_volume": 0.31,
       "median_amount_usdc": 0.05,
@@ -5048,11 +5048,11 @@
         "script": 1.6
       },
       "reasons": [
-        "High non-x402 Base activity (nonce 1950145)",
+        "High non-x402 Base activity (nonce 1950152)",
         "Pays across 2 distinct endpoints"
       ],
       "wallet_type": "eoa",
-      "non_x402_tx_count": 1950145,
+      "non_x402_tx_count": 1950152,
       "payments": 7,
       "usdc_volume": 0.27,
       "median_amount_usdc": 0.05,
