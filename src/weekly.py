@@ -42,6 +42,7 @@ from src.log_parser import (
 
 CANONICAL_ORIGIN = "https://x402.ratingplay.cc"
 SECONDS_PER_WEEK = 7 * 86400
+WINDOWS_PER_WEEK = 14  # 7 days x 2 stratified windows per day (the daily run default)
 STANDING_CAVEAT = "Estimates from published heuristics, not identities."
 
 ALL_CLASSES = ("script", "agent", "operator_test", "human", "insufficient_data")
@@ -117,20 +118,17 @@ def fmt_usd(val: Any) -> str:
     return f"${v:.4f}"
 
 
-def is_week_frozen(week_dir: Path, week_key: str, reference_ts: int) -> bool:
-    """Return True if a completed past week already has a frozen data.json on disk."""
+def is_week_frozen(week_dir: Path) -> bool:
+    """Return True only if data.json on disk is marked complete (week ended and all windows in)."""
     data_path = week_dir / "data.json"
     if not data_path.exists():
         return False
     try:
         existing = json.loads(data_path.read_text(encoding="utf-8"))
         win = existing.get("window") or {}
-        if win.get("is_complete") is True:
-            return True
+        return win.get("is_complete") is True
     except (OSError, json.JSONDecodeError):
         return False
-    _, week_end_ts, _, _ = iso_week_bounds_utc(week_key)
-    return int(reference_ts) > week_end_ts
 
 
 def _atomic_write_text(path: Path, content: str) -> None:
@@ -283,10 +281,10 @@ def build_weekly_payload(
     week_block_share_label = f"{week_block_share_pct:.2f}% of all blocks in the week"
     coverage_pct = week_block_share_pct
 
-    # Check whether the week has already ended as of meta.generated_at (or now)
+    # Complete only if the week has ended as of meta.generated_at (or now) and all its windows are in
     gen_iso = str(meta.get("generated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds"))
     gen_ts = int(datetime.fromisoformat(gen_iso.replace("Z", "+00:00")).timestamp())
-    is_complete = gen_ts > week_end_ts
+    is_complete = gen_ts > week_end_ts and len(ordered_windows) >= WINDOWS_PER_WEEK
 
     # Daily breakdown (all 7 days Mon..Sun)
     daily_map: dict[str, dict[str, Any]] = {}
@@ -879,6 +877,8 @@ def render_weekly_page_html(
         )
     win_rows_html = "\n".join(win_rows_parts)
 
+    # Weeks built before method 2.1.0 counted EIP-3009 only and keep that wording.
+    scope_word = "x402" if settlement_scope_label(heuristic_version).endswith("upto") else "EIP-3009"
     status_note = "Frozen completed week" if win["is_complete"] else "Open week (updates daily)"
 
     rules_note_html = (
@@ -982,7 +982,7 @@ def render_weekly_page_html(
       <div class="section-head">
         <div>
           <h2>Daily settlements by payer class</h2>
-          <p class="section-sub">Base mainnet x402 USDC settlements across the {int(win["windows_sampled"])} sampled 500-second windows in week {html.escape(week_key)}.</p>
+          <p class="section-sub">Base mainnet {scope_word} USDC settlements across the {int(win["windows_sampled"])} sampled 500-second windows in week {html.escape(week_key)}.</p>
         </div>
         <a class="section-link" href="/weekly/{html.escape(week_key)}/chart.png" target="_blank" rel="noopener">Open PNG (1200&times;675) &rarr;</a>
       </div>
@@ -1368,13 +1368,13 @@ def generate_weekly_assets(
 ) -> dict[str, Any]:
     """Write /weekly/<yyyy-ww>/{data.json,chart.png,index.html} and /weekly/index.html.
 
-    Frozen completed weeks already on disk are preserved unless force=True.
+    Frozen completed weeks already on disk are preserved unless force=True. Open weeks on disk are
+    updated by later runs until complete, but never replaced by a payload with fewer windows.
     """
     weekly_root = public_dir / "weekly"
     weekly_root.mkdir(parents=True, exist_ok=True)
 
     generated_at = str(weekly_source.get("generated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds"))
-    ref_ts = int(datetime.fromisoformat(generated_at.replace("Z", "+00:00")).timestamp())
 
     existing_payloads = _scan_existing_weeks(weekly_root)
     candidate_weeks: dict[str, dict[str, Any]] = weekly_source.get("weeks") or {}
@@ -1382,14 +1382,9 @@ def generate_weekly_assets(
     if target_weeks is not None:
         selected_keys = [wk for wk in target_weeks if wk in candidate_weeks]
     else:
-        # By default, only materialize the latest ISO week with data (and update open weeks).
-        # If no weeks exist on disk yet, materialize the latest week with data.
-        ordered_candidates = sorted(candidate_weeks.keys())
-        if not ordered_candidates:
-            selected_keys = []
-        else:
-            latest_wk = ordered_candidates[-1]
-            selected_keys = [latest_wk]
+        # By default, materialize the latest ISO week with data and update open weeks on disk.
+        latest = sorted(candidate_weeks)[-1:]
+        selected_keys = sorted(set(latest) | (set(existing_payloads) & set(candidate_weeks)))
 
     written_weeks: list[str] = []
     skipped_frozen: list[str] = []
@@ -1397,10 +1392,14 @@ def generate_weekly_assets(
 
     for wk in selected_keys:
         wk_dir = weekly_root / wk
-        if not force and is_week_frozen(wk_dir, wk, ref_ts):
+        if not force and is_week_frozen(wk_dir):
             skipped_frozen.append(wk)
             continue
         payload = candidate_weeks[wk]
+        old = existing_payloads.get(wk)
+        # An open week that starts to leave the rolling sample keeps its fuller figures.
+        if not force and old and payload["window"]["windows_sampled"] < old["window"]["windows_sampled"]:
+            continue
         merged_payloads[wk] = payload
         written_weeks.append(wk)
 

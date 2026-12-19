@@ -43,6 +43,93 @@ def recompute_three_metrics(data: dict) -> dict[str, tuple[float, float, float]]
     }
 
 
+def full_week(week: str, count: int = 14) -> list[dict]:
+    start_ts = iso_week_bounds_utc(week)[0]
+    out = []
+    for i in range(count):
+        ts = start_ts + i * 43200 + 3600
+        block = 1000 + i * 10000
+        out.append(
+            {
+                "start_block": block,
+                "end_block": block + 2499,
+                "blocks": 2500,
+                "start_ts": ts,
+                "end_ts": ts + 500,
+                "seconds": 500,
+                "start_utc": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(),
+                "end_utc": datetime.fromtimestamp(ts + 500, tz=timezone.utc).isoformat(),
+            }
+        )
+    return out
+
+
+class TestWeekFreeze(unittest.TestCase):
+    def run_daily(self, pub: Path, generated_at: str, weeks: dict[str, int], tag: str = "") -> dict:
+        """One daily run: weeks maps ISO week -> number of windows in the rolling sample."""
+        meta = {"generated_at": generated_at}
+        payloads = {}
+        for week, count in weeks.items():
+            windows = full_week(week, count)
+            settlement = Settlement("0x1", 1001, windows[0]["start_ts"] + 1, "0xp1", "0xs1", 0.1, "Coinbase CDP", "0xfac", "transferWithAuthorization")
+            payloads[week] = build_weekly_payload(week, windows, [settlement], {"0xp1": "script"}, {}, meta)
+            payloads[week]["finding"] = tag
+        return generate_weekly_assets({"generated_at": generated_at, "weeks": payloads}, pub)
+
+    def saved(self, pub: Path, week: str) -> dict:
+        return json.loads((pub / "weekly" / week / "data.json").read_text(encoding="utf-8"))
+
+    def test_last_run_before_week_end_then_next_run_completes_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pub = Path(tmp)
+            self.run_daily(pub, "2026-12-20T22:47:00+00:00", {"2026-51": 14})
+            self.assertFalse(self.saved(pub, "2026-51")["window"]["is_complete"])  # week not over yet
+            res = self.run_daily(pub, "2026-12-21T22:47:00+00:00", {"2026-51": 14, "2026-52": 2})
+            self.assertEqual(res["written"], ["2026-51", "2026-52"])
+            self.assertTrue(self.saved(pub, "2026-51")["window"]["is_complete"])
+
+    def test_missed_run_on_closing_day(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pub = Path(tmp)
+            self.run_daily(pub, "2026-12-13T08:08:00+00:00", {"2026-50": 13})
+            self.run_daily(pub, "2026-12-16T09:00:00+00:00", {"2026-50": 14, "2026-51": 5})
+            window = self.saved(pub, "2026-50")["window"]
+            self.assertEqual((window["windows_sampled"], window["is_complete"]), (14, True))
+
+    def test_incomplete_week_never_freezes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pub = Path(tmp)
+            self.run_daily(pub, "2026-12-14T22:47:00+00:00", {"2026-50": 13})
+            res = self.run_daily(pub, "2027-01-08T22:47:00+00:00", {"2026-50": 13}, tag="later")
+            self.assertEqual(res["skipped_frozen"], [])
+            self.assertFalse(self.saved(pub, "2026-50")["window"]["is_complete"])
+            # Once the week starts leaving the rolling sample, the fuller figures are kept.
+            res = self.run_daily(pub, "2027-01-09T22:47:00+00:00", {"2026-50": 9})
+            self.assertEqual(res["written"], [])
+            self.assertEqual(self.saved(pub, "2026-50")["window"]["windows_sampled"], 13)
+
+    def test_frozen_week_is_not_recomputed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pub = Path(tmp)
+            self.run_daily(pub, "2026-12-14T22:47:00+00:00", {"2026-50": 14}, tag="first")
+            res = self.run_daily(pub, "2026-12-15T22:47:00+00:00", {"2026-50": 14, "2026-51": 3}, tag="second")
+            self.assertEqual(res["skipped_frozen"], ["2026-50"])
+            self.assertEqual(self.saved(pub, "2026-50")["finding"], "first")
+
+
+    def test_section_wording_follows_the_method_version_of_the_week(self) -> None:
+        for version, word in (("2.0.0", "EIP-3009"), ("2.1.0", "x402")):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                pub = Path(tmp)
+                meta = {"generated_at": "2026-12-14T22:47:00+00:00", "heuristic_version": version}
+                windows = full_week("2026-50")
+                settlement = Settlement("0x1", 1001, windows[0]["start_ts"] + 1, "0xp1", "0xs1", 0.1, "Coinbase CDP", "0xfac", "transferWithAuthorization")
+                payload = build_weekly_payload("2026-50", windows, [settlement], {}, {}, meta)
+                generate_weekly_assets({"generated_at": meta["generated_at"], "weeks": {"2026-50": payload}}, pub)
+                page = (pub / "weekly" / "2026-50" / "index.html").read_text(encoding="utf-8")
+                self.assertIn(f"Base mainnet {word} USDC settlements across the 14 sampled", page)
+
+
 class TestWeeklyGenerator(unittest.TestCase):
     def test_iso_week_helpers(self) -> None:
         self.assertEqual(iso_week_key(datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc)), "2026-49")
@@ -88,6 +175,8 @@ class TestWeeklyGenerator(unittest.TestCase):
 
         payload = build_weekly_payload("2026-49", windows, settlements, class_by_payer, {}, meta)
         self.assertEqual(len(payload["metrics"]), 3)
+        self.assertFalse(payload["window"]["is_complete"])  # ended, but only 2 of 14 windows
+        payload = build_weekly_payload("2026-49", full_week("2026-49"), settlements, class_by_payer, {}, meta)
         self.assertTrue(payload["window"]["is_complete"])
 
         recomputed = recompute_three_metrics(payload)
