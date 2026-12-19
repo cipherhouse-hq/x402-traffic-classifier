@@ -117,6 +117,19 @@ class TestWeekFreeze(unittest.TestCase):
             self.assertEqual(self.saved(pub, "2026-50")["finding"], "first")
 
 
+    def test_section_wording_follows_the_method_version_of_the_week(self) -> None:
+        for version, word in (("2.0.0", "EIP-3009"), ("2.1.0", "x402")):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                pub = Path(tmp)
+                meta = {"generated_at": "2026-12-14T22:47:00+00:00", "heuristic_version": version}
+                windows = full_week("2026-50")
+                settlement = Settlement("0x1", 1001, windows[0]["start_ts"] + 1, "0xp1", "0xs1", 0.1, "Coinbase CDP", "0xfac", "transferWithAuthorization")
+                payload = build_weekly_payload("2026-50", windows, [settlement], {}, {}, meta)
+                generate_weekly_assets({"generated_at": meta["generated_at"], "weeks": {"2026-50": payload}}, pub)
+                page = (pub / "weekly" / "2026-50" / "index.html").read_text(encoding="utf-8")
+                self.assertIn(f"Base mainnet {word} USDC settlements across the 14 sampled", page)
+
+
 class TestWeeklyGenerator(unittest.TestCase):
     def test_iso_week_helpers(self) -> None:
         self.assertEqual(iso_week_key(datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc)), "2026-49")

@@ -877,6 +877,8 @@ def render_weekly_page_html(
         )
     win_rows_html = "\n".join(win_rows_parts)
 
+    # Weeks built before method 2.1.0 counted EIP-3009 only and keep that wording.
+    scope_word = "x402" if settlement_scope_label(heuristic_version).endswith("upto") else "EIP-3009"
     status_note = "Frozen completed week" if win["is_complete"] else "Open week (updates daily)"
 
     rules_note_html = (
@@ -980,7 +982,7 @@ def render_weekly_page_html(
       <div class="section-head">
         <div>
           <h2>Daily settlements by payer class</h2>
-          <p class="section-sub">Base mainnet x402 USDC settlements across the {int(win["windows_sampled"])} sampled 500-second windows in week {html.escape(week_key)}.</p>
+          <p class="section-sub">Base mainnet {scope_word} USDC settlements across the {int(win["windows_sampled"])} sampled 500-second windows in week {html.escape(week_key)}.</p>
         </div>
         <a class="section-link" href="/weekly/{html.escape(week_key)}/chart.png" target="_blank" rel="noopener">Open PNG (1200&times;675) &rarr;</a>
       </div>
