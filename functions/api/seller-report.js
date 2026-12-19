@@ -8,21 +8,26 @@ import { validReport, offer, preview } from "../../src/report-offer.mjs";
 import { closedBody, digest, sales, simulate, terms, previewToken } from "../../src/report-payment.mjs";
 import { track } from "../../src/report-metrics.mjs";
 
+const closedReply = () => Response.json(closedBody(), { status: 503, headers: { "Cache-Control": "no-store" } });
+
+// Directories probe this older address with GET. The middleware turns the 404 into its JSON answer.
+export function onRequestGet() {
+  return sales.closed ? closedReply() : new Response("", { status: 404 });
+}
+
 export async function onRequestPost(ctx) {
   const url = new URL(ctx.request.url);
   const address = url.searchParams.get("address");
   const event = url.searchParams.get("event");
   const headers = {"Cache-Control":"no-store", "Content-Type":"text/html; charset=utf-8"};
   const reply = (body, status = 200) => new Response(body, {headers, status});
+  // Closed: anything but the page's own offer, view and status calls gets the closed answer, address or not.
+  if (sales.closed && !["offer", "view", "status"].includes(event)) return closedReply();
   const db = ctx.env.REPORT_CLAIMS;
   const live = isProdHost(url) && !!db;
   const mock = preview(url) && !db;
   if ((!mock && !live) || !/^0x[a-f0-9]{40}$/.test(address)) return reply("", 404);
   if (sales.closed) {
-    if (event === "start" || event === "simulate") {
-      headers["Content-Type"] = "application/json; charset=utf-8";
-      return reply(JSON.stringify(closedBody()), 503);
-    }
     // An empty offer: no scan is run for a report that cannot be bought, and the page shows no pay step.
     if (event === "offer") return reply("");
   }

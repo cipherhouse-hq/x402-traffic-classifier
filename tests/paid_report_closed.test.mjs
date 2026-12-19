@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { onRequest as agentRoute } from "../functions/api/x402/seller-report.js";
-import { onRequestPost as webRoute } from "../functions/api/seller-report.js";
+import { onRequestGet as webProbe, onRequestPost as webRoute } from "../functions/api/seller-report.js";
 import { onRequest as mcp } from "../functions/mcp.js";
 import { onRequestGet as wellKnown } from "../functions/.well-known/x402.js";
 import { onRequestGet as wellKnownJson } from "../functions/.well-known/x402.json.js";
@@ -90,6 +90,14 @@ test("web route: start is refused, the offer is empty and runs no scan", async t
   }
   assert.equal(offer(report), "");
   assert.equal(offer(report, "failed"), "");
+  assert.deepEqual(calls, []);
+});
+
+test("older address: a directory probe by GET or a bare POST gets the closed answer", async t => {
+  const calls = noNetwork(t);
+  await assertRefused(await webProbe());
+  for (const q of ["", "?address=" + addr, "?address=bad&event=start"])
+    await assertRefused(await webRoute({ env: await env(), waitUntil() {}, request: new Request(HOSTS[0] + "/api/seller-report" + q, { method: "POST" }) }));
   assert.deepEqual(calls, []);
 });
 
