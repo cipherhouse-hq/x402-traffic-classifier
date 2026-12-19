@@ -4,6 +4,8 @@ import { pollOffer, formatSummaryStatusLine } from "./seller-step-progress.js?li
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 const summaryStatus = document.getElementById("reportStatusLine");
+// New paid reports are closed (same switch as src/report-payment.mjs). A payment already made here still finishes.
+export const paidStep = { closed: true };
 let current;
 // Scans already counted as not eligible: looking the same result up again adds nothing.
 const counted = new Set();
@@ -92,6 +94,15 @@ export async function updateOffer(address, scan, error) {
     }
     step.hidden = false;
   }
+  const live = location.hostname === "x402.ratingplay.cc" || location.hostname === "cipherhouse-x402-classifier.pages.dev";
+  const storage = "seller-payment:"+address;
+  let unfinished = null;
+  try { if (live) unfinished = localStorage.getItem(storage); } catch { /* Storage is unavailable. */ }
+  if (paidStep.closed && !unfinished) return;
+  if (paidStep.closed) step.hidden = false;
+  else if (!await offerReady()) return;
+
+  async function offerReady() {
   const outcome = await pollOffer({
     post: (extra) => post("offer", extra),
     signal,
@@ -111,7 +122,7 @@ export async function updateOffer(address, scan, error) {
       }
     },
   });
-  if (signal.aborted || outcome.status !== "ready" || !step.querySelector("button")) return;
+  if (signal.aborted || outcome.status !== "ready" || !step.querySelector("button")) return false;
   const observer = new IntersectionObserver(entries => {
     if (entries.some(e => e.isIntersecting)) {
       observer.disconnect();
@@ -120,8 +131,10 @@ export async function updateOffer(address, scan, error) {
   });
   observer.observe(step);
   signal.addEventListener("abort", () => observer.disconnect());
-  if (location.hostname === "x402.ratingplay.cc" || location.hostname === "cipherhouse-x402-classifier.pages.dev") {
-    const storage = "seller-payment:"+address;
+  return true;
+  }
+
+  if (live) {
     const retry = () => {
       if (!signal.aborted) step.innerHTML = "<p>Payment confirmation is pending. Check your wallet before paying again.</p><button>Check payment</button>";
     };

@@ -1,5 +1,5 @@
 // OpenAPI discovery document for x402scan and agents (GET /openapi.json).
-import { terms } from "./report-payment.mjs";
+import { sales, terms } from "./report-payment.mjs";
 import { OUTPUT_SCHEMA, ASSET_CHECKSUM, PAY_TO_CHECKSUM, X402_SELLER_REPORT_PATH, FREE_SCAN_PATH, SCAN_NOTE, MCP_PATH, mcpDiscovery }
   from "./x402-seller-report.mjs";
 
@@ -28,7 +28,19 @@ const reportSchema = {
   required: ["pay_to", "from", "to", "first", "last", "payments", "payers", "payer_counts", "daily", "funding"],
 };
 
+// While paid reports are closed: only the free MCP lookup, no price and no paid path.
 export function openApiDocument(origin) {
+  const doc = fullDocument(origin);
+  if (!sales.closed) return doc;
+  delete doc.paths[X402_SELLER_REPORT_PATH];
+  delete doc.paths[FREE_SCAN_PATH];
+  doc.info = { title: "CipherHouse x402 seller lookup", version: doc.info.version,
+    description: "Free lookup of a Base x402 seller in our daily 30-day sample, over MCP.", contact: doc.info.contact };
+  doc.paths[MCP_PATH].post.description = "Tool: lookup_seller (free). initialize, tools/list and ping are free.";
+  return doc;
+}
+
+function fullDocument(origin) {
   return {
     openapi: "3.1.0",
     info: {

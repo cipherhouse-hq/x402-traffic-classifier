@@ -2,7 +2,7 @@ import { reportStore } from "../../../src/stores.mjs";
 import { scanRpc } from "../../../src/scan-rpc.mjs";
 import { isProdHost } from "../../_middleware.js";
 import { decodePayment, decodePaymentV1, openOrder, finishOrder } from "../../../src/report-settlement.mjs";
-import { digest, terms } from "../../../src/report-payment.mjs";
+import { closedBody, digest, sales, terms } from "../../../src/report-payment.mjs";
 import { scanKey } from "../../../src/report-scan.mjs";
 import { validReport } from "../../../src/report-offer.mjs";
 import {
@@ -50,6 +50,9 @@ export async function onRequest(ctx) {
   const signature = request.headers.get("PAYMENT-SIGNATURE");
   const legacy = request.headers.get("X-PAYMENT");
   const recoveryKey = request.headers.get("X-Report-Recovery");
+
+  // Closed: no price challenge and no facilitator call. Only a recovery key for an existing order goes on.
+  if (sales.closed && (signature || legacy || !recoveryKey)) return json(closedBody(), 503);
 
   // Unpaid probes always get the challenge, so directories can index the route.
   if (!signature && !legacy && !recoveryKey) return paymentRequired(url, validAddress ? address : null);
@@ -99,7 +102,7 @@ export async function onRequest(ctx) {
     if (!/^[0-9a-f-]{36}$/.test(key)) return json({ error: "invalid_recovery_key" }, 400);
     const order = await db.prepare("SELECT 1 FROM report_orders WHERE recovery=? AND report_id=?")
       .bind(await digest(key), reportId).first();
-    if (!order) return paymentRequired(url, address);
+    if (!order) return sales.closed ? json(closedBody(), 503) : paymentRequired(url, address);
   }
 
   const recovery = await digest(key);

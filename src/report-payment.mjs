@@ -5,6 +5,13 @@ export const terms = {
   asset: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
   payTo: "0x9bf9be52795b16b15984cb031ba26a8718a05737",
 };
+
+// New paid reports are closed. Finished orders keep working (recovery keys, status checks, report links).
+// Tests open it to cover the paid flow; nothing in production writes to it.
+export const sales = { closed: true };
+export const CLOSED_MESSAGE = "Paid reports are closed for now. Do not send a payment.";
+export const closedBody = () => ({ error: "payments_closed", charged: false, message: CLOSED_MESSAGE });
+
 const transfer = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const recipient = "0x" + terms.payTo.slice(2).padStart(64, "0");
 

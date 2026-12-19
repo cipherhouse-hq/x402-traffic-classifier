@@ -7,6 +7,8 @@ import { terms } from "../src/report-payment.mjs";
 import { validReport } from "../src/report-offer.mjs";
 import { scanKey } from "../src/report-scan.mjs";
 import { DEFAULT_LOOKBACK_BLOCKS, TOPIC_AUTHORIZATION_USED } from "../public/lookup/settlements.js";
+import { sales } from "../src/report-payment.mjs";
+sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
 
 const HOST = "https://x402.ratingplay.cc";
 const PREVIEW = "https://mcp-wrapper.cipherhouse-x402-classifier.pages.dev";

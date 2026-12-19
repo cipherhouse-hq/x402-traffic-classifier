@@ -18,6 +18,8 @@ import { onRequestPost } from "../functions/api/seller-report.js";
 import { padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
 import { USDC_BASE } from "../public/lookup/classifier.js";
 import { FACILITATOR_MAP } from "../public/lookup/registry.js";
+import { sales } from "../src/report-payment.mjs";
+sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
 
 const PAY_STEP_HTML =
   '<h3>Full report for this address</h3>' +

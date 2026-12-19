@@ -32,7 +32,8 @@ globalThis.fetch = async (url, init) => {
   await Promise.all(jobs);
   return res;
 };
-const { updateOffer } = await import("../public/seller-step.js");
+const { updateOffer, paidStep } = await import("../public/seller-step.js");
+paidStep.closed = false; // The paid flow.
 const settled = () => new Promise(r => setTimeout(r, 20));
 
 test("300 payers is allowed, 301 is refused", () => {

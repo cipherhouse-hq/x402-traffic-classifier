@@ -6,6 +6,7 @@ import { isPreviewHost, PROD_HOST } from "./_middleware.js";
 import { loadSellersJson, lookupSummary } from "./lookup/[[path]].js";
 import { onRequest as sellerReportRoute } from "./api/x402/seller-report.js";
 import { track } from "../src/report-metrics.mjs";
+import { sales } from "../src/report-payment.mjs";
 import { X402_SELLER_REPORT_PATH, FREE_SCAN_PATH, resourceUrl } from "../src/x402-seller-report.mjs";
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -19,6 +20,10 @@ const INSTRUCTIONS =
   "lookup_seller is free and reads the daily 30-day sample. seller_report costs 1 USDC on Base (x402) " +
   "and needs a finished free scan of the address first: POST " + FREE_SCAN_PATH +
   "?address=<payTo>&to=<current Base block>&event=offer until it returns 200. Without one, a paid call is refused before any money moves.";
+
+const FREE_INSTRUCTIONS =
+  "Who pays a Base x402 seller: humans, agents, scripts or the operator's own tests. " +
+  "lookup_seller is free and reads the daily 30-day sample.";
 
 const addressInput = {
   type: "string",
@@ -65,6 +70,9 @@ export const TOOLS = [
     annotations: { title: "Buy the seller report (1 USDC)", readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
 ];
+
+// While paid reports are closed the paid tool is not offered; calling it still answers (closed, or a finished order).
+const offeredTools = () => (sales.closed ? TOOLS.filter(t => t.name !== "seller_report") : TOOLS);
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -130,11 +138,14 @@ export async function lookupSeller(ctx, url, args) {
   const origin = publicOrigin(url);
   const links = {
     lookup_url: `${origin}/lookup/${address}/?src=mcp`,
-    paid_report_url: `${origin}/lookup/${address}/?src=mcp#sellerStep`,
-    paid_report_x402: resourceUrl(url, address),
+    ...(sales.closed ? {} : {
+      paid_report_url: `${origin}/lookup/${address}/?src=mcp#sellerStep`,
+      paid_report_x402: resourceUrl(url, address),
+    }),
   };
   const summary = lookupSummary(sellers, address);
-  const structuredContent = { ...summary, links, paid_report: { tool: "seller_report", price: "1 USDC on Base" } };
+  const structuredContent = { ...summary, links,
+    ...(sales.closed ? {} : { paid_report: { tool: "seller_report", price: "1 USDC on Base" } }) };
   return { content: [{ type: "text", text: lookupText(summary, links) }], structuredContent };
 }
 
@@ -228,6 +239,7 @@ export async function sellerReport(ctx, url, args, meta) {
       headers: pass,
     };
   }
+  if (body.error === "payments_closed") return { result: toolError(body.message, body) };
   if (res.status === 409) {
     return { result: toolError(body.message || "No finished scan for this address. No payment was taken.", body), headers: pass };
   }
@@ -262,13 +274,13 @@ export async function handleMessage(ctx, url, msg) {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
-        instructions: INSTRUCTIONS,
+        instructions: sales.closed ? FREE_INSTRUCTIONS : INSTRUCTIONS,
       }) };
     }
     case "ping":
       return { body: rpcResult(id, {}) };
     case "tools/list":
-      return { body: rpcResult(id, { tools: TOOLS }) };
+      return { body: rpcResult(id, { tools: offeredTools() }) };
     case "tools/call": {
       const name = params.name;
       const args = params.arguments ?? {};

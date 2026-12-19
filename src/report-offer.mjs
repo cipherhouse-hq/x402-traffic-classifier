@@ -1,5 +1,6 @@
 import { reportRows, trendReady, windowLabel, sources } from "../public/live-report.js";
 import { ALL_CLASSES, HEURISTIC_VERSION } from "../public/lookup/classifier.js";
+import { sales } from "./report-payment.mjs";
 import { DEFAULT_LOOKBACK_BLOCKS, MAX_SETTLEMENTS } from "../public/lookup/settlements.js";
 
 const count = n => Number.isSafeInteger(n) && n >= 0 && n < MAX_SETTLEMENTS;
@@ -38,6 +39,8 @@ export const preview = url => /^(preview-seller-report|preview-sample-report|pay
 
 export function offer(report, state = "default", href = "", mock = false) {
   if (!report || !validReport(report,report.pay_to)) return "";
+  // While closed there is no pay button; an order already paid still shows its progress and link.
+  if (sales.closed && (state === "default" || state === "failed")) return "";
   const label = windowLabel(report);
   const actions = {
     default: '<button data-umami-event="seller-report-click">Get the full report (1 USDC)</button>',

@@ -2,11 +2,10 @@ import { isProdHost } from "../_middleware.js";
 import { reportStore } from "../../src/stores.mjs";
 import { scanRpc } from "../../src/scan-rpc.mjs";
 import { decodePayment, openOrder, finishOrder } from "../../src/report-settlement.mjs";
-import { digest } from "../../src/report-payment.mjs";
 import { advance, scanKey } from "../../src/report-scan.mjs";
 import { DEFAULT_LOOKBACK_BLOCKS } from "../../public/lookup/settlements.js";
 import { validReport, offer, preview } from "../../src/report-offer.mjs";
-import { simulate, terms, previewToken } from "../../src/report-payment.mjs";
+import { closedBody, digest, sales, simulate, terms, previewToken } from "../../src/report-payment.mjs";
 import { track } from "../../src/report-metrics.mjs";
 
 export async function onRequestPost(ctx) {
@@ -19,6 +18,14 @@ export async function onRequestPost(ctx) {
   const live = isProdHost(url) && !!db;
   const mock = preview(url) && !db;
   if ((!mock && !live) || !/^0x[a-f0-9]{40}$/.test(address)) return reply("", 404);
+  if (sales.closed) {
+    if (event === "start" || event === "simulate") {
+      headers["Content-Type"] = "application/json; charset=utf-8";
+      return reply(JSON.stringify(closedBody()), 503);
+    }
+    // An empty offer: no scan is run for a report that cannot be bought, and the page shows no pay step.
+    if (event === "offer") return reply("");
+  }
   const store = reportStore(ctx.env);
   if (!store) return reply("",503);
   if (ctx.request.body && !(await ctx.request.body.getReader().read()).done) return reply("",422);

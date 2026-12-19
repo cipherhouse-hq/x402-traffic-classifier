@@ -1,6 +1,6 @@
 // Agent-facing x402 route for the existing 1 USDC seller report.
 // Same price, payTo, asset and settlement as the lookup page's paid step.
-import { terms } from "./report-payment.mjs";
+import { sales, terms } from "./report-payment.mjs";
 
 export const X402_SELLER_REPORT_PATH = "/api/x402/seller-report";
 export const ASSET_CHECKSUM = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
@@ -195,12 +195,16 @@ export function mcpDiscovery(origin) {
     auth: "none",
     tools: [
       { name: "lookup_seller", price: "free" },
-      { name: "seller_report", price: "1 USDC on Base", payment: "x402 v2 in params._meta[\"x402/payment\"] or PAYMENT-SIGNATURE" },
+      ...(sales.closed ? [] : [{ name: "seller_report", price: "1 USDC on Base", payment: "x402 v2 in params._meta[\"x402/payment\"] or PAYMENT-SIGNATURE" }]),
     ],
   };
 }
 
 export function discoveryManifest(origin) {
+  if (sales.closed) {
+    return { version: 1, x402Version: 1, name: "CipherHouse x402 seller lookup", homepage: origin + "/",
+      resources: [], mcp: mcpDiscovery(origin), endpoints: [] };
+  }
   return {
     version: 1,
     x402Version: 1,

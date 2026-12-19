@@ -5,6 +5,8 @@ import { onRequestPost as sellerReportPost } from "../functions/api/seller-repor
 import { validReport } from "../src/report-offer.mjs";
 import { scanKey } from "../src/report-scan.mjs";
 import { DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
+import { sales } from "../src/report-payment.mjs";
+sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
 
 const kvMock = () => {
   const store = new Map();

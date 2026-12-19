@@ -5,6 +5,8 @@ import { lookupPayToAddress, padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_B
 import { USDC_BASE } from "../public/lookup/classifier.js";
 import { FACILITATOR_MAP } from "../public/lookup/registry.js";
 import { onRequestPost } from "../functions/api/seller-report.js";
+import { sales } from "../src/report-payment.mjs";
+sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
 
 const address = "0x" + "1".repeat(40), payer = "0x" + "2".repeat(40);
 const first = Date.parse("2026-01-01T00:00Z") / 1000;
