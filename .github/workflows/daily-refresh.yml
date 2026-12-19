@@ -186,6 +186,13 @@ jobs:
             data/monthly_history.json
           retention-days: 30
 
+      # Internal check: the lookup and paid report scan a fixed block count; warn if it no longer spans
+      # 30 days. Runs after the publish and deploy so it can never block them.
+      - name: Check lookup block window spans 30 days (internal)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/check_lookback_span.py
+
       # Internal monthly metric (item 784): x402 proxy settlements the reader does not count, as a share of
       # its extrapolated counted settlements. Follows the build's method version: from 2.1.0 only
       # exact-Permit2 is uncounted and upto proxy txs are printed as an information line. Runs after the
