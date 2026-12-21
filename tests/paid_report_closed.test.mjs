@@ -1,5 +1,5 @@
-// New paid reports are closed: no challenge, no facilitator call, no button. A paid order still finishes.
-import test from "node:test";
+// When the allowlist is empty: no challenge, no facilitator call, no button. A paid order still finishes.
+import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { onRequest as agentRoute } from "../functions/api/x402/seller-report.js";
@@ -9,7 +9,7 @@ import { onRequestGet as wellKnown } from "../functions/.well-known/x402.js";
 import { onRequestGet as wellKnownJson } from "../functions/.well-known/x402.json.js";
 import { onRequestGet as openapi } from "../functions/openapi.json.js";
 import { CLOSED_MESSAGE, digest, terms } from "../src/report-payment.mjs";
-import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
+import { PAYMENT_HOSTS, paymentsOpenAt } from "../src/payment-hosts.mjs";
 import { seal } from "../src/report-store.mjs";
 import { validReport } from "../src/report-offer.mjs";
 import { scanKey } from "../src/report-scan.mjs";
@@ -59,12 +59,30 @@ const assertRefused = async res => {
   assert.deepEqual(body, { error: "payments_closed", charged: false, message: CLOSED_MESSAGE });
 };
 
-test("the shipped state is closed, on the server and in the page", async () => {
-  assert.deepEqual(PAYMENT_HOSTS, []);
+test("only canonical hosts advertise the price and the lookup page has no closure notice", async () => {
+  assert.deepEqual(PAYMENT_HOSTS, HOSTS.slice(0, 2).map(host => new URL(host).hostname));
+  for (const host of HOSTS) {
+    const result = await agentRoute({ request: new Request(host + "/api/x402/seller-report"), env: await env() });
+    assert.equal(paymentsOpenAt(host), host !== HOSTS[2]);
+    if (host === HOSTS[2]) await assertRefused(result);
+    else {
+      assert.equal(result.status, 402);
+      const challenge = JSON.parse(atob(result.headers.get("PAYMENT-REQUIRED")));
+      assert.equal(new URL(challenge.resource.url).origin, host);
+      assert.equal(challenge.accepts[0].amount, "1000000");
+      assert.ok(challenge.extensions.bazaar);
+    }
+  }
   assert.equal(CLOSED_MESSAGE, "Paid reports are closed for now. Do not send a payment.");
-  assert.match(readFileSync(new URL("../public/lookup/index.html", import.meta.url), "utf8"),
-    /Full reports cost 1 USDC\. Paid reports are closed for now\. /);
+  const page = readFileSync(new URL("../public/lookup/index.html", import.meta.url), "utf8");
+  assert.match(page, /Full reports cost 1 USDC\./);
+  assert.doesNotMatch(page, /Paid reports are closed/);
 });
+
+test.describe("emergency closure", () => {
+const shipped = [...PAYMENT_HOSTS];
+beforeEach(() => { PAYMENT_HOSTS.length = 0; });
+afterEach(() => { PAYMENT_HOSTS.splice(0, PAYMENT_HOSTS.length, ...shipped); });
 
 test("agent route: probes, signed payments and unknown keys are refused on production and deployment hosts", async t => {
   const calls = noNetwork(t);
@@ -144,4 +162,5 @@ test("discovery files carry no paid entry, price or pay-to address", async () =>
     assert.match(text, /lookup_seller/);
   }
   assert.deepEqual((await (await wellKnown({ request: new Request(HOSTS[0] + "/") })).json()).resources, []);
+});
 });

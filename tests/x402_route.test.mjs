@@ -88,7 +88,7 @@ test("unpaid probe returns a spec-shaped 402 with v1 body and v2 PAYMENT-REQUIRE
 test("resource URL follows the requested host and includes the address", async () => {
   for (const host of [HOST, "https://cipherhouse-x402-classifier.pages.dev", "https://abc12345.cipherhouse-x402-classifier.pages.dev"]) {
     const res = await get(host + PATH + "?address=" + addr.toUpperCase().replace("0X", "0x"), {}, await readyEnv(addr));
-    if (host !== HOST) { assert.equal(res.status, 503); assert.equal(res.headers.has("PAYMENT-REQUIRED"), false); continue; }
+    if (host.startsWith("https://abc12345.")) { assert.equal(res.status, 503); assert.equal(res.headers.has("PAYMENT-REQUIRED"), false); continue; }
     assert.equal(res.status, 402);
     const body = await res.json();
     assert.equal(body.accepts[0].resource, host + PATH + "?address=" + addr);
@@ -254,9 +254,9 @@ test("middleware keeps noindex on pages.dev for the x402 route", async () => {
   const next = async () => get("https://cipherhouse-x402-classifier.pages.dev" + PATH);
   const res = await middleware({ request: new Request("https://cipherhouse-x402-classifier.pages.dev" + PATH),
     env: {}, next, waitUntil() {} });
-  assert.equal(res.status, 503);
+  assert.equal(res.status, 402);
   assert.equal(res.headers.get("X-Robots-Tag"), "noindex");
-  assert.equal(res.headers.has("PAYMENT-REQUIRED"), false);
+  assert.equal(res.headers.has("PAYMENT-REQUIRED"), true);
   const custom = await middleware({ request: new Request(HOST + PATH), env: {}, next: () => get(HOST + PATH), waitUntil() {} });
   assert.equal(custom.headers.get("X-Robots-Tag"), null);
 });

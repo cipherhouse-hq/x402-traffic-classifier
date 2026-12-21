@@ -88,7 +88,8 @@ test("only a stored report gets a challenge, and preview simulation is retired",
   assert.deepEqual(await wait.json(),challenge);
   assert.doesNotMatch(offer({daily:{"2026-01-01":{}}}),/button|USDC/);
   assert.equal((await post("simulate")).status,404);
-  assert.equal((await post("simulate","https://cipherhouse-x402-classifier.pages.dev")).status,503);
+  assert.equal((await post("simulate","https://cipherhouse-x402-classifier.pages.dev")).status,404);
+  assert.equal((await post("simulate","https://preview.cipherhouse-x402-classifier.pages.dev")).status,503);
   assert.equal((await onRequestGet({request:new Request(base+"/report?address="+address+"&preview=bogus"),env:{}})).status,404);
 });
 
