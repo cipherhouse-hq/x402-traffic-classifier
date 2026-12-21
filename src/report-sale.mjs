@@ -77,7 +77,9 @@ async function saveSettleTime(db, order, settleAt, txHash = null) {
 
 async function facilitator(step, body, fetchFn, timeout) {
   const res = await fetchFn(FACILITATOR + step, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(timeout), redirect: "error" });
+    body: JSON.stringify(body), signal: AbortSignal.timeout(timeout), redirect: "manual" });
+  // Workers (2026-01-01) rejects redirect: "error". Never forward or trust a redirected signature.
+  if (res.status >= 300 && res.status < 400) throw new Error("Facilitator redirected");
   return { ok: res.ok, status: res.status, json: await res.json().catch(() => null) };
 }
 

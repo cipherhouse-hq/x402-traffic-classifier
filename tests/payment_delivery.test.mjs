@@ -185,3 +185,32 @@ test("failure to persist the encrypted order prevents settlement", async t => {
   assert.equal(chain.settlements, 0);
   assert.equal(db.sql.prepare("SELECT COUNT(*) n FROM report_orders").get().n, 0);
 });
+
+test("Workers-compatible manual redirects reject a 307 verify body before settlement", async t => {
+  const { pay, chain } = await setup(t, agent, "success");
+  const calls = [];
+  fetch.mock.mockImplementation(async (url, init) => {
+    calls.push([url, init.redirect]);
+    return Response.json({ isValid: true, payer }, { status: 307, headers: { Location: "https://invalid.test" } });
+  });
+  const result = await pay();
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.has("PAYMENT-REQUIRED"), false);
+  assert.deepEqual(calls, [["https://facilitator.payai.network/verify", "manual"]]);
+  assert.equal(chain.settlements, 0);
+});
+
+test("a 308 after settlement is reconciled without trusting the redirect body or forwarding payment", async t => {
+  const { pay, chain } = await setup(t, agent, "success");
+  const redirects = [];
+  fetch.mock.mockImplementation(async (url, init) => {
+    if (url.endsWith("/verify") || url.endsWith("/settle")) redirects.push(init.redirect);
+    const result = await chain.fetch(url, init);
+    if (!url.endsWith("/settle")) return result;
+    return Response.json(await result.json(), { status: 308, headers: { Location: "https://invalid.test" } });
+  });
+  assert.equal((await pay()).status, 200);
+  assert.deepEqual(redirects, ["manual", "manual"]);
+  assert.ok(chain.calls.includes("eth_call"));
+  assert.equal(chain.settlements, 1);
+});
