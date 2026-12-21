@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { isProdHost, isPreviewHost, onRequest } from "../functions/_middleware.js";
 import { onRequestPost as sellerReportPost } from "../functions/api/seller-report.js";
 import { validReport } from "../src/report-offer.mjs";
-import { scanKey } from "../src/report-scan.mjs";
+import { saveReport } from "../src/report-store.mjs";
 import { DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
-import { sales } from "../src/report-payment.mjs";
-sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
+import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
+PAYMENT_HOSTS.push("x402.ratingplay.cc"); // In-process test requests only.
 
 const kvMock = () => {
   const store = new Map();
@@ -94,7 +94,7 @@ test("seller-report live pay step returns 402 with resource.url matching x402.ra
   assert.equal(validReport(report, addr), true);
 
   const store = kvMock();
-  await store.put(scanKey(addr, to), JSON.stringify(report));
+  await saveReport(store, report);
   const res = await sellerReportPost({
     request: new Request(`https://x402.ratingplay.cc/api/seller-report?address=${addr}&to=${to}&event=start`, {
       method: "POST",

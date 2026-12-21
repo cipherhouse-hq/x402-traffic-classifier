@@ -8,14 +8,17 @@ import { onRequest as mcp } from "../functions/mcp.js";
 import { onRequestGet as wellKnown } from "../functions/.well-known/x402.js";
 import { onRequestGet as wellKnownJson } from "../functions/.well-known/x402.json.js";
 import { onRequestGet as openapi } from "../functions/openapi.json.js";
-import { CLOSED_MESSAGE, digest, sales, terms } from "../src/report-payment.mjs";
-import { offer, validReport } from "../src/report-offer.mjs";
+import { CLOSED_MESSAGE, digest, terms } from "../src/report-payment.mjs";
+import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
+import { seal } from "../src/report-store.mjs";
+import { validReport } from "../src/report-offer.mjs";
 import { scanKey } from "../src/report-scan.mjs";
 import { DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
 
-const HOSTS = ["https://x402.ratingplay.cc", "https://cipherhouse-x402-classifier.pages.dev"];
+const HOSTS = ["https://x402.ratingplay.cc", "https://cipherhouse-x402-classifier.pages.dev",
+  "https://abc12345.cipherhouse-x402-classifier.pages.dev"];
 const addr = "0x" + "1".repeat(40), payer = "0x" + "2".repeat(40), to = DEFAULT_LOOKBACK_BLOCKS;
-const KEY = "11111111-2222-4333-8444-555555555555";
+const KEY = "1".repeat(64);
 const firstDay = Math.floor(Date.now() / 86400000 - 16) * 86400;
 const report = {
   complete: true, pay_to: addr, version: "2.1.0", payments: 30, payers: 10, from: 1, to, generated: Date.now(),
@@ -34,13 +37,13 @@ const v2 = btoa(JSON.stringify({ x402Version: 2, accepted: terms, payload }));
 
 // One order already delivered under KEY; any write is a failure.
 async function env() {
+  const snapshot = JSON.stringify({ report: await seal({ report, payer }, KEY) });
   const recovery = await digest(KEY), kv = { ["latest:" + addr]: String(to), [scanKey(addr, to)]: JSON.stringify(report) };
   return {
     SELLER_REPORTS: { get: async (k, t) => (kv[k] ? (t === "json" ? JSON.parse(kv[k]) : kv[k]) : null), put: async () => {} },
     REPORT_CLAIMS: { prepare: sql => ({ bind: (...a) => ({
       run: async () => { throw Error("write while closed: " + sql); },
-      first: async () => sql.includes("report_claims") ? { token: "f".repeat(64) }
-        : a[0] === recovery ? { authorization_id: "x", tx_hash: "0x" + "9".repeat(64) } : null,
+      first: async () => a[0] === recovery ? { snapshot, report_id: scanKey(addr, to), delivered: "0x" + "9".repeat(64) + ":0" } : null,
     }) }) },
   };
 }
@@ -57,16 +60,13 @@ const assertRefused = async res => {
 };
 
 test("the shipped state is closed, on the server and in the page", async () => {
-  assert.equal(sales.closed, true);
-  globalThis.document ??= { getElementById: () => null };
-  globalThis.location ??= { search: "", hostname: "localhost" };
-  assert.equal((await import("../public/seller-step.js")).paidStep.closed, true);
+  assert.deepEqual(PAYMENT_HOSTS, []);
   assert.equal(CLOSED_MESSAGE, "Paid reports are closed for now. Do not send a payment.");
   assert.match(readFileSync(new URL("../public/lookup/index.html", import.meta.url), "utf8"),
     /Full reports cost 1 USDC\. Paid reports are closed for now\. /);
 });
 
-test("agent route: probes, signed payments and unknown keys are refused on both hosts", async t => {
+test("agent route: probes, signed payments and unknown keys are refused on production and deployment hosts", async t => {
   const calls = noNetwork(t);
   assert.equal(validReport(report, addr), true);
   for (const host of HOSTS) for (const q of ["", "?address=" + addr, "?address=" + addr + "&to=" + to, "?address=bad"])
@@ -88,14 +88,13 @@ test("web route: start is refused, the offer is empty and runs no scan", async t
     assert.equal(res.status, 200);
     assert.equal(await res.text(), "");
   }
-  assert.equal(offer(report), "");
-  assert.equal(offer(report, "failed"), "");
+  assert.equal((await post(HOSTS[0], "simulate")).status, 503);
   assert.deepEqual(calls, []);
 });
 
 test("older address: a directory probe by GET or a bare POST gets the closed answer", async t => {
   const calls = noNetwork(t);
-  await assertRefused(await webProbe());
+  await assertRefused(await webProbe({ request: new Request(HOSTS[0] + "/api/seller-report") }));
   for (const q of ["", "?address=" + addr, "?address=bad&event=start"])
     await assertRefused(await webRoute({ env: await env(), waitUntil() {}, request: new Request(HOSTS[0] + "/api/seller-report" + q, { method: "POST" }) }));
   assert.deepEqual(calls, []);

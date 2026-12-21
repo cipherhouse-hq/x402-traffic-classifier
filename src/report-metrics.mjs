@@ -42,6 +42,8 @@ export const hasAttribution = url => {
   return Boolean(q.get("src") || q.get("utm_source"));
 };
 
+const KEEP_DAYS = 31;
+
 // `as` overrides the attribution for server-side callers, e.g. MCP tool calls are
 // always {src: "mcp", kind: "bot"} so they never count as human lookups.
 export async function track(ctx, stage, as = {}) {
@@ -53,7 +55,19 @@ export async function track(ctx, stage, as = {}) {
   // Unique keys tolerate simultaneous events. Metadata keeps reads to one list per page.
   const metadata = {date: day(Date.now()), ...attribution(request.url), stage, kind};
   if (as.src) metadata.src = legacy(String(as.src).toLowerCase());
-  await kv.put("report:" + crypto.randomUUID(), "1", {metadata, expirationTtl: 31 * 86400});
+  await kv.put("report:" + crypto.randomUUID(), "1", {metadata, expirationTtl: KEEP_DAYS * 86400});
+}
+
+// One row for each delivered report, written in the same step as the delivery itself. The transfer is
+// the key, so a repeated delivery changes nothing. Our own purchases (?src=internal) stay apart even
+// when a script made them.
+export function paidStatement(db, request, transfer, as = {}) {
+  const at = attribution(request.url);
+  const kind = at.src === "internal" ? "internal" : as.kind || visitKind(request);
+  const metadata = {date: day(Date.now()), ...at, stage: "paid", kind};
+  if (as.src && kind !== "internal") metadata.src = as.src;
+  return db.prepare("INSERT OR IGNORE INTO kv_store (ns, key, part, value, metadata, expires_at) VALUES ('metrics', ?, 0, '1', ?, ?)")
+    .bind("report:paid:" + transfer, JSON.stringify(metadata), Date.now() + KEEP_DAYS * 86400000);
 }
 
 export async function funnel(kv, now = Date.now()) {

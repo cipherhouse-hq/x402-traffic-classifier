@@ -7,8 +7,8 @@ import { onRequestGet as metrics } from "../functions/api/metrics.js";
 import { scanKey } from "../src/report-scan.mjs";
 import { PROD_HOST } from "../functions/_middleware.js";
 import { DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
-import { sales } from "../src/report-payment.mjs";
-sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
+import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
+PAYMENT_HOSTS.push("x402.ratingplay.cc"); // In-process test requests only.
 
 const HUMAN_HEADERS = {
   "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36",
@@ -88,7 +88,8 @@ test("lookup-event and seller-report track not_eligible reasons by src and human
         next: 0,
         count: 301,
         queue: [],
-        settlements,
+        wallets: settlements.map(s => s.payer),
+        settlements: settlements.map((s,i) => [i,s.block_number,s.timestamp,1,"test"]),
         funders: [],
         retries: 0,
       }),

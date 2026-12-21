@@ -13,13 +13,12 @@ import {
   formatSummaryStatusLine,
   OFFER_ERROR_MESSAGE,
 } from "../public/seller-step-progress.js";
-import { preview } from "../src/report-offer.mjs";
 import { onRequestPost } from "../functions/api/seller-report.js";
 import { padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_BLOCKS } from "../public/lookup/settlements.js";
 import { USDC_BASE } from "../public/lookup/classifier.js";
 import { FACILITATOR_MAP } from "../public/lookup/registry.js";
-import { sales } from "../src/report-payment.mjs";
-sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
+import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
+PAYMENT_HOSTS.push("x402.ratingplay.cc"); // In-process test requests only.
 
 const PAY_STEP_HTML =
   '<h3>Full report for this address</h3>' +
@@ -315,8 +314,7 @@ test("instant 200 cached offer does not flash progress state", async () => {
   assert.deepEqual(states.map((s) => s.status), ["ready"]);
 });
 
-test("offer 202 exposes X-Scan-Done and X-Scan-Total headers and preview allowlist includes pay-step-progress", async (t) => {
-  assert.equal(preview(new URL("https://pay-step-progress.cipherhouse-x402-classifier.pages.dev/")), true);
+test("offer 202 exposes X-Scan-Done and X-Scan-Total headers on the allowed host", async (t) => {
 
   const address = "0x" + "1".repeat(40);
   const payer = "0x" + "2".repeat(40);
@@ -362,11 +360,11 @@ test("offer 202 exposes X-Scan-Done and X-Scan-Total headers and preview allowli
   };
   const res = await onRequestPost({
     request: new Request(
-      "https://pay-step-progress.cipherhouse-x402-classifier.pages.dev/api/seller-report?address=" +
+      "https://x402.ratingplay.cc/api/seller-report?address=" +
         address + "&to=" + DEFAULT_LOOKBACK_BLOCKS + "&event=offer",
       { method: "POST" },
     ),
-    env: { SELLER_REPORTS },
+    env: { SELLER_REPORTS, REPORT_CLAIMS: {} },
     waitUntil() {},
   });
   assert.equal(res.status, 202);

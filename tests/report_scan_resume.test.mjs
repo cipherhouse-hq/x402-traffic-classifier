@@ -5,8 +5,8 @@ import { lookupPayToAddress, padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_B
 import { USDC_BASE } from "../public/lookup/classifier.js";
 import { FACILITATOR_MAP } from "../public/lookup/registry.js";
 import { onRequestPost } from "../functions/api/seller-report.js";
-import { sales } from "../src/report-payment.mjs";
-sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
+import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
+PAYMENT_HOSTS.push("x402.ratingplay.cc"); // In-process test requests only.
 
 const address = "0x" + "1".repeat(40), payer = "0x" + "2".repeat(40);
 const first = Date.parse("2026-01-01T00:00Z") / 1000;
@@ -68,7 +68,7 @@ test("rate-limited scan steps resume from saved state and finish with the same r
   assert.ok(out.polls > clean.polls, "transient failures cost extra polls, not the scan");
   const strip = r => ({...r, generated:0});
   assert.deepEqual(strip(out.st.report), strip(clean.st.report));
-  assert.ok(out.store.m.has(scanKey(address, DEFAULT_LOOKBACK_BLOCKS)));
+  assert.equal(out.store.m.has(scanKey(address, DEFAULT_LOOKBACK_BLOCKS)), false, "no plaintext report");
 });
 
 test("non-transient RPC errors and exhausted retries still fail the scan", async () => {
@@ -87,12 +87,12 @@ test("the offer endpoint answers 202 through rate limits and ends with the track
   const flaky = rpc(k => (k % 5 === 2 ? "RATE_LIMITED" : null));
   t.mock.method(globalThis, "fetch", async (...a) => flaky(...a));
   const store = memStore();
-  const SELLER_REPORTS = {put:store.put, get:async (k,t)=>store.get(k,t||"json")};
-  const base = "https://preview-seller-report.cipherhouse-x402-classifier.pages.dev/api/seller-report?address="+address+"&to="+DEFAULT_LOOKBACK_BLOCKS+"&event=offer";
-  let res = await onRequestPost({request:new Request(base,{method:"POST"}),env:{SELLER_REPORTS},waitUntil(){}});
+  const SELLER_REPORTS = store;
+  const base = "https://x402.ratingplay.cc/api/seller-report?address="+address+"&to="+DEFAULT_LOOKBACK_BLOCKS+"&event=offer";
+  let res = await onRequestPost({request:new Request(base,{method:"POST"}),env:{SELLER_REPORTS, REPORT_CLAIMS:{}},waitUntil(){}});
   while (res.status === 202 && n++ < 96) {
     const cursor = await res.text();
-    res = await onRequestPost({request:new Request(base+"&cursor="+cursor,{method:"POST"}),env:{SELLER_REPORTS},waitUntil(){}});
+    res = await onRequestPost({request:new Request(base+"&cursor="+cursor,{method:"POST"}),env:{SELLER_REPORTS, REPORT_CLAIMS:{}},waitUntil(){}});
   }
   assert.equal(res.status, 200);
   assert.match(await res.text(), /<button data-umami-event="seller-report-click">Get the full report \(1 USDC\)<\/button>/);

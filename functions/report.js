@@ -1,8 +1,9 @@
+import { FUNDING_NOTE } from "../src/x402-seller-report.mjs";
 import {formatShareRoundHalfUp} from "../public/share-percent.js";
-import { reportStore } from "../src/stores.mjs";
 import { isProdHost } from "./_middleware.js";
 import { stripShareTags, stripJsonLd } from "../src/share-tags.mjs";
-import { validReport, preview, STORED_REPORT_VERSIONS } from "../src/report-offer.mjs";
+import { validReport, STORED_REPORT_VERSIONS } from "../src/report-offer.mjs";
+import { readDelivered } from "../src/report-sale.mjs";
 import { reportRows, trendReady, windowLabel } from "../public/live-report.js";
 
 const classes = [
@@ -202,7 +203,7 @@ export function statement(address, report, sample = false) {
     "The paid report is a full 30-day scan of your address, not a sample.") : ""}${charts(rows,sample)}
   ${funds.section}${sample ? "\n  " + lookupBox("findings", "Check your own seller") : ""}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
-  <p>Funding uses the last 1.5 million blocks at most. Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
+  <p>${FUNDING_NOTE} Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
   <p>${coverageNote(report.version)}</p></section>
   <section class="appendix"><h2>Appendix</h2><p>Daily ${sample ? "sampled " : ""}payments and class shares in UTC. A dash means there were no payments.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Daily data"><table>${heads(["Date","Payments",...classes.map(c=>c[1])])}<tbody>
@@ -222,16 +223,11 @@ export function statement(address, report, sample = false) {
 export async function onRequestGet({request,env}) {
   const url = new URL(request.url), address = url.searchParams.get("address");
   const headers = {"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"};
-  const live = isProdHost(url);
-  const token = url.searchParams.get(live ? "token" : "preview");
+  const token = url.searchParams.get("token");
   let report;
-  if (/^0x[a-f0-9]{40}$/.test(address) && /^[a-f0-9]{64}$/.test(token)) {
-    if (live && env.REPORT_CLAIMS) {
-      const record = await env.REPORT_CLAIMS.prepare("SELECT snapshot FROM report_claims WHERE token=?").bind(token).first();
-      if (record) report = JSON.parse(record.snapshot);
-    } else if (preview(url) && !env.REPORT_CLAIMS) {
-      report = await reportStore(env)?.get("verified-link:"+token,"json");
-    }
+  if (isProdHost(url) && env.REPORT_CLAIMS && /^0x[a-f0-9]{40}$/.test(address) && /^[a-f0-9]{64}$/.test(token)) {
+    try { report = await readDelivered(env.REPORT_CLAIMS, token); }
+    catch { return new Response("Report unavailable", {status:503,headers}); }
   }
   if (!validReport(report,address,STORED_REPORT_VERSIONS))
     return new Response("Report unavailable", {status:404,headers});

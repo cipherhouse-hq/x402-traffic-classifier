@@ -1,8 +1,9 @@
-import { RpcClient, DEFAULT_RPC_URL, LookupError, normalizeAddress } from "../public/lookup/settlements.js";
+import { RpcClient, LookupError, normalizeAddress } from "../public/lookup/settlements.js";
 import { USDC_BASE } from "../public/lookup/classifier.js";
+import { PUBLIC_RPC_URLS } from "./payment-chain.mjs";
 
 // Seller-report scans use the Alchemy endpoint in the BASE_RPC_URL secret first and the
-// public node as fallback. Public nodes throttle Cloudflare egress on wide eth_getLogs
+// public endpoints as fallback. Public nodes throttle Cloudflare egress on wide eth_getLogs
 // batches, and Alchemy's free plan caps eth_getLogs at 10 blocks, so transfer discovery
 // goes through alchemy_getAssetTransfers (120 CU per page of up to 1,000 transfers).
 // Free plan: 30M CU a month, about 3,000 CU per rolling 10 seconds.
@@ -16,6 +17,7 @@ export const ALCHEMY_CU = {
   alchemy_getAssetTransfers: 120,
 };
 
+const TRANSIENT = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
 const THROTTLED = /rate|limit|capacity|exceeded|429/i;
 
 function throttled(data) {
@@ -24,8 +26,9 @@ function throttled(data) {
 }
 
 export class ScanRpc extends RpcClient {
-  constructor(alchemyUrl, { fallbackUrl = DEFAULT_RPC_URL, fetchFn = null } = {}) {
-    super(fallbackUrl, fetchFn);
+  constructor(alchemyUrl, { fallbackUrls = PUBLIC_RPC_URLS, fetchFn = null } = {}) {
+    super(fallbackUrls[0], fetchFn);
+    this.fallbackUrls = fallbackUrls;
     this.alchemyUrl = alchemyUrl || null;
     this.cu = 0;
     this.alchemyRequests = 0;
@@ -77,21 +80,44 @@ export class ScanRpc extends RpcClient {
     return data;
   }
 
-  // JSON-RPC calls: Alchemy once, then the public node with its usual retries.
-  async post(payload, retries = 3) {
-    if (this.alchemyUrl) {
+  // JSON-RPC calls: Alchemy first, then every public endpoint once. An answer with an error in it does
+  // not count. Log searches skip Alchemy, whose free plan refuses more than 10 blocks.
+  async post(payload) {
+    const calls = [].concat(payload);
+    let failure;
+    if (this.alchemyUrl && !calls.some(call => call.method === "eth_getLogs")) {
       try {
-        return await this.alchemyPost(payload);
+        const data = await this.alchemyPost(payload);
+        if (![].concat(data).some(item => item?.error)) return data;
       } catch (err) {
         if (err?.code === "TIMEOUT" && this.deadline <= Date.now()) throw err;
-        this.fallbacks += 1;
+      }
+      this.fallbacks += 1;
+    }
+    for (this.url of this.fallbackUrls) {
+      try {
+        const data = await super.post(payload, 0);
+        if (![].concat(data).some(item => item?.error)) return data;
+        failure = new LookupError("INCOMPLETE", "Incomplete live scan. Try again later.");
+      } catch (err) {
+        // The next cursor tries again; a refusal of one endpoint does not end the scan.
+        failure = TRANSIENT.has(err?.code) ? err : new LookupError("INCOMPLETE", err.message);
       }
     }
-    return super.post(payload, retries);
+    throw failure;
   }
 
-  // One page of USDC transfers; filter has fromAddress or toAddress and a block range.
-  async assetTransfers({ fromAddress, toAddress, fromBlock, toBlock, order = "desc", pageKey = null }) {
+  // One page of USDC transfers. Its errors carry `index`: only Alchemy has this list.
+  // The filter has fromAddress or toAddress and a block range.
+  async assetTransfers(filter) {
+    try {
+      return await this.transferPage(filter);
+    } catch (err) {
+      throw Object.assign(err, { index: true });
+    }
+  }
+
+  async transferPage({ fromAddress, toAddress, fromBlock, toBlock, order = "desc", pageKey = null }) {
     const params = {
       fromBlock: "0x" + fromBlock.toString(16),
       toBlock: "0x" + toBlock.toString(16),

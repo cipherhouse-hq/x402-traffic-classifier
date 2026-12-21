@@ -1,6 +1,7 @@
 // OpenAPI discovery document for x402scan and agents (GET /openapi.json).
-import { sales, terms } from "./report-payment.mjs";
-import { OUTPUT_SCHEMA, ASSET_CHECKSUM, PAY_TO_CHECKSUM, X402_SELLER_REPORT_PATH, FREE_SCAN_PATH, SCAN_NOTE, MCP_PATH, mcpDiscovery }
+import { terms } from "./report-payment.mjs";
+import { paymentsOpenAt } from "./payment-hosts.mjs";
+import { OUTPUT_SCHEMA, ASSET_CHECKSUM, PAY_TO_CHECKSUM, X402_SELLER_REPORT_PATH, FREE_SCAN_PATH, SCAN_NOTE, FUNDING_NOTE, MCP_PATH, mcpDiscovery }
   from "./x402-seller-report.mjs";
 
 const addressParam = {
@@ -31,7 +32,7 @@ const reportSchema = {
 // While paid reports are closed: only the free MCP lookup, no price and no paid path.
 export function openApiDocument(origin) {
   const doc = fullDocument(origin);
-  if (!sales.closed) return doc;
+  if (paymentsOpenAt(origin)) return doc;
   delete doc.paths[X402_SELLER_REPORT_PATH];
   delete doc.paths[FREE_SCAN_PATH];
   doc.info = { title: "CipherHouse x402 seller lookup", version: doc.info.version,
@@ -46,7 +47,7 @@ function fullDocument(origin) {
     info: {
       title: "CipherHouse x402 seller report",
       version: "1.0.0",
-      description: "Paid x402 seller report for a Base payTo address, from a full 30-day live scan of its x402 USDC payments.",
+      description: "Paid x402 seller report for a Base payTo address, from a full 30-day live scan of its x402 USDC payments. " + FUNDING_NOTE,
       "x-guidance": "1. " + SCAN_NOTE.replace("Then call", "2. Then call") +
         " Payment: 1 USDC on Base (x402 exact scheme, v1 X-PAYMENT or v2 PAYMENT-SIGNATURE).",
       contact: { name: "CipherHouse", email: "cipherhouse@ratingplay.cc", url: origin + "/" },
@@ -80,7 +81,7 @@ function fullDocument(origin) {
                 required: ["address", "report_url", "report"],
               } } },
             },
-            202: { description: "Payment settled, waiting for Base confirmations. Retry with the X-Report-Recovery header." },
+            202: { description: "Waiting for Base to confirm this payment. Do not pay again. Retry with the X-Report-Recovery header." },
             400: { description: "Invalid address.", content: { "application/json": { schema: errorSchema } } },
             402: { description: "Payment Required (x402 challenge in the body and PAYMENT-REQUIRED header)." },
             409: {
@@ -92,7 +93,7 @@ function fullDocument(origin) {
                 required: ["error", "charged", "scan"],
               } } },
             },
-            503: { description: "Payment or confirmation unavailable. Retry later.", content: { "application/json": { schema: errorSchema } } },
+            503: { description: "Payment status unavailable. Retry with the same signed payment or recovery key. Do not sign again.", content: { "application/json": { schema: errorSchema } } },
           },
         },
       },

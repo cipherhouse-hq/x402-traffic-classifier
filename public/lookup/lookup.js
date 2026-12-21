@@ -2,7 +2,7 @@ import {formatShareRoundHalfUp} from "/share-percent.js";
 import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=7";
 
 import { windowLabel } from "/live-report.js?live=1";
-import { resetOffer, updateOffer } from "/seller-step.js?live=15";
+import { resetOffer, resumePayment, updateOffer } from "/seller-step.js?live=16";
 const cachedBlock = Number(document.getElementById("sellerStep")?.dataset.block);
 const attribution = new URLSearchParams(location.search);
 const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";
@@ -495,6 +495,7 @@ async function runLookup(rawAddr) {
   const norm = normalizeAddress(trimmed);
   currentLookupAddress = norm;
   resetOffer();
+  void resumePayment(norm);
   const targetPath = `/lookup/${norm}/`;
   if (window.location.pathname !== targetPath || window.location.search) {
     window.history.replaceState(null, "", targetPath);

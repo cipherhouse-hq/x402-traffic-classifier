@@ -1,6 +1,7 @@
 // Agent-facing x402 route for the existing 1 USDC seller report.
 // Same price, payTo, asset and settlement as the lookup page's paid step.
-import { sales, terms } from "./report-payment.mjs";
+import { terms } from "./report-payment.mjs";
+import { paymentsOpenAt } from "./payment-hosts.mjs";
 
 export const X402_SELLER_REPORT_PATH = "/api/x402/seller-report";
 export const ASSET_CHECKSUM = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
@@ -18,9 +19,11 @@ export const SCAN_NOTE =
   "Then call this route with the same address and &to=<same block>. " +
   "Without a finished scan the paid call returns 409 and no payment is taken.";
 
+export const FUNDING_NOTE = "We trace funding back up to 1.5 million Base blocks from the last payment, about 3.47 days at 200 ms per block.";
+
 export const DESCRIPTION =
   "CipherHouse seller report for a Base x402 payTo address: daily payer mix (human, agent, script, operator test), " +
-  "daily payment counts and payer funding sources from the full live scan of the last 30 days. " + SCAN_NOTE;
+  "daily payment counts and payer funding sources from the full live scan of the last 30 days. " + FUNDING_NOTE + " " + SCAN_NOTE;
 
 // Exact free-scan steps for one address and block, returned in the 409 body.
 export function scanSteps(origin, address, to) {
@@ -107,13 +110,14 @@ export function v1Requirements(resource) {
 }
 
 // v2 challenge (PAYMENT-REQUIRED header). accepts[] is the exact `terms`
-// object the settlement code compares against, plus a bazaar discovery block.
-export function v2Challenge(resource, error = "Payment required") {
+// object the settlement code compares against, plus a bazaar discovery block. `reportId` names the stored
+// report the price is for; a v2 client sends the accepted entry back unchanged.
+export function v2Challenge(resource, error = "Payment required", reportId = "") {
   return {
     x402Version: 2,
     error,
     resource: { url: resource, description: DESCRIPTION, mimeType: "application/json" },
-    accepts: [terms],
+    accepts: [reportId ? { ...terms, extra: { ...terms.extra, reportId } } : terms],
     extensions: {
       bazaar: {
         info: { input: { type: "http", method: "GET" }, output: { type: "json" } },
@@ -166,7 +170,7 @@ export function v1Body(resource, error = "Payment required") {
 
 const b64 = obj => btoa(JSON.stringify(obj));
 
-export function paymentRequired(url, address, error) {
+export function paymentRequired(url, address, error, reportId) {
   const resource = resourceUrl(url, address);
   return new Response(JSON.stringify(v1Body(resource, error)), {
     status: 402,
@@ -175,7 +179,7 @@ export function paymentRequired(url, address, error) {
       "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Expose-Headers": "PAYMENT-REQUIRED, X-PAYMENT-RESPONSE, PAYMENT-RESPONSE, X-Report-Recovery",
-      "PAYMENT-REQUIRED": b64(v2Challenge(resource, error)),
+      "PAYMENT-REQUIRED": b64(v2Challenge(resource, error, reportId)),
     },
   });
 }
@@ -195,13 +199,13 @@ export function mcpDiscovery(origin) {
     auth: "none",
     tools: [
       { name: "lookup_seller", price: "free" },
-      ...(sales.closed ? [] : [{ name: "seller_report", price: "1 USDC on Base", payment: "x402 v2 in params._meta[\"x402/payment\"] or PAYMENT-SIGNATURE" }]),
+      ...(!paymentsOpenAt(origin) ? [] : [{ name: "seller_report", price: "1 USDC on Base", payment: "x402 v2 in params._meta[\"x402/payment\"] or PAYMENT-SIGNATURE" }]),
     ],
   };
 }
 
 export function discoveryManifest(origin) {
-  if (sales.closed) {
+  if (!paymentsOpenAt(origin)) {
     return { version: 1, x402Version: 1, name: "CipherHouse x402 seller lookup", homepage: origin + "/",
       resources: [], mcp: mcpDiscovery(origin), endpoints: [] };
   }

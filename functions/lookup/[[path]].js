@@ -2,8 +2,9 @@ import {formatShareRoundHalfUp} from "../../public/share-percent.js";
 import { reportStore } from "../../src/stores.mjs";
 export {formatShareRoundHalfUp};
 import {track, source} from "../../src/report-metrics.mjs";
-import {offer, validReport} from "../../src/report-offer.mjs";
-import {scanKey} from "../../src/report-scan.mjs";
+import {offer} from "../../src/report-offer.mjs";
+import {findReport} from "../../src/report-store.mjs";
+import {paymentsOpenAt} from "../../src/payment-hosts.mjs";
 import { isPreviewHost } from "../_middleware.js";
 import { renderNoDataLookupOgPng } from "./og-card.js";
 import { stripShareTags, stripJsonLd } from "../../src/share-tags.mjs";
@@ -468,15 +469,12 @@ export async function onRequest(context) {
     context.waitUntil(track(context, "sample_to_lookup"));
   const canonicalOrigin = preview ? url.origin : "https://x402.ratingplay.cc";
   let html = buildLookupHtml(baseHtml, { payTo, origin: canonicalOrigin, sellersPayload });
-  if (!preview && env.REPORT_CLAIMS && env.SELLER_REPORTS) {
+  if (paymentsOpenAt(url) && env.REPORT_CLAIMS) {
     try {
-      const to = Number(url.searchParams.get("to") || await reportStore(env).get("latest:"+payTo));
-      if (Number.isSafeInteger(to) && to>0) {
-        const report = await reportStore(env).get(scanKey(payTo,to),"json");
-        if (validReport(report,payTo) && report.to===to) {
-          html = html.replace('<section id="sellerStep" aria-live="polite" hidden></section>',
-            () => '<section id="sellerStep" aria-live="polite" data-block="'+to+'">'+offer(report)+'</section>');
-        }
+      const ready = await findReport(reportStore(env), payTo, url.searchParams.get("to"));
+      if (ready) {
+        html = html.replace('<section id="sellerStep" aria-live="polite" hidden></section>',
+          () => '<section id="sellerStep" aria-live="polite" data-block="'+ready.report.to+'">'+offer(ready.report)+'</section>');
       }
     } catch { /* A cache miss must never block the free lookup. */ }
   }

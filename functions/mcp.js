@@ -6,8 +6,8 @@ import { isPreviewHost, PROD_HOST } from "./_middleware.js";
 import { loadSellersJson, lookupSummary } from "./lookup/[[path]].js";
 import { onRequest as sellerReportRoute } from "./api/x402/seller-report.js";
 import { track } from "../src/report-metrics.mjs";
-import { sales } from "../src/report-payment.mjs";
-import { X402_SELLER_REPORT_PATH, FREE_SCAN_PATH, resourceUrl } from "../src/x402-seller-report.mjs";
+import { paymentsOpenAt } from "../src/payment-hosts.mjs";
+import { X402_SELLER_REPORT_PATH, FREE_SCAN_PATH, FUNDING_NOTE, resourceUrl } from "../src/x402-seller-report.mjs";
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 export const LATEST_PROTOCOL = PROTOCOL_VERSIONS[0];
@@ -54,7 +54,7 @@ export const TOOLS = [
     title: "Buy the seller report (1 USDC)",
     description:
       "Paid, 1 USDC on Base via x402. Returns the full seller report from a live scan of the last 30 days: payer mix " +
-      "by class, daily payment counts and where payers' funds came from, plus a permanent report link. Run the free scan " +
+      "by class, daily payment counts and where payers' funds came from, plus a permanent report link. " + FUNDING_NOTE + " Run the free scan " +
       "first (POST " + FREE_SCAN_PATH + "?address=<payTo>&to=<current Base block>&event=offer, repeat while it returns 202). " +
       "An unpaid call returns the x402 payment requirements; sign them and retry with the payment in " +
       "params._meta[\"x402/payment\"] or the PAYMENT-SIGNATURE header. If no finished scan exists, nothing is charged.",
@@ -72,7 +72,7 @@ export const TOOLS = [
 ];
 
 // While paid reports are closed the paid tool is not offered; calling it still answers (closed, or a finished order).
-const offeredTools = () => (sales.closed ? TOOLS.filter(t => t.name !== "seller_report") : TOOLS);
+const offeredTools = url => (paymentsOpenAt(url) ? TOOLS : TOOLS.filter(t => t.name !== "seller_report"));
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -138,14 +138,14 @@ export async function lookupSeller(ctx, url, args) {
   const origin = publicOrigin(url);
   const links = {
     lookup_url: `${origin}/lookup/${address}/?src=mcp`,
-    ...(sales.closed ? {} : {
+    ...(!paymentsOpenAt(url) ? {} : {
       paid_report_url: `${origin}/lookup/${address}/?src=mcp#sellerStep`,
       paid_report_x402: resourceUrl(url, address),
     }),
   };
   const summary = lookupSummary(sellers, address);
   const structuredContent = { ...summary, links,
-    ...(sales.closed ? {} : { paid_report: { tool: "seller_report", price: "1 USDC on Base" } }) };
+    ...(!paymentsOpenAt(url) ? {} : { paid_report: { tool: "seller_report", price: "1 USDC on Base" } }) };
   return { content: [{ type: "text", text: lookupText(summary, links) }], structuredContent };
 }
 
@@ -193,6 +193,7 @@ export async function sellerReport(ctx, url, args, meta) {
   const payment = paymentHeaders(ctx.request, meta);
   const target = new URL(X402_SELLER_REPORT_PATH, url.origin);
   target.searchParams.set("address", address);
+  if (url.searchParams.get("src") === "internal") target.searchParams.set("src", "internal");
   if (args.to !== undefined) target.searchParams.set("to", String(args.to));
   const paying = Boolean(payment["PAYMENT-SIGNATURE"] || payment["X-PAYMENT"]);
   if (paying) schedule(ctx, track(ctx, "pay_started", MCP_SOURCE));
@@ -202,7 +203,7 @@ export async function sellerReport(ctx, url, args, meta) {
     request: new Request(target, { method: "GET", headers: payment }),
     env: ctx.env,
     waitUntil: p => schedule(ctx, p),
-  });
+  }, MCP_SOURCE);
   const body = await res.json().catch(() => ({}));
   const pass = {};
   for (const h of ["PAYMENT-REQUIRED", "PAYMENT-RESPONSE", "X-PAYMENT-RESPONSE", "X-Report-Recovery"]) {
@@ -218,7 +219,6 @@ export async function sellerReport(ctx, url, args, meta) {
   }
   if (res.status === 200) {
     const settlement = safeDecode(pass["PAYMENT-RESPONSE"]);
-    if (paying) schedule(ctx, track(ctx, "paid", MCP_SOURCE)); // recovery retries are not new sales
     return {
       result: {
         content: [{ type: "text", text: reportText(address, body.report || {}, body.report_url) }],
@@ -232,7 +232,7 @@ export async function sellerReport(ctx, url, args, meta) {
     const key = pass["X-Report-Recovery"];
     return {
       result: {
-        content: [{ type: "text", text: "Payment settled; waiting for Base confirmations. Call seller_report again with the same " +
+        content: [{ type: "text", text: "Waiting for Base to confirm this payment. Call seller_report again with the same " +
           "address and params._meta[\"cipherhouse/recovery\"] set to the recovery key. Do not pay again." }],
         structuredContent: { status: "confirming", recovery: key || null, retry: body.retry || null },
       },
@@ -240,7 +240,7 @@ export async function sellerReport(ctx, url, args, meta) {
     };
   }
   if (body.error === "payments_closed") return { result: toolError(body.message, body) };
-  if (res.status === 409) {
+  if (body.error === "report_not_ready") {
     return { result: toolError(body.message || "No finished scan for this address. No payment was taken.", body), headers: pass };
   }
   const key = pass["X-Report-Recovery"];
@@ -274,13 +274,13 @@ export async function handleMessage(ctx, url, msg) {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
-        instructions: sales.closed ? FREE_INSTRUCTIONS : INSTRUCTIONS,
+        instructions: paymentsOpenAt(url) ? INSTRUCTIONS : FREE_INSTRUCTIONS,
       }) };
     }
     case "ping":
       return { body: rpcResult(id, {}) };
     case "tools/list":
-      return { body: rpcResult(id, { tools: offeredTools() }) };
+      return { body: rpcResult(id, { tools: offeredTools(url) }) };
     case "tools/call": {
       const name = params.name;
       const args = params.arguments ?? {};

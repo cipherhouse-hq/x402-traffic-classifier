@@ -5,6 +5,30 @@ export const DEFAULT_LOOKBACK_DAYS = 30;
 export const DEFAULT_TICK_MS = 15000;
 export const PHASE1_WEIGHT = 0.65;
 export const OFFER_ERROR_MESSAGE = "Full report unavailable because the scan could not be saved.";
+// Why the server has no report for a seller (reason in its 409).
+const REASON_MESSAGES = {
+  over_payers: OVER_PAYERS_MESSAGE,
+  over_cap: "Full report unavailable because the live scan reached its transfer limit.",
+  no_payments: "Full report unavailable because the live scan found no payments.",
+  inactive: "A full report needs at least 10 payments in both the first and last seven days.",
+};
+
+// Before a payment a call that got no answer from the shop is retried quietly, at most twice.
+export const QUIET_RETRY_MS = [1000, 2000];
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export async function quietly(call, { signal, delays = QUIET_RETRY_MS, stop = () => false } = {}) {
+  for (let i = 0; ; i++) {
+    let response, failure;
+    try { response = await call(); } catch (error) { failure = error; }
+    const answered = response && response.status < 500 && response.status !== 429;
+    if (answered || i >= delays.length || signal?.aborted || stop()) {
+      if (failure) throw failure;
+      return response;
+    }
+    await pause(delays[i] * (1 + Math.random() * 0.2));
+  }
+}
 
 export function estimateRemainingMinutes({
   done = 0,
@@ -272,7 +296,8 @@ export async function pollOffer({
   showDelayMs = 800,
   tickMs = DEFAULT_TICK_MS,
   initialMinutes = DEFAULT_INITIAL_MINUTES,
-  maxPolls = 96,
+  maxPolls = 160,
+  retryDelays = QUIET_RETRY_MS,
   isHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden",
   waitForVisible = defaultWaitForVisible,
   maxHiddenResumes = 5,
@@ -361,7 +386,8 @@ export async function pollOffer({
       if (signal?.aborted) return { status: "aborted" };
       let response;
       try {
-        response = await post(cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+        response = await quietly(() => post(cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
+          { signal, delays: retryDelays, stop: isHidden });
       } catch {
         if (showTimer !== null) {
           clearTimeout(showTimer);
@@ -416,7 +442,7 @@ export async function pollOffer({
       if (response.status === 409) {
         const body = await response.json?.().catch(() => null);
         if (signal?.aborted) return { status: "aborted" };
-        if (body?.reason === "over_payers") message = OVER_PAYERS_MESSAGE;
+        message = REASON_MESSAGES[body?.reason] || message;
       }
       const err = { status: "error", code: response.status, message };
       onState(err);

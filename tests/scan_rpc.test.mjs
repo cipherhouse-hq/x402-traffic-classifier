@@ -27,7 +27,7 @@ test("calls go to Alchemy first and fall back to the public node when throttled"
     const body = JSON.parse(init.body);
     return Response.json({ jsonrpc: "2.0", id: body.id, result: "0x10" });
   };
-  const rpc = new ScanRpc("https://alchemy.test", { fallbackUrl: "https://public.test", fetchFn });
+  const rpc = new ScanRpc("https://alchemy.test", { fallbackUrls: ["https://public.test"], fetchFn });
   rpc.alchemyPost = function (payload) { return ScanRpc.prototype.alchemyPost.call(this, payload, []); };
   assert.equal(await rpc.single("eth_blockNumber", []), "0x10");
   assert.deepEqual(hits, ["https://alchemy.test", "https://public.test"]);

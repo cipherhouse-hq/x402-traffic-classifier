@@ -1,10 +1,10 @@
 import { reportStore } from "../../../src/stores.mjs";
 import { scanRpc } from "../../../src/scan-rpc.mjs";
 import { isProdHost } from "../../_middleware.js";
-import { decodePayment, decodePaymentV1, openOrder, finishOrder } from "../../../src/report-settlement.mjs";
-import { closedBody, digest, sales, terms } from "../../../src/report-payment.mjs";
-import { scanKey } from "../../../src/report-scan.mjs";
-import { validReport } from "../../../src/report-offer.mjs";
+import { paymentsOpenAt } from "../../../src/payment-hosts.mjs";
+import { readPayment, resumeOrder, sellReport } from "../../../src/report-sale.mjs";
+import { findReport } from "../../../src/report-store.mjs";
+import { closedBody, terms } from "../../../src/report-payment.mjs";
 import {
   DESCRIPTION, SCAN_NOTE, paymentRequired, resourceUrl, scanSteps, settlementHeader, v1Requirements,
 } from "../../../src/x402-seller-report.mjs";
@@ -27,19 +27,8 @@ function json(body, status, extra = {}) {
   });
 }
 
-export const CONFIRM_ATTEMPTS = 10;
-export const CONFIRM_DELAY_MS = 1500;
-
-function paid(url, address, report, claim, network) {
-  const header = settlementHeader(claim, network);
-  return json({
-    address,
-    report_url: url.origin + "/report?address=" + address + "&token=" + claim.token,
-    report,
-  }, 200, { "X-PAYMENT-RESPONSE": header, "PAYMENT-RESPONSE": header });
-}
-
-export async function onRequest(ctx) {
+// `as` is how a sale is counted when another route calls this one (see src/report-metrics.mjs).
+export async function onRequest(ctx, as) {
   const { request, env } = ctx;
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method_not_allowed" }, 405, { Allow: "GET, OPTIONS" });
@@ -47,27 +36,27 @@ export async function onRequest(ctx) {
   const url = new URL(request.url);
   const address = String(url.searchParams.get("address") || "").trim().toLowerCase();
   const validAddress = /^0x[a-f0-9]{40}$/.test(address);
-  const signature = request.headers.get("PAYMENT-SIGNATURE");
-  const legacy = request.headers.get("X-PAYMENT");
-  const recoveryKey = request.headers.get("X-Report-Recovery");
+  // HEAD never takes a payment: nobody can receive a report from it.
+  const header = name => request.method === "HEAD" ? null : request.headers.get(name);
+  const signature = header("PAYMENT-SIGNATURE"), legacy = header("X-PAYMENT"), recoveryKey = header("X-Report-Recovery");
+  const open = paymentsOpenAt(url);
 
-  // Closed: no price challenge and no facilitator call. Only a recovery key for an existing order goes on.
-  if (sales.closed && (signature || legacy || !recoveryKey)) return json(closedBody(), 503);
-
-  // Unpaid probes always get the challenge, so directories can index the route.
-  if (!signature && !legacy && !recoveryKey) return paymentRequired(url, validAddress ? address : null);
+  // Closed: no price challenge and no facilitator call. Only a payment already made goes on.
+  if (!open && ((!signature && !legacy && !recoveryKey) || !isProdHost(url))) return json(closedBody(), 503);
+  // Probes without a seller always get the challenge, so directories can index the route.
+  if (!signature && !legacy && !recoveryKey && !validAddress) return paymentRequired(url, null);
+  if (!validAddress && !open) return json(closedBody(), 503);
   if (!validAddress) return json({ error: "invalid_address", message: "address must be 0x followed by 40 hex characters" }, 400);
 
-  const db = env?.REPORT_CLAIMS, store = reportStore(env);
-  // Payments are only accepted where the production claim store exists.
-  if (!isProdHost(url) || !db || !store) return json({ error: "payment_unavailable" }, 503);
+  const store = reportStore(env);
+  if (!env?.REPORT_CLAIMS || !store) return open ? json({ error: "payment_unavailable" }, 503) : json(closedBody(), 503);
 
-  // The report must already exist before any money moves.
-  const to = Number(url.searchParams.get("to") || await store.get("latest:" + address));
-  const report = Number.isSafeInteger(to) && to > 0 ? await store.get(scanKey(address, to), "json") : null;
-  if (!validReport(report, address) || report.to !== to) {
+  const to = url.searchParams.get("to");
+  const resource = { url: resourceUrl(url, address), description: DESCRIPTION, mimeType: "application/json" };
+  const retry = resource.url + (to ? "&to=" + to : "");
+  const notReady = async () => {
     // Name the exact free call, with a concrete block, before any money moves.
-    const block = Number.isSafeInteger(to) && to > 0 ? to : await currentBlock(env);
+    const block = /^[1-9]\d{0,15}$/.test(to || "") ? Number(to) : await currentBlock(env);
     return json({
       error: "report_not_ready",
       charged: false,
@@ -75,50 +64,54 @@ export async function onRequest(ctx) {
       scan: scanSteps(url.origin, address, block),
       lookup: url.origin + "/lookup/" + address + "/",
     }, 409);
-  }
-  const reportId = scanKey(address, to);
-  const resource = resourceUrl(url, address);
-  const retry = resource + "&to=" + to;
+  };
+  // The price is only shown for a finished, stored report.
+  const offer = async error => {
+    const ready = await findReport(store, address, to);
+    return ready ? paymentRequired(url, address, error, ready.id) : notReady();
+  };
 
-  let key = recoveryKey;
-  let network = terms.network;
-  if (signature || legacy) {
-    const payment = signature
-      ? decodePayment(signature, { url: resource, description: DESCRIPTION, mimeType: "application/json" })
-      : decodePaymentV1(legacy);
-    if (!payment) return paymentRequired(url, address, "Invalid or expired payment");
-    const v1 = payment.x402Version === 1;
-    if (v1) network = "base";
-    key = crypto.randomUUID();
-    try {
-      const opened = await openOrder(db, reportId, report, payment, await digest(key),
-        v1 ? v1Requirements(resource) : terms);
-      if (!opened) return paymentRequired(url, address, "Payment rejected by facilitator");
-    } catch {
-      // Reserved, but settlement was not confirmed. The recovery key resumes it.
-      return json({ error: "settlement_unconfirmed", retry }, 503, { "X-Report-Recovery": key });
-    }
-  } else {
-    if (!/^[0-9a-f-]{36}$/.test(key)) return json({ error: "invalid_recovery_key" }, 400);
-    const order = await db.prepare("SELECT 1 FROM report_orders WHERE recovery=? AND report_id=?")
-      .bind(await digest(key), reportId).first();
-    if (!order) return sales.closed ? json(closedBody(), 503) : paymentRequired(url, address);
-  }
-
-  const recovery = await digest(key);
-  const attempts = signature || legacy ? CONFIRM_ATTEMPTS : 1;
+  let key = null, network = terms.network;
   try {
-    for (let i = 0; i < attempts; i++) {
-      if (i) await new Promise(resolve => setTimeout(resolve, CONFIRM_DELAY_MS));
-      const claim = await finishOrder(db, reportId, recovery, request.headers.get("X-Report-Authorization"));
-      if (claim) return paid(url, address, report, claim, network);
+    let sale;
+    if (signature || legacy) {
+      const payment = await readPayment(signature || legacy, signature ? 2 : 1, resource);
+      if (!payment) return open ? await offer("Invalid or expired payment") : json(closedBody(), 503);
+      if (payment.version === 1) network = "base";
+      key = payment.token;
+      sale = await sellReport(ctx, { payment, address, to, store, open, as,
+        requirements: payment.version === 1 ? v1Requirements(resource.url) : terms });
+    } else if (recoveryKey) {
+      if (!/^[0-9a-f]{64}$/.test(recoveryKey)) return open ? json({ error: "invalid_recovery_key" }, 400) : json(closedBody(), 503);
+      key = recoveryKey;
+      sale = await resumeOrder(ctx, { token: key, address, as });
+      if (!sale) return open ? await offer() : json(closedBody(), 503);
+    } else {
+      return await offer();
     }
-  } catch {
-    return json({ error: "confirmation_unavailable", retry }, 503, { "X-Report-Recovery": key });
+    if (sale.state === "paid") {
+      const settlement = settlementHeader(sale, network);
+      return json({
+        address,
+        report_url: url.origin + "/report?address=" + address + "&token=" + sale.token,
+        report: sale.report,
+      }, 200, { "X-PAYMENT-RESPONSE": settlement, "PAYMENT-RESPONSE": settlement });
+    }
+    if (sale.state === "closed") return json(closedBody(), 503);
+    if (sale.state === "not_ready") return await notReady();
+    if (sale.state === "conflict") return json({ error: "payment_already_used" }, 409);
+    if (sale.state === "invalid") return await offer("Invalid or expired payment");
+    if (sale.state === "refused") return open ? await offer("Payment rejected by facilitator") : json(closedBody(), 503);
+    if (sale.state === "confirming") return json({
+      status: "confirming",
+      message: "Waiting for Base to confirm this payment. Do not pay again. Retry with the X-Report-Recovery header.",
+      retry,
+    }, 202, { "X-Report-Recovery": key });
+    // It may have been charged, so the same payment has to come again.
+    return json({ error: "settlement_unconfirmed", message: "Retry with the same signed payment. Do not sign again.", retry }, 503, { "X-Report-Recovery": key });
+  } catch (error) {
+    console.error("Seller report failed:", error?.message);
+    return key ? json({ error: "confirmation_unavailable", retry }, 503, { "X-Report-Recovery": key })
+      : json({ error: "payment_unavailable" }, 503);
   }
-  return json({
-    status: "confirming",
-    message: "Payment settled; waiting for Base confirmations. Retry with the X-Report-Recovery header.",
-    retry,
-  }, 202, { "X-Report-Recovery": key });
 }

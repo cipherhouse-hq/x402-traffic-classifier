@@ -20,14 +20,14 @@ import {
   HIGH_NONCE_FUNDER_CUTOFF,
 } from "../public/lookup/classifier.js";
 import { validReport } from "./report-offer.mjs";
-import { MAX_PAYERS } from "../public/live-report.js";
+import { MAX_PAYERS, reportRows, trendReady } from "../public/live-report.js";
 import { ScanRpc, transferFromAlchemy } from "./scan-rpc.mjs";
 
 export function scanKey(address, to) {
   return ["verified", HEURISTIC_VERSION, address, to - DEFAULT_LOOKBACK_BLOCKS + 1, to].join(":");
 }
 
-// Public RPC rate limits hit Cloudflare egress intermittently. A transient failure
+// RPC rate limits hit Cloudflare egress intermittently. A transient failure
 // keeps the last saved scan state and hands back a fresh cursor, so the client's
 // poll loop resumes the same scan instead of losing every step done so far.
 export const TRANSIENT_SCAN_ERRORS = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
@@ -39,6 +39,10 @@ export const ALCHEMY_TRACE_ADDRESSES = 16;
 // Alchemy steps: 60 transactions (+ up to 60 receipts, 2,400 CU) and 50 payer profiles (2,000 CU).
 export const ALCHEMY_TX_PER_STEP = 60;
 export const ALCHEMY_PROFILES_PER_STEP = 50;
+// Transfers come from Alchemy's index, which can be a few seconds behind the chain. After this many
+// misses in a row the scan reads the logs of the public endpoints instead.
+const INDEX_LAG_BLOCKS = 50, INDEX_LAG_MS = 3000;
+const MAX_INDEX_MISSES = 3;
 const profileBatch = (state) => state.profileBatch || PROFILE_BATCH_SIZE;
 const FUNDER_NONCE_BATCH_SIZE = 50;
 
@@ -76,67 +80,116 @@ function scanProgress(to, state) {
   };
 }
 
+// The state before the last one stays, so a step whose answer was lost can be asked for again.
 async function saveCursor(store, state, progress) {
-  const next = crypto.randomUUID();
+  const next = crypto.randomUUID(), old = state.previous;
+  state.previous = state.cursor;
+  state.cursor = next;
   await store.put("pending:" + next, JSON.stringify(state), { expirationTtl: 600 });
+  if (old) await store.put("pending:" + old, "", { expirationTtl: 60 });
   return progress ? { cursor: next, ...progress } : { cursor: next };
 }
 
-// Only opaque continuation IDs leave the server. Raw inputs expire independently
-// of the aggregate cache and cannot be read through the paid-link namespace.
+// One step of the scan. Returns a cursor for the next one, the finished report, or the reason why this
+// seller cannot have one. Only opaque continuation IDs leave the server, and the raw inputs expire.
 export async function advance(store, payTo, to, cursor, rpc = new ScanRpc(null)) {
   const key = scanKey(payTo, to);
   const startBlock = to - DEFAULT_LOOKBACK_BLOCKS + 1;
-  let state;
+  // `wallets` are the senders of every transfer to the seller. The other lists name them by position:
+  // `queue` holds transfers still to be checked, `settlements` the x402 payments among them. Kept
+  // short, because the state is read and written again in every step.
+  const fresh = source => ({ key, source, head: false, next: to, count: 0, wallets: [], queue: [], held: [], settlements: [], retries: 0 });
+  let state, text;
   if (cursor) {
     if (!/^[a-f0-9-]{36}$/.test(cursor)) return null;
-    state = await store.get("pending:" + cursor, "json");
+    text = await store.get("pending:" + cursor);
+    state = text && JSON.parse(text);
     if (state?.key !== key) return null;
   } else {
     if (startBlock < 0) return null;
-    state = { key, head: false, next: to, count: 0, queue: [], settlements: [], funders: [], retries: 0 };
+    state = fresh(rpc.alchemy ? "index" : "logs");
+    text = JSON.stringify(state);
   }
-  const snapshot = JSON.stringify(state);
   try {
     return await step(store, payTo, to, startBlock, state, rpc);
   } catch (error) {
-    if (!TRANSIENT_SCAN_ERRORS.has(error?.code)) throw error;
-    const resume = JSON.parse(snapshot);
-    resume.retries = (resume.retries || 0) + 1;
-    if (resume.retries > MAX_SCAN_RETRIES) throw error;
+    if (!TRANSIENT_SCAN_ERRORS.has(error?.code) && !error?.index) throw error;
+    let resume = JSON.parse(text);
+    const retries = (resume.retries || 0) + 1;
+    if (retries > MAX_SCAN_RETRIES) throw error;
+    if (error.index && (resume.misses = (resume.misses || 0) + 1) >= MAX_INDEX_MISSES) {
+      if (resume.phase) Object.assign(resume, { source: "logs" }, traceRange(resume, "logs"));
+      else resume = { ...fresh("logs"), cursor: resume.cursor, previous: resume.previous };
+    }
+    resume.retries = retries;
     return saveCursor(store, resume, scanProgress(to, resume));
   }
 }
+
+// The funding trace covers the last MAX_TRACE_BLOCKS before the newest payment.
+function traceRange({ traceStart, traceEnd, payers }, source) {
+  return {
+    traceNext: traceEnd,
+    traceTotalChunks: source === "index"
+      ? TRACE_STEP_CHUNKS * Math.ceil((payers.length + 1) / ALCHEMY_TRACE_ADDRESSES)
+      : Math.max(1, Math.ceil((traceEnd - traceStart + 1) / CHUNK_BLOCKS)),
+    traceIndex: 0,
+    traceDoneChunks: 0,
+    tracePageKey: null,
+    payToFunded: [],
+    payerFunders: {},
+  };
+}
+
+const toRow = (tr, wallet) => [tr.tx_hash, tr.log_index, tr.block_number, tr.timestamp, wallet, tr.amount_usdc];
+const newestFirst = (a, b) => b[2] - a[2] || b[1] - a[1];
 
 async function step(store, payTo, to, startBlock, state, rpc) {
   const key = state.key;
   if (state.head === false) {
     const head = Number(await rpc.single("eth_blockNumber", []));
+    // The node that answers can be a moment behind the one that named the block.
+    if (head < to && to - head < INDEX_LAG_BLOCKS) throw Object.assign(new Error("Block not reached yet"), { code: "INCOMPLETE" });
     if (!Number.isSafeInteger(head) || head < to) return null;
+    if (state.source === "index" && head - to < INDEX_LAG_BLOCKS) await new Promise(r => setTimeout(r, INDEX_LAG_MS));
     state.head = true;
     state.recent = head - to < 108000;
   }
 
   if (!state.phase) {
-    if (rpc.alchemy && !state.queue.length && state.next >= startBlock) {
+    // Adds transfers to the queue. False when the seller has too many for one report.
+    const enqueue = (transfers) => {
+      const known = new Map(state.wallets.map((wallet, i) => [wallet, i]));
+      for (const tr of transfers) {
+        if (!tr?.timestamp || !tr.tx_hash || tr.pay_to !== payTo) throw Object.assign(new Error("Incomplete transfer"), { code: "INCOMPLETE" });
+        if (++state.count >= MAX_SETTLEMENTS) return false;
+        if (!known.has(tr.payer)) {
+          known.set(tr.payer, state.wallets.length);
+          state.wallets.push(tr.payer);
+        }
+        state.queue.push(toRow(tr, known.get(tr.payer)));
+      }
+      state.queue.sort(newestFirst);
+      return true;
+    };
+    if (state.source === "index" && !state.queue.length && state.next >= startBlock) {
       // One page of up to 1,000 incoming USDC transfers, newest first.
       const page = await rpc.assetTransfers({
         toAddress: payTo, fromBlock: startBlock, toBlock: to, pageKey: state.pageKey,
       });
-      const funders = new Set(state.funders);
-      for (const t of page.transfers) {
-        const tr = transferFromAlchemy(t);
-        if (!tr?.timestamp || !tr.tx_hash || tr.pay_to !== payTo || ++state.count >= MAX_SETTLEMENTS) {
-          return null;
-        }
-        state.queue.push(tr);
-        funders.add(tr.payer);
-        state.next = Math.min(state.next, tr.block_number - 1);
-      }
+      state.misses = 0;
+      state.queue = state.held;
+      state.held = [];
+      if (!enqueue(page.transfers.map(transferFromAlchemy))) return { reason: "over_cap" };
       state.pageKey = page.pageKey;
-      if (!page.pageKey) state.next = startBlock - 1;
-      state.funders = [...funders];
-      state.queue.sort((a, b) => b.block_number - a.block_number || b.log_index - a.log_index);
+      if (page.pageKey && state.queue.length) {
+        // The last block may go on in the next page.
+        const last = state.queue.at(-1)[2];
+        state.held = state.queue.filter((x) => x[2] === last);
+        state.queue = state.queue.filter((x) => x[2] !== last);
+        state.next = last - 1;
+        if (!state.queue.length) return saveCursor(store, state, scanProgress(to, state));
+      } else if (!page.pageKey) state.next = startBlock - 1;
     } else if (!state.queue.length && state.next >= startBlock) {
       const calls = [];
       while (state.next >= startBlock && calls.length < LOG_BATCH_CHUNKS * 2) {
@@ -156,56 +209,32 @@ async function step(store, payTo, to, startBlock, state, rpc) {
         rpc.batch(calls.slice(0, LOG_BATCH_CHUNKS)),
         rpc.batch(calls.slice(LOG_BATCH_CHUNKS)),
       ]);
-      const funders = new Set(state.funders);
-      for (const logs of batches.flat()) {
-        for (const log of logs) {
-          const tr = parseTransferLog(log);
-          if (
-            log.removed ||
-            !tr?.timestamp ||
-            !tr.tx_hash ||
-            tr.pay_to !== payTo ||
-            ++state.count >= MAX_SETTLEMENTS
-          ) {
-            return null;
-          }
-          state.queue.push(tr);
-          funders.add(tr.payer);
-        }
-      }
-      state.funders = [...funders];
-      state.queue.sort((a, b) => b.block_number - a.block_number || b.log_index - a.log_index);
+      const logs = batches.flat(2);
+      if (!enqueue(logs.map((log) => (log.removed ? null : parseTransferLog(log))))) return { reason: "over_cap" };
     }
     if (state.queue.length) {
       // Keep every log of a transaction together for settlement deduplication.
-      const hashes = new Set(state.queue.slice(0, rpc.alchemy ? ALCHEMY_TX_PER_STEP : TX_BATCH_SIZE * 2).map((x) => x.tx_hash));
-      const group = state.queue.filter((x) => hashes.has(x.tx_hash));
-      state.queue = state.queue.filter((x) => !hashes.has(x.tx_hash));
-      state.settlements.push(...(await verifyTransfers(group, rpc)));
+      const hashes = new Set(state.queue.slice(0, rpc.alchemy ? ALCHEMY_TX_PER_STEP : TX_BATCH_SIZE * 2).map((x) => x[0]));
+      const group = state.queue.filter((x) => hashes.has(x[0])).map(([tx_hash, log_index, block_number, timestamp, wallet, amount_usdc]) =>
+        ({ tx_hash, log_index, block_number, timestamp, payer: state.wallets[wallet], pay_to: payTo, amount_usdc }));
+      state.queue = state.queue.filter((x) => !hashes.has(x[0]));
+      for (const s of await verifyTransfers(group, rpc)) {
+        state.settlements.push([state.wallets.indexOf(s.payer), s.block_number, s.timestamp, s.amount_usdc, s.facilitator]);
+      }
+      if (new Set(state.settlements.map((s) => s[0])).size > MAX_PAYERS) return { reason: "over_payers" };
       return saveCursor(store, state, scanProgress(to, state));
     }
     if (state.next < startBlock) {
-      const uniquePayers = [...new Set(state.settlements.map((s) => s.payer))];
-      if (!state.settlements.length) return null;
-      if (uniquePayers.length > MAX_PAYERS) return { reason: "over_payers" };
-      const minSettlementBlock = state.settlements.reduce((m, s) => Math.min(m, s.block_number), to);
-      const maxSettlementBlock = state.settlements.reduce((m, s) => Math.max(m, s.block_number), 0);
-      const traceStart = Math.max(minSettlementBlock, maxSettlementBlock - MAX_TRACE_BLOCKS + 1);
+      if (!state.settlements.length) return { reason: "no_payments" };
+      const minSettlementBlock = state.settlements.reduce((m, s) => Math.min(m, s[1]), to);
       state.phase = "profiles";
-      state.payers = uniquePayers;
+      state.payers = [...new Set(state.settlements.map((s) => state.wallets[s[0]]))];
+      if (state.payers.length > MAX_PAYERS) return { reason: "over_payers" };
       state.profiles = {};
-      state.traceNext = maxSettlementBlock;
-      state.traceEnd = maxSettlementBlock;
-      state.traceStart = traceStart;
-      state.traceTotalChunks = rpc.alchemy
-        ? TRACE_STEP_CHUNKS * Math.ceil((uniquePayers.length + 1) / ALCHEMY_TRACE_ADDRESSES)
-        : Math.max(1, Math.ceil((maxSettlementBlock - traceStart + 1) / CHUNK_BLOCKS));
-      state.traceAlchemy = rpc.alchemy;
+      state.traceEnd = state.settlements.reduce((m, s) => Math.max(m, s[1]), 0);
+      state.traceStart = Math.max(minSettlementBlock, state.traceEnd - MAX_TRACE_BLOCKS + 1);
+      Object.assign(state, traceRange(state, state.source));
       if (rpc.alchemy) state.profileBatch = ALCHEMY_PROFILES_PER_STEP;
-      state.traceIndex = 0;
-      state.traceDoneChunks = 0;
-      state.payToFunded = [];
-      state.payerFunders = {};
       state.excludedFunders = [];
       state.fundersChecked = 0;
     } else {
@@ -238,8 +267,7 @@ async function step(store, payTo, to, startBlock, state, rpc) {
     return saveCursor(store, state, scanProgress(to, state));
   }
 
-  if (state.phase === "trace" && state.traceAlchemy) {
-    if (!rpc.alchemy) throw Object.assign(new Error("Alchemy unavailable"), { code: "RATE_LIMITED" });
+  if (state.phase === "trace" && state.source === "index") {
     // Address 0 is payTo (outgoing transfers); the rest are payers (incoming transfers).
     // Every page of every address is read; one step makes at most ALCHEMY_TRACE_ADDRESSES calls.
     const addresses = [payTo, ...state.payers];
@@ -264,6 +292,7 @@ async function step(store, payTo, to, startBlock, state, rpc) {
       state.tracePageKey = page.pageKey;
       if (!page.pageKey) state.traceIndex += 1;
     }
+    state.misses = 0;
     state.payToFunded = [...payToFunded];
     state.traceDoneChunks = Math.min(state.traceTotalChunks - (state.traceIndex < addresses.length ? 1 : 0),
       (state.traceDoneChunks || 0) + TRACE_STEP_CHUNKS);
@@ -329,7 +358,7 @@ async function step(store, payTo, to, startBlock, state, rpc) {
   }
 
   if (state.phase === "funders") {
-    const payToFunders = new Set(state.funders.filter((a) => a && a !== ZERO_ADDRESS));
+    const payToFunders = new Set(state.wallets.filter((a) => a !== ZERO_ADDRESS));
     const payToFunded = new Set(state.payToFunded);
     const candidateSet = new Set();
     for (const list of Object.values(state.payerFunders)) {
@@ -359,7 +388,8 @@ async function step(store, payTo, to, startBlock, state, rpc) {
     );
     const { report } = buildScanReport({
       payTo,
-      settlements: state.settlements,
+      settlements: state.settlements.map(([wallet, block_number, timestamp, amount_usdc, facilitator]) =>
+        ({ payer: state.wallets[wallet], pay_to: payTo, block_number, timestamp, amount_usdc, facilitator })),
       payerProfiles,
       payToFunded,
       payToFunders,
@@ -369,8 +399,8 @@ async function step(store, payTo, to, startBlock, state, rpc) {
       scannedFromBlock: startBlock,
       startBlock,
     });
+    if (report && !trendReady(reportRows(report))) return { reason: "inactive" };
     if (!validReport(report, payTo)) return null;
-    await store.put(key, JSON.stringify(report));
     return { report, recent: state.recent };
   }
 

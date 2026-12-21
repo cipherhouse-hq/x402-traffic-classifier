@@ -4,18 +4,15 @@ import { onRequest as mcp, TOOLS, LATEST_PROTOCOL } from "../functions/mcp.js";
 import { onRequestGet as wellKnown } from "../functions/.well-known/x402.js";
 import { openApiDocument } from "../src/openapi.mjs";
 import { terms } from "../src/report-payment.mjs";
-import { validReport } from "../src/report-offer.mjs";
-import { scanKey } from "../src/report-scan.mjs";
-import { DEFAULT_LOOKBACK_BLOCKS, TOPIC_AUTHORIZATION_USED } from "../public/lookup/settlements.js";
-import { sales } from "../src/report-payment.mjs";
-sales.closed = false; // The paid flow; tests/paid_report_closed.test.mjs covers the closed state.
+import { TOPIC_AUTHORIZATION_USED } from "../public/lookup/settlements.js";
+import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
+PAYMENT_HOSTS.push("x402.ratingplay.cc"); // In-process test requests only.
 
 const HOST = "https://x402.ratingplay.cc";
 const PREVIEW = "https://mcp-wrapper.cipherhouse-x402-classifier.pages.dev";
 const seller = "0x1111111111111111111111111111111111111111";
 const missing = "0x3333333333333333333333333333333333333333";
 const payer = "0x2222222222222222222222222222222222222222";
-const to = DEFAULT_LOOKBACK_BLOCKS;
 const pad = a => "0x" + a.slice(2).padStart(64, "0");
 
 const sellersJson = {
@@ -78,7 +75,7 @@ test("bad JSON-RPC input gets proper errors", async () => {
 });
 
 test("tools/list: two read-only tools with schemas, no hype words", async () => {
-  const body = await (await call(PREVIEW, rpc(7, "tools/list"))).json();
+  const body = await (await call(HOST, rpc(7, "tools/list"))).json();
   assert.deepEqual(body.result.tools.map(t => t.name), ["lookup_seller", "seller_report"]);
   for (const t of body.result.tools) {
     assert.equal(t.annotations.readOnlyHint, true);
@@ -88,10 +85,11 @@ test("tools/list: two read-only tools with schemas, no hype words", async () => 
   assert.deepEqual(body.result.tools, TOOLS);
 });
 
-test("lookup_seller found: counts, shares, window, method version and src=mcp links; counted as mcp bot", async () => {
+test("lookup_seller found: counts, shares, window, method version and src=mcp links; counted as mcp bot", async t => {
+  t.mock.method(globalThis, "fetch", async () => Response.json(sellersJson));
   const kv = metricsKv(), waits = [];
-  const env = { ASSETS: assets(), REPORT_PREVIEW_KV: kv };
-  const body = await (await call(PREVIEW, rpc(8, "tools/call", { name: "lookup_seller", arguments: { address: seller.toUpperCase().replace("0X", "0x") } }),
+  const env = { ASSETS: assets(), METRICS_KV: kv };
+  const body = await (await call(HOST, rpc(8, "tools/call", { name: "lookup_seller", arguments: { address: seller.toUpperCase().replace("0X", "0x") } }),
     { env, waits, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/120.0", "Sec-Fetch-Mode": "cors", "Accept-Language": "en" } })).json();
   await Promise.all(waits);
   const r = body.result;
@@ -106,7 +104,7 @@ test("lookup_seller found: counts, shares, window, method version and src=mcp li
   assert.equal(s.window.start_date, "2026-11-18");
   assert.equal(s.window.end_date, "2026-12-17");
   assert.equal(s.method_version, "2.0.0");
-  assert.equal(s.links.lookup_url, PREVIEW + "/lookup/" + seller + "/?src=mcp");
+  assert.equal(s.links.lookup_url, HOST + "/lookup/" + seller + "/?src=mcp");
   assert.match(s.links.paid_report_url, /\?src=mcp/);
   assert.doesNotMatch(JSON.stringify(r), /Should Not Appear/);
   assert.match(r.content[0].text, /10 payers, 40 payments/);
@@ -126,7 +124,7 @@ test("lookup_seller bad address is a tool error, nothing counted", async () => {
   const kv = metricsKv();
   for (const address of ["0x123", "", 42, "1111111111111111111111111111111111111111zz"]) {
     const body = await (await call(PREVIEW, rpc(10, "tools/call", { name: "lookup_seller", arguments: { address } }),
-      { env: { ASSETS: assets(), REPORT_PREVIEW_KV: kv } })).json();
+      { env: { ASSETS: assets(), METRICS_KV: kv } })).json();
     assert.equal(body.result.isError, true);
     assert.equal(body.result.structuredContent.error, "invalid_address");
   }
@@ -135,7 +133,7 @@ test("lookup_seller bad address is a tool error, nothing counted", async () => {
 
 test("seller_report unpaid returns the route's x402 v2 challenge as an MCP payment error", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () => { throw Error("network must not be used"); });
-  const res = await call(PREVIEW, rpc(11, "tools/call", { name: "seller_report", arguments: { address: seller } }));
+  const res = await call(HOST, rpc(11, "tools/call", { name: "seller_report", arguments: { address: seller } }), { env: await readyEnv(seller) });
   assert.equal(res.status, 200);
   const header = JSON.parse(atob(res.headers.get("PAYMENT-REQUIRED")));
   const body = await res.json();
@@ -144,58 +142,15 @@ test("seller_report unpaid returns the route's x402 v2 challenge as an MCP payme
   assert.deepEqual(r.structuredContent, header);
   assert.deepEqual(JSON.parse(r.content[0].text), header);
   assert.equal(header.x402Version, 2);
-  assert.deepEqual(header.accepts, [terms]);
+  assert.match(header.accepts[0].extra.reportId, /^[0-9a-f]{64}$/);
+  assert.deepEqual(header.accepts, [{ ...terms, extra: { ...terms.extra, reportId: header.accepts[0].extra.reportId } }]);
   assert.equal(header.accepts[0].amount, "1000000");
   assert.equal(header.accepts[0].network, "eip155:8453");
-  assert.equal(header.resource.url, PREVIEW + "/api/x402/seller-report?address=" + seller);
+  assert.equal(header.resource.url, HOST + "/api/x402/seller-report?address=" + seller);
   assert.equal(fetch.mock.callCount(), 0);
 });
 
-function readyEnv() {
-  const firstDay = Math.floor((Date.now() - 16 * 86400 * 1000) / 86400000) * 86400;
-  const daily = {};
-  for (let i = 0; i < 15; i++) daily[new Date((firstDay + i * 86400) * 1000).toISOString().slice(0, 10)] =
-    { human: 2, agent: 0, script: 0, operator_test: 0, insufficient_data: 0 };
-  const report = { complete: true, pay_to: seller, version: "2.1.0", payments: 30, payers: 10,
-    from: to - DEFAULT_LOOKBACK_BLOCKS + 1, to, generated: Date.now(), first: firstDay, last: firstDay + 14 * 86400,
-    funding: { exchange: 30, bridge: 0, seller: 0, other: 0, not_traced: 0 },
-    funding_payers: { exchange: 10, bridge: 0, seller: 0, other: 0, not_traced: 0 },
-    payer_counts: { human: 10, agent: 0, script: 0, operator_test: 0, insufficient_data: 0 }, daily };
-  assert.equal(validReport(report, seller), true);
-  const m = new Map([["latest:" + seller, String(to)], [scanKey(seller, to), JSON.stringify(report)]]);
-  const orders = [], claims = [];
-  const stmt = (sql, args) => ({
-    async run() {
-      if (sql.startsWith("INSERT OR IGNORE INTO report_orders")) {
-        const [authorization_id, report_id, recovery, snapshot] = args;
-        orders.push({ authorization_id, report_id, recovery, snapshot, tx_hash: null });
-        return { meta: { changes: 1 } };
-      }
-      if (sql.startsWith("UPDATE report_orders SET tx_hash")) {
-        orders.find(o => o.authorization_id === args[1]).tx_hash = args[0];
-        return { meta: { changes: 1 } };
-      }
-      if (sql.startsWith("INSERT OR IGNORE INTO report_claims")) {
-        const [tx_hash, report_id, authorization_id, token] = args;
-        claims.push({ tx_hash, report_id, authorization_id, token });
-        return { meta: { changes: 1 } };
-      }
-      throw Error("unexpected sql " + sql);
-    },
-    async first() {
-      if (sql.includes("FROM report_orders")) return orders.find(o => o.recovery === args[0] && o.report_id === args[1]) || null;
-      const c = claims.find(c => c.authorization_id === args[0] && c.report_id === args[1]);
-      return c ? { token: c.token } : null;
-    },
-  });
-  return {
-    report, claims,
-    env: {
-      SELLER_REPORTS: { get: async (k, type) => (m.has(k) ? (type === "json" ? JSON.parse(m.get(k)) : m.get(k)) : null), put: async () => {} },
-      REPORT_CLAIMS: { prepare: sql => ({ bind: (...args) => stmt(sql, args) }) },
-    },
-  };
-}
+import { readyEnv } from "./report-fixture.mjs";
 
 function v2Payment(resourceUrl) {
   const now = Math.floor(Date.now() / 1000);
@@ -216,22 +171,22 @@ function mockChain(t) {
       return Response.json(String(url).endsWith("/verify") ? { isValid: true, payer }
         : { success: true, network: "eip155:8453", transaction: tx, payer });
     }
-    const result = {
+    const results = {
       eth_getTransactionReceipt: { transactionHash: tx, status: "0x1", blockHash, blockNumber: "0x64", logs: [
         { address: terms.asset, topics: [TOPIC_AUTHORIZATION_USED, pad(payer), "0x" + "ab".repeat(32)] },
-        { address: terms.asset, topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", pad(payer), pad(terms.payTo)], data: "0xf4240" },
+        { address: terms.asset, topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", pad(payer), pad(terms.payTo)], logIndex: "0x1", data: "0xf4240" },
       ] },
       eth_blockNumber: "0x6a",
       eth_getBlockByNumber: { hash: blockHash },
-    }[data.method];
-    return Response.json({ jsonrpc: "2.0", id: 1, result });
+    };
+    return Response.json(data.map(({ id, method }) => ({ id, result: results[method] })));
   });
   return { tx, facilitator };
 }
 
 test("seller_report paid via params._meta[x402/payment]: same verify+settle path, returns the report link", async t => {
   const { tx, facilitator } = mockChain(t);
-  const { env, report, claims } = readyEnv();
+  const env = await readyEnv(seller), { report } = env;
   const resource = HOST + "/api/x402/seller-report?address=" + seller;
   const body = await (await call(HOST, rpc(12, "tools/call", { name: "seller_report", arguments: { address: seller },
     _meta: { "x402/payment": v2Payment(resource) } }), { env })).json();
@@ -247,12 +202,12 @@ test("seller_report paid via params._meta[x402/payment]: same verify+settle path
   assert.deepEqual(r.structuredContent.report, report);
   assert.deepEqual(r._meta["x402/payment-response"], { success: true, transaction: tx, network: "eip155:8453", payer });
   assert.match(r.content[0].text, /10 payers, 30 payments/);
-  assert.equal(claims.length, 1);
+  assert.equal(env.REPORT_CLAIMS.sql.prepare("SELECT * FROM report_claims").all().length, 1);
 });
 
 test("seller_report paid via the HTTP PAYMENT-SIGNATURE header works the same", async t => {
   mockChain(t);
-  const { env } = readyEnv();
+  const env = await readyEnv(seller);
   const header = btoa(JSON.stringify(v2Payment(HOST + "/api/x402/seller-report?address=" + seller)));
   const res = await call(HOST, rpc(13, "tools/call", { name: "seller_report", arguments: { address: seller } }),
     { env, headers: { "PAYMENT-SIGNATURE": header } });
@@ -266,7 +221,7 @@ test("seller_report: payment signed for another resource or rejected by the faci
     if (String(url).endsWith("/verify")) return Response.json({ isValid: false });
     throw Error("settle must not be called");
   });
-  const { env, claims } = readyEnv();
+  const env = await readyEnv(seller);
   const other = await (await call(HOST, rpc(14, "tools/call", { name: "seller_report", arguments: { address: seller },
     _meta: { "x402/payment": v2Payment(HOST + "/api/x402/seller-report?address=" + missing) } }), { env })).json();
   assert.equal(other.result.isError, true);
@@ -275,7 +230,7 @@ test("seller_report: payment signed for another resource or rejected by the faci
   const rejected = await (await call(HOST, rpc(15, "tools/call", { name: "seller_report", arguments: { address: seller },
     _meta: { "x402/payment": v2Payment(HOST + "/api/x402/seller-report?address=" + seller) } }), { env })).json();
   assert.equal(rejected.result.structuredContent.error, "Payment rejected by facilitator");
-  assert.equal(claims.length, 0);
+  assert.equal(env.REPORT_CLAIMS.sql.prepare("SELECT * FROM report_claims").all().length, 0);
 });
 
 test("seller_report with payment on a preview host is refused before any facilitator call", async t => {
@@ -283,7 +238,7 @@ test("seller_report with payment on a preview host is refused before any facilit
   const body = await (await call(PREVIEW, rpc(16, "tools/call", { name: "seller_report", arguments: { address: seller },
     _meta: { "x402/payment": v2Payment(PREVIEW + "/api/x402/seller-report?address=" + seller) } }))).json();
   assert.equal(body.result.isError, true);
-  assert.equal(body.result.structuredContent.error, "payment_unavailable");
+  assert.equal(body.result.structuredContent.error, "payments_closed");
   assert.equal(fetch.mock.callCount(), 0);
 });
 

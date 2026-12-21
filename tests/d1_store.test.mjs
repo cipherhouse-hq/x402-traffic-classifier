@@ -1,38 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { d1Store, CHUNK } from "../src/d1-store.mjs";
 import { metricsStore, reportStore } from "../src/stores.mjs";
 import { incrementCounter } from "../functions/_middleware.js";
 import { onRequestGet as getMetrics } from "../functions/api/metrics.js";
 
-// Minimal D1 stand-in on node:sqlite: prepare/bind/all/first/run and transactional batch.
-export function fakeD1() {
-  const sql = new DatabaseSync(":memory:");
-  sql.exec(readFileSync(new URL("../scripts/kv-store.sql", import.meta.url), "utf8"));
-  let writes = 0;
-  const stmt = (text, args = []) => ({
-    text, args,
-    bind: (...a) => stmt(text, a),
-    async all() { return { results: sql.prepare(text).all(...args) }; },
-    async first() { return sql.prepare(text).get(...args) ?? null; },
-    async run() { writes += Number(sql.prepare(text).run(...args).changes); return { success: true }; },
-  });
-  return {
-    prepare: text => stmt(text),
-    async batch(list) {
-      // Synchronous like D1: no other statement can interleave inside the transaction.
-      sql.exec("BEGIN");
-      try {
-        for (const s of list) writes += Number(sql.prepare(s.text).run(...s.args).changes);
-        sql.exec("COMMIT");
-      } catch (e) { sql.exec("ROLLBACK"); throw e; }
-    },
-    get writes() { return writes; },
-    sql,
-  };
-}
+import { fakeD1 } from "./fake-d1.mjs";
 
 function kvMock(seed = {}) {
   const map = new Map(Object.entries(seed));

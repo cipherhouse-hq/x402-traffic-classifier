@@ -1,6 +1,6 @@
+import { FUNDING_NOTE } from "./x402-seller-report.mjs";
 import { reportRows, trendReady, windowLabel, sources } from "../public/live-report.js";
 import { ALL_CLASSES, HEURISTIC_VERSION } from "../public/lookup/classifier.js";
-import { sales } from "./report-payment.mjs";
 import { DEFAULT_LOOKBACK_BLOCKS, MAX_SETTLEMENTS } from "../public/lookup/settlements.js";
 
 const count = n => Number.isSafeInteger(n) && n >= 0 && n < MAX_SETTLEMENTS;
@@ -34,23 +34,15 @@ export function validReport(r,address,versions=[HEURISTIC_VERSION]) {
     ALL_CLASSES.every(k=>rows.reduce((n,row)=>n+row[k],0)>=r.payer_counts[k]) && trendReady(rows);
 }
 
-export const preview = url => /^(preview-seller-report|preview-sample-report|pay-step-progress|fix-phase2-scan-resume|[a-f0-9]{8})\.cipherhouse-x402-classifier\.pages\.dev$/.test(url.hostname) ||
-  ["localhost", "127.0.0.1"].includes(url.hostname);
-
-export function offer(report, state = "default", href = "", mock = false) {
-  if (!report || !validReport(report,report.pay_to)) return "";
-  // While closed there is no pay button; an order already paid still shows its progress and link.
-  if (sales.closed && (state === "default" || state === "failed")) return "";
+export function offer(report, state = "default", href = "") {
+  if (!report || !validReport(report,report.pay_to,STORED_REPORT_VERSIONS)) return "";
   const label = windowLabel(report);
   const actions = {
     default: '<button data-umami-event="seller-report-click">Get the full report (1 USDC)</button>',
-    waiting: '<p>Waiting for the payment to confirm...</p><div class="progress" role="progressbar" aria-label="Waiting for confirmation"></div>',
-    failed: '<p>The payment did not go through. Nothing was charged.</p><button>Try again</button>',
     paid: `<p>Your report is ready. <a href="${href}">View report</a></p>`,
   };
   return `<h3>Full report for this address</h3>
-    <p>Daily payer mix, daily payment counts and where payers' funds came from, for ${label}.</p>
+    <p>Daily payer mix, daily payment counts and where payers' funds came from, for ${label}. ${FUNDING_NOTE}</p>
     <p>1 USDC, paid with x402 from your wallet. You get a link that stays and a printable version.</p>
-    ${mock ? '<p class="simulation">Preview only. Payment is simulated and your wallet stays disconnected.</p>' : ""}
     ${actions[state]}`;
 }
