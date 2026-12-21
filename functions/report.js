@@ -203,7 +203,7 @@ export function statement(address, report, sample = false) {
     "The paid report is a full 30-day scan of your address, not a sample.") : ""}${charts(rows,sample)}
   ${funds.section}${sample ? "\n  " + lookupBox("findings", "Check your own seller") : ""}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
-  <p>${FUNDING_NOTE} Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
+  <p>${sample ? "Funding uses the last 1.5 million blocks at most." : FUNDING_NOTE} Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
   <p>${coverageNote(report.version)}</p></section>
   <section class="appendix"><h2>Appendix</h2><p>Daily ${sample ? "sampled " : ""}payments and class shares in UTC. A dash means there were no payments.</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Daily data"><table>${heads(["Date","Payments",...classes.map(c=>c[1])])}<tbody>

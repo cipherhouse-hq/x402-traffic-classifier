@@ -18,6 +18,9 @@ const browser = {"user-agent":"Mozilla/5.0 Chrome/130", "accept-language":"en", 
 
 test("frozen aggregate sample shares paid charts, notes, Method and appendix", async () => {
   const html = await (await sample({request:new Request("https://localhost/report/sample/"),env:{ASSETS:assets},waitUntil(){}})).text();
+  assert.ok(html.includes("Funding uses the last 1.5 million blocks at most. Not traced"));
+  assert.doesNotMatch(html, /3[.]47 days/);
+  assert.match(statement(address,report,false), /3[.]47 days at 200 ms per block/);
   // The sample-only lookup box is dropped so the shared sections compare equal.
   const sections = body => body.replace(/\n  <div class="lookup-panel[\s\S]*?\n  <\/div>/g,"")
     .split('<p class="answer">')[1].split("</section>").slice(0,4);
