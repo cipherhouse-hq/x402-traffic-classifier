@@ -201,7 +201,8 @@ def build_result(meta: dict[str, Any], totals: dict[str, Any], tx_counts: dict[s
     }
 
 
-def _get_logs_range(rpc: Any, addresses: list[str], lo: int, hi: int, deadline: float) -> list[dict[str, Any]]:
+def _get_logs_range(rpc: Any, addresses: list[str], lo: int, hi: int, deadline: float,
+                    topics: list[Any] | None = None) -> list[dict[str, Any]]:
     """eth_getLogs over [lo, hi], halving the range on RPC errors (result-size caps)."""
     out: list[dict[str, Any]] = []
     stack = [(lo, hi)]
@@ -210,6 +211,8 @@ def _get_logs_range(rpc: Any, addresses: list[str], lo: int, hi: int, deadline: 
             raise RuntimeError("scheme coverage deadline exceeded")
         a, b = stack.pop()
         flt = {"address": addresses, "fromBlock": hex(a), "toBlock": hex(b)}
+        if topics:
+            flt["topics"] = topics
         try:
             res = rpc.call({"jsonrpc": "2.0", "id": 1, "method": "eth_getLogs", "params": [flt]},
                            retries=4, deadline=deadline, fail_on_archive=True)
@@ -258,6 +261,11 @@ def main(argv: list[str] | None = None) -> int:
              **rpc.get_stats()}
     result = build_result(meta, totals, counts, fetch)
 
+    # Payments whose seller is the upto refund proxy (scripts/refund_proxy_check.py).
+    from refund_proxy_check import check_window, publish
+
+    result["refund_proxy"] = check_window(rpc, meta, deadline=t0 + args.max_seconds)
+
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
@@ -268,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     warn = warning_line(result)
     if warn:
         print(warn, flush=True)
+    publish(result["refund_proxy"])
     return 0
 
 

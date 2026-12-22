@@ -193,6 +193,23 @@ jobs:
         timeout-minutes: 5
         run: python scripts/check_lookback_span.py
 
+      # Internal check (items 826/829), daily: any USDC payment into the x402 upto refund proxy in the
+      # build's window. A hit prints "::warning title=REFUND PROXY HIT::" (run annotation) and a step
+      # summary line, and sets "hit": true in the artifact. It sends no mail. Changes no published number.
+      - name: Check payments into the upto refund proxy (internal)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python -u scripts/refund_proxy_check.py
+
+      - name: Upload refund proxy check artifact
+        if: hashFiles('data/internal/refund_proxy.json') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: refund-proxy-internal
+          path: data/internal/refund_proxy.json
+          retention-days: 90
+
       # Internal monthly metric (item 784): x402 proxy settlements the reader does not count, as a share of
       # its extrapolated counted settlements. Follows the build's method version: from 2.1.0 only
       # exact-Permit2 is uncounted and upto proxy txs are printed as an information line. Runs after the
