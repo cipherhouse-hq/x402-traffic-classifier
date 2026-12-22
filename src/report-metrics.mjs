@@ -12,6 +12,8 @@ const stages = [
   "not_eligible_over_payers",
   "not_eligible_inactive",
   "landing",
+  // Tagged landings on plain /lookup/ only; kept out of "landing" and its totals.
+  "lookup_landing",
 ];
 const day = time => new Date(time).toISOString().slice(0, 10);
 

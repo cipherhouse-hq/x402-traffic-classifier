@@ -192,6 +192,8 @@ async function handle(context) {
       // Every HTML landing records its referer host (independent of utm).
       schedule(trackReferer(context));
     }
+    // The /lookup/ entry page has its own stage so the landing and referer numbers keep their page set.
+    if (path === "/lookup/" && hasAttribution(request.url)) schedule(track(context, "lookup_landing"));
 
     if (isBadgePath) {
       const { bucket } = classifyBadgeTraffic(request);

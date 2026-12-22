@@ -145,6 +145,7 @@ export async function onRequestGet(context) {
     "not_eligible_over_payers",
     "not_eligible_inactive",
     "landing",
+    "lookup_landing",
   ]) {
     for (const kind of ["human", "bot"]) {
       body[stage + "_" + kind] = series.reduce((sum, row) => sum + row[stage][kind], 0);
