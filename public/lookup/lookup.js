@@ -1,8 +1,8 @@
 import {formatShareRoundHalfUp} from "/share-percent.js";
-import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=9";
+import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=10";
 
 import { windowLabel } from "/live-report.js?live=1";
-import { resetOffer, resumePayment, updateOffer } from "/seller-step.js?live=16";
+import { resetOffer, resumePayment, updateOffer } from "/seller-step.js?live=17";
 const cachedBlock = Number(document.getElementById("sellerStep")?.dataset.block);
 const attribution = new URLSearchParams(location.search);
 const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";

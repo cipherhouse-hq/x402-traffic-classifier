@@ -323,6 +323,11 @@ export function aggregateLookupResult({
   };
 }
 
+// 403, 429 and limit answers are refusals: never retried and never sent to another provider.
+const refusal = () => new LookupError("REFUSED", "Source refused the request (rate or size limit). Try again later.");
+const REFUSAL_RE = /rate|limit|capacity|exceed|too many|more than|forbidden|429|403/i;
+const refused = error => !!error && ([429, 403, -32005].includes(error.code) || REFUSAL_RE.test(String(error.message || "")));
+
 export class RpcClient {
   constructor(url = DEFAULT_RPC_URL, fetchFn = null) {
     this.url = url;
@@ -344,8 +349,9 @@ export class RpcClient {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (resp.status === 429 || resp.status >= 500) {
-          lastErr = new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+        if (resp.status === 429 || resp.status === 403) throw refusal();
+        if (resp.status >= 500) {
+          lastErr = new LookupError("RATE_LIMITED", "Source unavailable: try again later");
           if (attempt < retries) {
             await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
             continue;
@@ -379,7 +385,7 @@ export class RpcClient {
     const res = await this.post({ jsonrpc: "2.0", id: 1, method, params });
     if (res && res.error) {
       const msg = String(res.error.message || "");
-      if (/rate|limit|429/i.test(msg)) throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+      if (refused(res.error)) throw refusal();
       throw new LookupError("RPC_ERROR", msg || "RPC error");
     }
     if (res?.result == null) throw new LookupError("INCOMPLETE", "Missing RPC result.");
@@ -398,7 +404,7 @@ export class RpcClient {
     if (!Array.isArray(res)) {
       if (res?.error) {
         const msg = String(res.error.message || "");
-        if (/rate|limit|429/i.test(msg)) throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+        if (refused(res.error)) throw refusal();
         throw new LookupError("RPC_ERROR", msg);
       }
       throw new LookupError("RPC_ERROR", "Expected JSON-RPC batch array");
@@ -407,9 +413,7 @@ export class RpcClient {
     const missing = [];
     const results = calls.map(([method], idx) => {
       const item = byId.get(idx + 1);
-      if (item?.error && /rate|limit|429/i.test(item.error.message)) {
-        throw new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
-      }
+      if (refused(item?.error)) throw refusal();
       if (item?.error || item?.result == null || (method === "eth_getLogs" && !Array.isArray(item.result)))
         missing.push(idx);
       return item?.result;
@@ -433,69 +437,52 @@ class LookupReads extends RpcClient {
     return this.read(calls, true);
   }
 
+  // Only a timeout, a dropped connection or HTTP 5xx is sent again. Any answer with an error in it
+  // ends the scan, and after a refusal nothing more is sent.
   async read(calls, batch) {
     const incomplete = () => new LookupError("INCOMPLETE", "Incomplete live scan. Try again later.");
-    const results = new Array(calls.length);
-    let pending = calls.map(([method, params], index) => ({method, params, index}));
-    for (let attempt = 0; pending.length && attempt < 3; attempt++) {
+    const payload = calls.map(([method, params], i) => ({jsonrpc:"2.0", id:i+1, method, params}));
+    let data;
+    for (let attempt = 0; ; attempt++) {
+      if (this.refusal) throw this.refusal;
       if (attempt) {
         const delay = (400 + Math.random() * 400) * 2 ** (attempt - 1);
         await new Promise(resolve => setTimeout(resolve, Math.min(delay, Math.max(0, this.deadline - Date.now()))));
       }
-      const payload = pending.map(({method, params}, i) => ({jsonrpc:"2.0", id:i+1, method, params}));
-      let data;
       try {
         data = await super.post(batch ? payload : payload[0], 0);
+        break;
       } catch (err) {
+        if (err.code === "REFUSED") throw (this.refusal = err);
         if (err.code === "RPC_ERROR") throw err;
         if (attempt === 2 || Date.now() >= this.deadline) throw incomplete();
-        continue;
       }
-      if (batch && !Array.isArray(data) && !data?.error) throw incomplete();
-      const rows = batch && Array.isArray(data) ? data : [data];
-      const byId = new Map();
-      for (const row of rows) {
-        if (row?.id == null && row?.error) continue;
-        if (!Number.isInteger(row?.id) || row.id < 1 || row.id > pending.length || byId.has(row.id)) throw incomplete();
-        byId.set(row.id, row);
-      }
-      const next = [];
-      for (const [i, call] of pending.entries()) {
-        const row = byId.get(i+1);
-        const error = row?.error || data?.error;
-        const logs = call.method === "eth_getLogs";
-        if (logs && /exceeds max results|too many results|query returned more than/i.test(error?.message)) {
-          const [filter] = call.params;
-          const from = Number(filter.fromBlock), to = Number(filter.toBlock);
-          if (from >= to || attempt === 2) throw incomplete();
-          const mid = Math.floor((from + to) / 2);
-          for (const [lo, hi] of [[from, mid], [mid + 1, to]]) {
-            next.push({...call, params:[{...filter, fromBlock:"0x"+lo.toString(16), toBlock:"0x"+hi.toString(16)}]});
-          }
-        } else if (error || row?.result == null || (logs && !Array.isArray(row.result))) {
-          if ([-32600,-32601,-32602].includes(error?.code)) throw incomplete();
-          next.push(call);
-        } else if (logs) {
-          const [filter] = call.params;
-          for (const log of row.result) {
-            const block = Number(log?.blockNumber);
-            if (!Number.isSafeInteger(block) || block < Number(filter.fromBlock) || block > Number(filter.toBlock) || log.removed) throw incomplete();
-          }
-          results[call.index] = (results[call.index] || []).concat(row.result);
-        } else {
-          const value = row.result;
-          if (call.method === "eth_getTransactionByHash" && (!isValidBaseAddress(value.from) || !isValidBaseAddress(value.to) || typeof value.input !== "string")) throw incomplete();
-          if (call.method === "eth_getTransactionReceipt" && !Array.isArray(value.logs)) throw incomplete();
-          if (call.method === "eth_getTransactionCount" && !/^0x[0-9a-f]+$/i.test(value)) throw incomplete();
-          if (call.method === "eth_getCode" && !/^0x[0-9a-f]*$/i.test(value)) throw incomplete();
-          results[call.index] = value;
+    }
+    const rows = batch && Array.isArray(data) ? data : [data];
+    if (rows.some(row => refused(row?.error))) throw (this.refusal = refusal());
+    if (rows.some(row => row?.error) || (batch && !Array.isArray(data))) throw incomplete();
+    const byId = new Map();
+    for (const row of rows) {
+      if (!Number.isInteger(row?.id) || row.id < 1 || row.id > calls.length || byId.has(row.id)) throw incomplete();
+      byId.set(row.id, row);
+    }
+    return calls.map(([method, params], i) => {
+      const value = byId.get(i+1)?.result;
+      if (value == null) throw incomplete();
+      if (method === "eth_getLogs") {
+        const [filter] = params;
+        if (!Array.isArray(value)) throw incomplete();
+        for (const log of value) {
+          const block = Number(log?.blockNumber);
+          if (!Number.isSafeInteger(block) || block < Number(filter.fromBlock) || block > Number(filter.toBlock) || log.removed) throw incomplete();
         }
       }
-      pending = next;
-      if (pending.length > 1) batch = true;
-    }
-    if (pending.length) throw incomplete();
-    return results;
+      if (method === "eth_getTransactionByHash" && (!isValidBaseAddress(value.from) || !isValidBaseAddress(value.to) || typeof value.input !== "string")) throw incomplete();
+      if (method === "eth_getTransactionReceipt" && !Array.isArray(value.logs)) throw incomplete();
+      if (method === "eth_getTransactionCount" && !/^0x[0-9a-f]+$/i.test(value)) throw incomplete();
+      if (method === "eth_getCode" && !/^0x[0-9a-f]*$/i.test(value)) throw incomplete();
+      return value;
+    });
   }
 }
 
