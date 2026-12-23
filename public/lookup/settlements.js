@@ -479,15 +479,10 @@ class LookupReads extends RpcClient {
         const error = row?.error || data?.error;
         const logs = call.method === "eth_getLogs";
         if (logs && /exceeds max results|too many results|query returned more than/i.test(error?.message)) {
-          const [filter] = call.params;
-          const from = Number(filter.fromBlock), to = Number(filter.toBlock);
-          if (from >= to || attempt === 2) throw incomplete();
-          const mid = Math.floor((from + to) / 2);
-          for (const [lo, hi] of [[from, mid], [mid + 1, to]]) {
-            next.push({...call, params:[{...filter, fromBlock:"0x"+lo.toString(16), toBlock:"0x"+hi.toString(16)}]});
-          }
+          this.refusal = Object.assign(new LookupError("RATE_LIMITED", "Source refused the request (size limit). Try again later."), { refused: true });
+          throw this.refusal;
         } else if (error && (error.code === 429 || /rate.?limit|too many requests|limit exceeded|capacity|forbidden|captcha/i.test(error.message))) {
-          this.refusal = new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+          this.refusal = Object.assign(new LookupError("RATE_LIMITED", "Source rate-limited: try again later"), { refused: true });
           throw this.refusal;
         } else if (error || row?.result == null || (logs && !Array.isArray(row.result))) {
           if ([-32600,-32601,-32602].includes(error?.code)) throw incomplete();

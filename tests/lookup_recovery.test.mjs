@@ -1,10 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {lookupPayToAddress, padAddressTopic, TOPIC_TRANSFER} from "../public/lookup/settlements.js";
-import {USDC_BASE} from "../public/lookup/classifier.js";
-import {FACILITATOR_MAP} from "../public/lookup/registry.js";
+import {lookupPayToAddress} from "../public/lookup/settlements.js";
 
-const address = "0x"+"1".repeat(40), payer = "0x"+"2".repeat(40);
+const address = "0x"+"1".repeat(40);
 function scan(respond, lookbackBlocks=50000) {
   return lookupPayToAddress(address,{skipCache:true,lookbackBlocks,fetchFn:async (_,init)=>{
     const input=JSON.parse(init.body);
@@ -33,26 +31,10 @@ test("persistent 500 and missing log results never resolve as zero",async()=>{
   }
 });
 
-test("split only oversized intervals, reorder by id and count duplicate events once",async()=>{
-  const log={address:USDC_BASE,blockNumber:110000,blockTimestamp:1790000000,
-    transactionHash:"0x"+"3".repeat(64),data:"0x1",logIndex:1,
-    topics:[TOPIC_TRANSFER,padAddressTopic(payer),padAddressTopic(address)]};
-  let split=false;
-  const result=await scan(input=>{
-    if(!Array.isArray(input))return Response.json({id:1,error:{code:-32602,message:"query exceeds max results 20000"}});
-    if(!split){
-      split=true;
-      assert.deepEqual(input.map(({params:[f]})=>[Number(f.fromBlock),Number(f.toBlock)]),[[100001,125000],[125001,150000]]);
-      return Response.json([{id:2,result:[]},{id:1,result:[log,log]}]);
-    }
-    return Response.json(input.map(({id,method})=>({id,result:{
-      eth_getTransactionByHash:{from:Object.keys(FACILITATOR_MAP)[0],to:USDC_BASE,
-        input:"0xe3ee160e"+padAddressTopic(payer).slice(2)+padAddressTopic(address).slice(2)+"1".padStart(64,"0")},
-      eth_getCode:"0x",eth_getTransactionCount:"0x1",eth_getLogs:[]
-    }[method]})));
-  });
-  assert.equal(result.settlements_count,1);
-  assert.equal(result.scanned_from_block,100001);
+test("a result-size limit is not split and resent",async()=>{
+  let count=0;
+  await assert.rejects(scan(()=>{count++;return Response.json({id:1,error:{code:-32602,message:"query exceeds max results 20000"}})}),{refused:true});
+  assert.equal(count,1);
 });
 
 test("missing batch members alone retry, malformed and permanent replies fail closed",async()=>{

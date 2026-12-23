@@ -21,7 +21,7 @@ export async function quietly(call, { signal, delays = QUIET_RETRY_MS, stop = ()
   for (let i = 0; ; i++) {
     let response, failure;
     try { response = await call(); } catch (error) { failure = error; }
-    const answered = response && response.status < 500 && response.status !== 429;
+    const answered = response && response.status < 500;
     if (answered || i >= delays.length || signal?.aborted || stop()) {
       if (failure) throw failure;
       return response;

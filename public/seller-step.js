@@ -1,6 +1,6 @@
 import {signPayment} from "./report-wallet.js";
 import { ineligibleReason, unavailable } from "./live-report.js?live=1";
-import { pollOffer, formatSummaryStatusLine, quietly } from "./seller-step-progress.js?live=8";
+import { pollOffer, formatSummaryStatusLine, quietly } from "./seller-step-progress.js?live=9";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 const summaryStatus = document.getElementById("reportStatusLine");
@@ -129,7 +129,7 @@ export async function updateOffer(address, scan, error) {
   if (resumed === address) return;
   resetOffer();
   const reason = unavailable(scan, error);
-  if (reason && !(error && SERVER_CAN_SCAN.has(error.code))) {
+  if (reason && !(error && !error.refused && SERVER_CAN_SCAN.has(error.code))) {
     const metricReason = ineligibleReason(scan, error);
     const countKey = [address, scan?.scanned_to_block, metricReason].join(":");
     if (metricReason && !counted.has(countKey)) {
