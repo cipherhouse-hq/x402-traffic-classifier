@@ -1,13 +1,14 @@
 import { RpcClient, LookupError, normalizeAddress } from "../public/lookup/settlements.js";
 import { USDC_BASE } from "../public/lookup/classifier.js";
 import { PUBLIC_RPC_URLS } from "./payment-chain.mjs";
+import { pacer } from "./alchemy-pace.mjs";
 
 // Seller-report scans use the Alchemy endpoint in the BASE_RPC_URL secret first and the
 // public endpoints when it cannot be reached. A refusal (403, 429, a rate or size limit) ends
 // the step: it is not retried and not sent to another provider. Public nodes throttle Cloudflare egress on wide eth_getLogs
 // batches, and Alchemy's free plan caps eth_getLogs at 10 blocks, so transfer discovery
 // goes through alchemy_getAssetTransfers (120 CU per page of up to 1,000 transfers).
-// Free plan: 30M CU a month, about 3,000 CU per rolling 10 seconds.
+// Free plan: 30M CU a month, 300 CU a second (3,000 per rolling 10 seconds); sends are paced below it.
 export const ALCHEMY_CU = {
   eth_blockNumber: 10,
   eth_getTransactionByHash: 20,
@@ -28,8 +29,9 @@ function throttled(data) {
 }
 
 export class ScanRpc extends RpcClient {
-  constructor(alchemyUrl, { fallbackUrls = PUBLIC_RPC_URLS, fetchFn = null } = {}) {
+  constructor(alchemyUrl, { fallbackUrls = PUBLIC_RPC_URLS, fetchFn = null, pace = null } = {}) {
     super(fallbackUrls[0], fetchFn);
+    this.pace = pace;
     this.fallbackUrls = fallbackUrls;
     this.alchemyUrl = alchemyUrl || null;
     this.cu = 0;
@@ -41,12 +43,14 @@ export class ScanRpc extends RpcClient {
     return !!this.alchemyUrl;
   }
 
-  count(payload) {
-    for (const call of Array.isArray(payload) ? payload : [payload]) this.cu += ALCHEMY_CU[call.method] || 20;
+  cost(payload) {
+    return [].concat(payload).reduce((sum, call) => sum + (ALCHEMY_CU[call.method] || 20), 0);
   }
 
   // One send. The scan's cursor is the single retry after a timeout, drop or 5xx.
   async alchemyPost(payload) {
+    // Waits for this request's share of the plan's throughput before it is sent.
+    if (this.pace) await this.pace(this.cost(payload));
     this.alchemyRequests += 1;
     this.requestCount += 1;
     const remaining = this.deadline - Date.now();
@@ -68,7 +72,7 @@ export class ScanRpc extends RpcClient {
     if (!resp.ok) throw new LookupError("RPC_ERROR", `Alchemy returned HTTP ${resp.status}`);
     const data = await resp.json();
     if (throttled(data)) throw refusal("Alchemy");
-    this.count(payload);
+    this.cu += this.cost(payload);
     return data;
   }
 
@@ -82,7 +86,7 @@ export class ScanRpc extends RpcClient {
         const data = await this.alchemyPost(payload);
         if (![].concat(data).some(item => item?.error)) return data;
       } catch (err) {
-        if (err?.code === "REFUSED" || (err?.code === "TIMEOUT" && this.deadline <= Date.now())) throw err;
+        if (err?.code === "REFUSED" || err?.busy || (err?.code === "TIMEOUT" && this.deadline <= Date.now())) throw err;
       }
       this.fallbacks += 1;
     }
@@ -154,5 +158,5 @@ export function transferFromAlchemy(t) {
 
 export function scanRpc(env) {
   const url = String(env?.BASE_RPC_URL || "").trim();
-  return new ScanRpc(/^https:\/\//.test(url) ? url : null);
+  return new ScanRpc(/^https:\/\//.test(url) ? url : null, { pace: pacer(env) });
 }

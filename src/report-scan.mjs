@@ -122,7 +122,7 @@ export async function advance(store, payTo, to, cursor, rpc = new ScanRpc(null))
     const retries = (resume.retries || 0) + 1;
     if (retries > MAX_SCAN_RETRIES) throw error;
     if (SEND_FAILURES.has(error.code) && (resume.drops = (resume.drops || 0) + 1) > 1) throw error;
-    if (error.index && (resume.misses = (resume.misses || 0) + 1) >= MAX_INDEX_MISSES) {
+    if (error.index && !error.busy && (resume.misses = (resume.misses || 0) + 1) >= MAX_INDEX_MISSES) {
       if (resume.phase) Object.assign(resume, { source: "logs" }, traceRange(resume, "logs"));
       else resume = { ...fresh("logs"), cursor: resume.cursor, previous: resume.previous };
     }
