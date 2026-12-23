@@ -41,6 +41,12 @@ test("a refusal is sent once: 403, 429, rate and size limits",async()=>{
   }
 });
 
+test("a result-size limit is not split and resent",async()=>{
+  let count=0;
+  await assert.rejects(scan(()=>{count++;return Response.json({id:1,error:{code:-32602,message:"query exceeds max results 20000"}})}),{refused:true});
+  assert.equal(count,1);
+});
+
 test("a dropped connection is sent again; bad and missing answers are not",async()=>{
   let n=0;
   await scan(()=>{if(!n++)throw new TypeError("Failed to fetch");return Response.json({id:1,result:[]})});

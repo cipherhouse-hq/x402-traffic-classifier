@@ -129,7 +129,7 @@ export async function updateOffer(address, scan, error) {
   if (resumed === address) return;
   resetOffer();
   const reason = unavailable(scan, error);
-  if (reason && !(error && SERVER_CAN_SCAN.has(error.code))) {
+  if (reason && !(error && !error.refused && SERVER_CAN_SCAN.has(error.code))) {
     const metricReason = ineligibleReason(scan, error);
     const countKey = [address, scan?.scanned_to_block, metricReason].join(":");
     if (metricReason && !counted.has(countKey)) {

@@ -324,7 +324,7 @@ export function aggregateLookupResult({
 }
 
 // 403, 429 and limit answers are refusals: never retried and never sent to another provider.
-const refusal = () => new LookupError("REFUSED", "Source refused the request (rate or size limit). Try again later.");
+const refusal = () => Object.assign(new LookupError("REFUSED", "Source refused the request (rate or size limit). Try again later."), { refused: true });
 const REFUSAL_RE = /rate|limit|capacity|exceed|too many|more than|forbidden|429|403/i;
 const refused = error => !!error && ([429, 403, -32005].includes(error.code) || REFUSAL_RE.test(String(error.message || "")));
 
