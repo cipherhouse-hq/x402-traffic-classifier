@@ -2217,3 +2217,8 @@ main.page-top > :first-child {
 .sample-link {margin:12px 0;font-size:var(--t-base);color:var(--ink-muted)}
 .sample-link a {color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 #sellerStep:has(button) + .sample-link span {display:none}
+
+/* Home reading size: nothing below 14 px (designer study 22 Dec 2026, gate F21). */
+body.home { --t-xs: 14px; --t-sm: 14px; }
+.home svg text { font-size: 14px; }
+.home .top-payer-addr, .home .copy-addr-btn, .home .btn-table-share { font-size: 14px; }
