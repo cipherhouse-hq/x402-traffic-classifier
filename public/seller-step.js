@@ -9,7 +9,7 @@ let current, resumed;
 const SERVER_CAN_SCAN = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
 const WAITING = "<p>Waiting for the payment to confirm...</p><div class='progress' role='progressbar' aria-label='Waiting for confirmation'></div>";
 const FAILED = "<p>The payment did not go through. Nothing was charged.</p><button>Try again</button>";
-const PENDING = "<p>We are still checking this payment. Do not pay again.</p><button>Check payment</button>";
+const PENDING = "<p>We are still checking this payment. Do not pay again. Press Check payment in a minute.</p><button>Check payment</button>";
 const SAME_PAYMENT_TRIES = 3, SAME_PAYMENT_MS = 2500;
 const attributionSource = () => query.get("src") || query.get("utm_source") || query.get("utm") || "direct";
 // Scans already counted as not eligible: looking the same result up again adds nothing.
