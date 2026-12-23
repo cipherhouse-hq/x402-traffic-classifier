@@ -34,6 +34,15 @@ TOPIC_UPTO_SETTLED_WITH_PERMIT = (
 )
 UPTO_SETTLED_TOPICS = frozenset({TOPIC_UPTO_SETTLED, TOPIC_UPTO_SETTLED_WITH_PERMIT})
 
+# x402 batch-settlement (x402-foundation/x402 contracts/evm). Buyers' deposits go payer -> collector -> escrow,
+# and the escrow later pays sellers (Settled) or returns money to buyers (Refunded / WithdrawFinalized).
+# None of these contracts is a buyer or a seller, and a refund from escrow is not wallet funding.
+BATCH_SETTLEMENT_ADDRESSES = frozenset({
+    "0x4020074e9df2ce1dee5a9c1b5c3f541d02a10003",  # x402BatchSettlement (escrow)
+    "0x4020806089470a89826cb9fb1f4059150b550004",  # ERC3009DepositCollector
+    "0x4020425faf3b746c082c2f942b4e5159887b0005",  # Permit2DepositCollector
+})
+
 SCHEME_EIP3009 = "eip3009"
 SCHEME_UPTO = "upto"
 UPTO_METHOD = "upto_permit2"
@@ -300,7 +309,7 @@ def build_settlement_from_tx(
         if not transfer:
             return None
         payer, pay_to, amount_usdc = transfer
-        if amount_usdc <= 0 or payer == pay_to:
+        if amount_usdc <= 0 or payer == pay_to or BATCH_SETTLEMENT_ADDRESSES & {payer, pay_to}:
             return None
         return Settlement(
             tx_hash=auth_event["tx_hash"],
@@ -329,7 +338,7 @@ def build_settlement_from_tx(
     else:
         return None
 
-    if amount_usdc <= 0:
+    if amount_usdc <= 0 or BATCH_SETTLEMENT_ADDRESSES & {payer, pay_to}:
         return None
 
     return Settlement(

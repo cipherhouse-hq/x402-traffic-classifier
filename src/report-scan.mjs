@@ -12,6 +12,7 @@ import {
   parseTransferLog,
   verifyTransfers,
   buildScanReport,
+  BATCH_ESCROW,
 } from "../public/lookup/settlements.js";
 import {
   HEURISTIC_VERSION,
@@ -163,6 +164,7 @@ async function step(store, payTo, to, startBlock, state, rpc) {
       for (const tr of transfers) {
         if (!tr?.timestamp || !tr.tx_hash || tr.pay_to !== payTo) throw Object.assign(new Error("Incomplete transfer"), { code: "INCOMPLETE" });
         if (++state.count >= MAX_SETTLEMENTS) return false;
+        if (tr.payer === BATCH_ESCROW) state.batchPayouts = (state.batchPayouts || 0) + 1;
         if (!known.has(tr.payer)) {
           known.set(tr.payer, state.wallets.length);
           state.wallets.push(tr.payer);
@@ -225,7 +227,9 @@ async function step(store, payTo, to, startBlock, state, rpc) {
       return saveCursor(store, state, scanProgress(to, state));
     }
     if (state.next < startBlock) {
-      if (!state.settlements.length) return { reason: "no_payments" };
+      if (!state.settlements.length) {
+        return { reason: "no_payments", ...(state.batchPayouts && { batch_settlement_payouts: state.batchPayouts }) };
+      }
       const minSettlementBlock = state.settlements.reduce((m, s) => Math.min(m, s[1]), to);
       state.phase = "profiles";
       state.payers = [...new Set(state.settlements.map((s) => state.wallets[s[0]]))];

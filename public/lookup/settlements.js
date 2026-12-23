@@ -23,6 +23,16 @@ export const TOPIC_UPTO_SETTLED = "0x97088ec3606cfe8cc112180570d03fcde05f9b8e1bf
 export const TOPIC_UPTO_SETTLED_WITH_PERMIT = "0xde5b89d10fc800c459329c382fabfcad0be0ed7e5328e01fae04e507b09ef5d8";
 const UPTO_SETTLED_TOPICS = new Set([TOPIC_UPTO_SETTLED, TOPIC_UPTO_SETTLED_WITH_PERMIT]);
 
+// x402 batch-settlement contracts (x402-foundation/x402 contracts/evm), same list as src/log_parser.py.
+// Deposits go buyer -> collector -> escrow; the escrow pays sellers and refunds buyers. None of them is a
+// buyer or a seller, and a refund from escrow is not wallet funding.
+export const BATCH_ESCROW = "0x4020074e9df2ce1dee5a9c1b5c3f541d02a10003";
+export const BATCH_SETTLEMENT_ADDRESSES = new Set([
+  BATCH_ESCROW,
+  "0x4020806089470a89826cb9fb1f4059150b550004",
+  "0x4020425faf3b746c082c2f942b4e5159887b0005",
+]);
+
 export const EIP3009_SELECTORS = {
   "0xe3ee160e": "transferWithAuthorization",
   "0xcf092995": "transferWithAuthorization_bytes",
@@ -173,6 +183,7 @@ export function filterAndBuildSettlements({
     if (!tr || tr.amount_usdc <= 0 || !tr.timestamp) continue;
     const tx = txByHash.get(tr.tx_hash);
     if (!tx) continue;
+    if (BATCH_SETTLEMENT_ADDRESSES.has(tr.payer) || BATCH_SETTLEMENT_ADDRESSES.has(tr.pay_to)) continue;
     const fac = matchFacilitator(tx.from, tx.to, facilitatorMap);
     if (!fac) continue;
 
@@ -447,6 +458,17 @@ function writeCache(payTo, data) {
   }
 }
 
+// Data only: escrow payouts are sales this scan cannot count (one transfer can cover many buyers), so a
+// zero payment count next to them is "not measured", not "no sales".
+export function markBatchSettlement(result, transfers) {
+  const payouts = transfers.filter((t) => t.payer === BATCH_ESCROW).length;
+  if (payouts) {
+    result.batch_settlement_payouts = payouts;
+    result.coverage = "batch_settlement_not_counted";
+  }
+  return result;
+}
+
 export async function lookupPayToAddress(rawAddress, options = {}) {
   const {
     rpcUrl = DEFAULT_RPC_URL,
@@ -623,7 +645,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
 
   const settlements = await verifyTransfers(cappedTransfers, rpc, emit);
   if (settlements.length === 0) {
-    const emptyResult = aggregateLookupResult({
+    const emptyResult = markBatchSettlement(aggregateLookupResult({
       payTo,
       settlements: [],
       payerProfiles: new Map(),
@@ -633,13 +655,14 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
       scannedToBlock: latestBlock,
       requestCount: rpc.requestCount,
       elapsedMs: Date.now() - t0,
-    });
+    }), allTransfers);
     if (!options.endBlock) writeCache(payTo, emptyResult);
     return emptyResult;
   }
 
   const result = await finishScan({payTo, settlements, rpc, allTransfers, latestBlock, scannedFromBlock,
     startBlock, hitTransferCap, maxSettlements, t0, emit});
+  markBatchSettlement(result, allTransfers);
   if (!options.endBlock) writeCache(payTo, result);
   return result;
 }
@@ -715,6 +738,9 @@ export function buildScanReport({
   if (payToFunded.size > MAX_PAYTO_OUTGOING_RECIPIENTS) {
     excluded.add(payTo);
   }
+  const realFunders = (set) => new Set([...set].filter((a) => !BATCH_SETTLEMENT_ADDRESSES.has(a)));
+  payToFunders = realFunders(payToFunders);
+  payerFundersMap = new Map([...payerFundersMap].map(([payer, set]) => [payer, realFunders(set)]));
   const payToFundersMap = new Map([[payTo, payToFunders]]);
   const payToFundedMap = new Map([[payTo, payToFunded]]);
   const operatorTestMatches = new Map();

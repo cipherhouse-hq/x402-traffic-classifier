@@ -44,6 +44,7 @@ from src.classifier import (
 from src import cadence_fleet
 from src.funding import KNOWN_FUNDER_TAGS, funding_partial_reason, resolve_operator_test_links
 from src.log_parser import (
+    BATCH_SETTLEMENT_ADDRESSES,
     TOPIC_AUTHORIZATION_USED,
     USDC_BASE,
     Settlement,
@@ -867,7 +868,9 @@ def run_index(
         raw_auth_logs_total += int(entry.get("raw_logs", 0))
         raw_upto_logs_total += int(entry.get("raw_upto_logs", 0))
         for item in entry.get("settlements", []):
-            settlements.append(Settlement(**item))
+            # Windows cached before batch-settlement contracts were excluded still hold their rows.
+            if not BATCH_SETTLEMENT_ADDRESSES & {item["payer"], item["pay_to"]}:
+                settlements.append(Settlement(**item))
 
     for win in uncached_windows:
         evs = fetched_events_by_win.get(win, [])
