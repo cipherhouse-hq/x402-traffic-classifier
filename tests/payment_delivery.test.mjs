@@ -18,6 +18,8 @@ import { scanKey } from "../src/report-scan.mjs";
 const host = "x402.ratingplay.cc", origin = "https://" + host;
 const query = "?address=" + address + "&to=" + to;
 
+const pauseOver = env => env.REPORT_CLAIMS.sql.exec("DELETE FROM kv_store WHERE key = 'chain-refused'");
+
 async function setup(t, route, mode, scan = false) {
   const env = scan ? { REPORT_CLAIMS: fakeD1() } : await readyEnv(address);
   const db = env.REPORT_CLAIMS;
@@ -119,15 +121,61 @@ for (const [name, route, mode] of [
   if (mode === "index-lag") assert.ok(chain.logSpan <= 10);
 });
 
-test("every public RPC returns 429 while Alchemy is down, then the same signature recovers after closure", async t => {
-  const { pay, chain } = await setup(t, agent, "offline");
+test("a public RPC's 429 while Alchemy is down ends the lookup, and the same signature recovers after closure", async t => {
+  const { pay, chain, env } = await setup(t, agent, "offline");
   const unknown = await pay();
   assert.equal(unknown.status, 503);
   assert.equal(unknown.headers.has("PAYMENT-REQUIRED"), false);
   assert.equal((await unknown.json()).error, "settlement_unconfirmed");
-  assert.deepEqual(chain.publicCalls, PUBLIC_RPC_URLS);
+  assert.deepEqual(chain.publicCalls, PUBLIC_RPC_URLS.slice(0, 1));
   PAYMENT_HOSTS.length = 0;
+  pauseOver(env);
   chain.offline = false;
+  assert.equal((await pay()).status, 200);
+  assert.equal(chain.settlements, 1);
+});
+
+const REFUSALS = {
+  "429": () => new Response("", { status: 429 }),
+  "403": () => new Response("", { status: 403 }),
+  "limit answer": () => Response.json([{ jsonrpc: "2.0", id: 0, error: { code: -32005, message: "limit exceeded" } }]),
+  "challenge page": () => new Response("<html>captcha</html>"),
+};
+
+for (const [name, refusal] of Object.entries(REFUSALS)) for (const [routeName, route] of [["web", web], ["x402", agent], ["MCP", mcp]]) {
+  test(routeName + ": a " + name + " after settlement is not retried or rerouted, and the paid order is delivered later", async t => {
+    const { chain, env, db, pay } = await setup(t, route, "success");
+    const settled = chain.beforeSettle;
+    chain.beforeSettle = () => { settled(); chain.refuse = refusal; chain.ownRequests = 0; };
+    await (await pay()).body?.cancel();
+    assert.equal(chain.settlements, 1);
+    assert.equal(chain.ownRequests, 1);
+    // Sent again while the pause lasts: nothing reaches any provider.
+    await (await pay()).body?.cancel();
+    assert.equal(chain.ownRequests, 1);
+    assert.deepEqual(chain.publicCalls, []);
+    // The order waits, with what the hourly undelivered-order check reads.
+    const order = JSON.parse(db.sql.prepare("SELECT snapshot FROM report_orders").get().snapshot);
+    assert.ok(order.settleAt);
+    assert.equal(db.sql.prepare("SELECT count(*) AS n FROM report_claims").get().n, 0);
+    chain.refuse = null;
+    pauseOver(env);
+    assert.equal((await pay()).status, 200);
+    assert.equal(chain.settlements, 1);
+    assert.equal(db.sql.prepare("SELECT count(*) AS n FROM report_claims").get().n, 1);
+  });
+}
+
+test("nothing is charged while our endpoint refuses, and the same signature buys afterwards", async t => {
+  const { chain, env, db, pay } = await setup(t, agent, "success");
+  chain.refuse = REFUSALS["429"];
+  chain.ownRequests = 0;
+  for (let i = 0; i < 2; i++) assert.equal((await pay()).status, 503);
+  assert.deepEqual([chain.ownRequests, chain.verifies, chain.settlements], [1, 0, 0]);
+  assert.equal(db.sql.prepare("SELECT count(*) AS n FROM report_orders").get().n, 0);
+  assert.deepEqual(chain.publicCalls, []);
+  chain.refuse = null;
+  pauseOver(env);
   assert.equal((await pay()).status, 200);
   assert.equal(chain.settlements, 1);
 });
@@ -196,7 +244,7 @@ test("Workers-compatible manual redirects reject a 307 verify body before settle
   const result = await pay();
   assert.equal(result.status, 503);
   assert.equal(result.headers.has("PAYMENT-REQUIRED"), false);
-  assert.deepEqual(calls, [["https://facilitator.payai.network/verify", "manual"]]);
+  assert.deepEqual(calls.filter(([url]) => url.includes("facilitator")), [["https://facilitator.payai.network/verify", "manual"]]);
   assert.equal(chain.settlements, 0);
 });
 

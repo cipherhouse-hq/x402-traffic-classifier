@@ -1,10 +1,16 @@
 // Finds out on the chain what happened to a signed USDC payment (EIP-3009). The answer follows from
 // the authorization itself (payer and nonce), so it can be found at any time after the payment.
-// Our own endpoint is asked first. Public endpoints often refuse calls that come from Cloudflare.
+// Our own endpoint is asked first; a public one only after a timeout, a dropped connection or a 5xx.
+// A refusal (403, 429, a limit or challenge answer) ends the lookup: no retry, no other endpoint, and
+// nothing is sent for REFUSAL_PAUSE_MS. The order stays stored and is looked up again on the next request.
 import { terms } from "./report-payment.mjs";
 import { TOPIC_AUTHORIZATION_USED, TOPIC_TRANSFER } from "../public/lookup/settlements.js";
 
 export const PUBLIC_RPC_URLS = ["https://base-rpc.publicnode.com", "https://mainnet.base.org", "https://1rpc.io/base"];
+export const REFUSAL_PAUSE_MS = 60_000;
+const REFUSAL = /rate.?limit|too many requests|limit exceeded|capacity|compute units|forbidden/i;
+class Refused extends Error {}
+const refuses = error => !!error && ([429, 403, -32005].includes(error.code) || REFUSAL.test(String(error.message || "")));
 // Nobody else calls settle while an earlier call may still be running.
 export const SETTLE_LEASE_MS = 35_000;
 const TIMEOUT_MS = 3000;
@@ -46,13 +52,50 @@ async function ask(url, calls, fetchFn) {
     body: JSON.stringify(calls.map(([method, ...params], id) => ({ jsonrpc: "2.0", id, method, params }))),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  if (res.status === 403 || res.status === 429) throw new Refused("HTTP " + res.status);
   if (!res.ok) throw new Error("HTTP " + res.status);
-  const answers = new Map([].concat(await res.json()).map(item => [item.id, item]));
+  const body = await res.json().catch(error => {
+    throw error.name === "SyntaxError" ? new Refused("A page instead of data") : error;
+  });
+  const answers = new Map([].concat(body).map(item => [item.id, item]));
+  const refused = [...answers.values()].find(item => refuses(item.error));
+  if (refused) throw new Refused(String(refused.error.message || refused.error.code));
   return calls.map(([method], id) => {
     const item = answers.get(id);
     if (!item || item.error || item.result === undefined) throw new Error(item?.error?.message || "No answer to " + method);
     return item.result;
   });
+}
+
+// The pause is kept with the orders, so every isolate sees it.
+async function paused(env) {
+  const row = await env.REPORT_CLAIMS?.prepare("SELECT value FROM kv_store WHERE ns = 'rate' AND key = 'chain-refused'").first();
+  return Number(row?.value) > Date.now();
+}
+async function unlessRefused(env, run, otherwise) {
+  if (await paused(env)) return otherwise;
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error;
+    console.error("Payment lookup refused:", error.message);
+    await env.REPORT_CLAIMS?.prepare("INSERT OR REPLACE INTO kv_store (ns, key, part, value) VALUES ('rate', 'chain-refused', 0, ?1)")
+      .bind(Date.now() + REFUSAL_PAUSE_MS).run();
+    return otherwise;
+  }
+}
+
+// Asked before money moves: false while our endpoint refuses, so no payment is taken that could not be
+// confirmed. Any other failure does not stop a sale.
+export function chainOpen(env, fetchFn) {
+  return unlessRefused(env, async () => {
+    try {
+      await ask(endpoints(env)[0], [["eth_blockNumber"]], fetchFn);
+    } catch (error) {
+      if (error instanceof Refused) throw error;
+    }
+    return true;
+  }, false);
 }
 
 // The transfer to us that one signed payment made: USDC writes AuthorizationUsed right before it.
@@ -81,6 +124,7 @@ async function readReceipt(txHash, { signed, env, fetchFn }) {
       const transfer = transferOf(signed, receipt.logs);
       return transfer ? { state: "paid", payment: { txHash, payer: signed.payer, ...transfer } } : { state: "other" };
     } catch (error) {
+      if (error instanceof Refused) throw error;
       console.error("Receipt lookup failed at one endpoint:", error.message);
     }
   }
@@ -88,7 +132,11 @@ async function readReceipt(txHash, { signed, env, fetchFn }) {
 }
 
 // A receipt can be a few seconds behind the settlement.
-export async function waitForPayment(txHash, { signed, env, fetchFn, sleep }) {
+export function waitForPayment(txHash, options) {
+  return unlessRefused(options.env, () => awaitReceipt(txHash, options), { state: "pending", refused: true });
+}
+
+async function awaitReceipt(txHash, { signed, env, fetchFn, sleep }) {
   let found = await readReceipt(txHash, { signed, env, fetchFn });
   for (const delay of LOOKUP_DELAYS_MS) {
     if (found.state !== "pending") break;
@@ -166,7 +214,8 @@ async function readAuthorization({ signed, order, env, fetchFn }) {
       // The payment came after the last block of the report it paid for.
       let found;
       if (isAlchemy(url)) {
-        found = await findTransfer(url, order.block).catch(() => undefined) ?? await findEvent(url, order.block, head);
+        found = await findTransfer(url, order.block).catch(error => { if (error instanceof Refused) throw error; }) ??
+          await findEvent(url, order.block, head);
       } else {
         const age = Math.max(0, chainTs - Math.floor(order.claimedAt / 1000)) + CLOCK_MARGIN_SEC;
         const fromBlock = Math.max(order.block, head - age * BLOCKS_PER_SEC);
@@ -175,6 +224,7 @@ async function readAuthorization({ signed, order, env, fetchFn }) {
       if (found) return found;
       // Used, but this endpoint does not show where.
     } catch (error) {
+      if (error instanceof Refused) throw error;
       console.error("Payment lookup failed at one endpoint:", error.message);
     }
   }
@@ -185,12 +235,16 @@ async function readAuthorization({ signed, order, env, fetchFn }) {
 // While another call may still be settling it, or when `wait` is set, an unused authorization is
 // looked at again for up to 10 seconds. `ownSettle`: this call made the last settle call and has its
 // answer, so nothing is running.
-export async function findCharge({ signed, order, env, fetchFn, sleep, now, wait = false, ownSettle = false }) {
-  // An endpoint that refused is left out for the rest of the search, our own after the second time.
+export function findCharge(options) {
+  return unlessRefused(options.env, () => searchCharge(options), { state: "unknown", refused: true });
+}
+
+async function searchCharge({ signed, order, env, fetchFn, sleep, now, wait = false, ownSettle = false }) {
+  // An endpoint that failed is left out for the rest of the search, our own after the second time.
   const failures = new Map(), own = endpoints(env)[0];
   const readFn = async (url, init) => {
     const failed = failures.get(url) ?? 0;
-    if (failed >= (url === own ? 2 : 1)) throw new Error("this endpoint refused a moment ago");
+    if (failed >= (url === own ? 2 : 1)) throw new Error("this endpoint failed a moment ago");
     failures.set(url, failed + 1);
     const res = await fetchFn(url, init);
     if (res.ok) failures.set(url, failed);
@@ -212,7 +266,7 @@ export async function findCharge({ signed, order, env, fetchFn, sleep, now, wait
     else found = read.state === "unused" && settling && !wait ? { state: "unknown" } : read;
   }
   if (found.state !== "used") return found;
-  const receipt = await waitForPayment(found.txHash, { signed, env, fetchFn: readFn, sleep });
+  const receipt = await awaitReceipt(found.txHash, { signed, env, fetchFn: readFn, sleep });
   if (receipt.state === "paid") return receipt;
   // Spent on something else, so nothing was paid to us.
   return { state: receipt.state === "other" ? "dead" : "unknown" };

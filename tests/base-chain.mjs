@@ -64,6 +64,8 @@ export function baseChain(mode = "success") {
       return new Response("", { status: 429 });
     }
     if (url === rpc) {
+      chain.ownRequests = (chain.ownRequests || 0) + 1;
+      if (chain.refuse) return chain.refuse();
       if (chain.offline) return new Response("", { status: 503 });
       return Response.json(Array.isArray(data) ? data.map(answer).reverse() : answer(data));
     }

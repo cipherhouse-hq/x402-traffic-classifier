@@ -141,7 +141,8 @@ test("facilitator rejection never settles and never returns the report", async t
   const res = await get(HOST + PATH + "?address=" + addr, { "X-PAYMENT": v1Header() }, env);
   assert.equal(res.status, 402);
   assertNoContent(await res.text());
-  assert.deepEqual(calls, ["https://facilitator.payai.network/verify"]);
+  // One chain check before the facilitator: no charge is taken while the chain cannot be read.
+  assert.deepEqual(calls, ["https://base-rpc.publicnode.com", "https://facilitator.payai.network/verify"]);
   assert.equal(env.REPORT_CLAIMS.sql.prepare("SELECT * FROM report_claims").all().length, 0);
 });
 

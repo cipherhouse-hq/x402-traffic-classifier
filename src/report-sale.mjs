@@ -5,7 +5,7 @@
 // a new price.
 import { terms, digest } from "./report-payment.mjs";
 import { findReport, openReport, seal, unseal } from "./report-store.mjs";
-import { SETTLE_LEASE_MS, findCharge, waitForPayment } from "./payment-chain.mjs";
+import { SETTLE_LEASE_MS, chainOpen, findCharge, waitForPayment } from "./payment-chain.mjs";
 import { paidStatement } from "./report-metrics.mjs";
 import { scanKey } from "./report-scan.mjs";
 
@@ -147,6 +147,8 @@ export async function sellReport(ctx, { payment, address, to, store, open, as, r
     stored = payment.reportId ? await openReport(store, payment.reportId, address) : await findReport(store, address, to);
     if (!stored || (to && Number(to) !== stored.report.to)) return { state: "not_ready" };
   }
+  // Nothing is charged while the chain cannot be read; the same payment can come again.
+  if (!await chainOpen(env, fetchFn)) return { state: "unknown" };
   const body = { x402Version: payment.version, paymentPayload: payment.payload, paymentRequirements: requirements };
   const earlierSettle = order?.settleAt || 0;
   const checked = await verify(body, signed.payer, fetchFn);
