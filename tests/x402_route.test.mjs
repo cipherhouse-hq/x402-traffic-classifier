@@ -9,7 +9,7 @@ import { SCAN_NOTE } from "../src/x402-seller-report.mjs";
 import { terms } from "../src/report-payment.mjs";
 import { DEFAULT_LOOKBACK_BLOCKS, TOPIC_AUTHORIZATION_USED } from "../public/lookup/settlements.js";
 import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
-PAYMENT_HOSTS.push("x402.ratingplay.cc", "cipherhouse-x402-classifier.pages.dev"); // In-process test requests only.
+PAYMENT_HOSTS.push("x402.ratingplay.cc"); // In-process test requests only.
 
 const HOST = "https://x402.ratingplay.cc";
 const PATH = "/api/x402/seller-report";
