@@ -1,3 +1,4 @@
+import { paymentsOpenAt } from "../src/payment-hosts.mjs";
 import { FUNDING_NOTE } from "../src/x402-seller-report.mjs";
 import {formatShareRoundHalfUp} from "../public/share-percent.js";
 import { isProdHost } from "./_middleware.js";
@@ -184,7 +185,8 @@ export function coverageNote(version) {
   return major > 2 || (major === 2 && minor >= 1) ? COVERAGE_V2_1 : COVERAGE_V2_0;
 }
 
-export function statement(address, report, sample = false) {
+export function statement(address, report, sample = false, open = false) {
+  const paidLine = `The paid report${open ? " (1 USDC)" : ""} is a full <span style="white-space:nowrap">30-day</span> scan of your address, not a sample.`;
   const rows = reportRows(report);
   const total = sum(rows.map(r=>r.n));
   const label = windowLabel(report);
@@ -200,8 +202,8 @@ export function statement(address, report, sample = false) {
   <button id="copy" aria-label="Copy full payTo address" aria-live="polite">Copy</button></div>
   <div class="line metadata"><span>${sample ? `${timestamp(report.first)} to ${timestamp(report.last)} UTC` : label}</span><span>${sample ? `Our block sample (${report.coverage}% of Base blocks):` : "Full live scan of"} ${num(total)} payments from ${num(sum(Object.values(report.payer_counts)))} payers</span>${sample ? "" : `<span>Generated ${generated} UTC</span>`}${method}<button class="print-link">Print report</button></div>
   <p class="answer">${finding(rows,report,sample)}</p>${sample ? "\n  " + lookupBox("top", "See this report for your seller",
-    "The paid report is a full 30-day scan of your address, not a sample.") : ""}${charts(rows,sample)}
-  ${funds.section}${sample ? "\n  " + lookupBox("findings", "Check your own seller") : ""}
+    paidLine) : ""}${charts(rows,sample)}
+  ${funds.section}${sample ? "\n  " + lookupBox("findings", "Check your own seller", paidLine) : ""}
   <section class="notes"><h2>Notes</h2><p>Payer shares count distinct addresses. Daily class shares and funding shares count payments. Classes are estimates from on-chain patterns. Agent spending limits and payment mandates (AP2, agent wallet caps) are kept off-chain, so we cannot verify them. Class labels do not prove identity. ${method}</p>
   <p>${sample ? "Funding uses the last 1.5 million blocks at most." : FUNDING_NOTE} Not traced means no incoming source was found. Other means a source was found but could not be identified. Seller links include transfers through an intermediary. Exchange estimates include high-volume funders that may also be routers or distributors.</p>
   <p>${coverageNote(report.version)}</p></section>
@@ -286,5 +288,5 @@ export async function renderStatement(env,url,report,headers,sample = false) {
   const base = await env.ASSETS.fetch(new Request(new URL("/lookup/index.html",url)));
   const shell = stripJsonLd(stripShareTags((await base.text()).split("<main")[0])).replace(/<title>.*?<\/title>/,`<title>${sample ? "Sample" : "Seller"} report | CipherHouse</title>`)
     .replace(/<meta name="description".*?\/>/,() => sample ? SAMPLE_TAGS : "").replace('class="lookup-page"','class="report-page"');
-  return new Response(shell + statement(report.pay_to,report,sample), {headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
+  return new Response(shell + statement(report.pay_to,report,sample,paymentsOpenAt(url)), {headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
 }
