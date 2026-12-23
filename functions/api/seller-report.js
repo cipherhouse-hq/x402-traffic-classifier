@@ -38,9 +38,11 @@ async function handle(ctx) {
   const open = paymentsOpenAt(url);
   if (!open) {
     // An empty offer: no scan is run for a report that cannot be bought, and the page shows no pay step.
-    if (event === "offer" || event === "view") return reply("");
+    // verify=1 runs the scan alone, to check reports can be made before sales reopen. It takes no payment.
+    const verify = event === "offer" && url.searchParams.get("verify") === "1";
+    if ((event === "offer" && !verify) || event === "view") return reply("");
     // Only a payment already made goes on.
-    if (!isProdHost(url) || !((event === "start" && signature) || event === "status")) return closedReply();
+    if (!isProdHost(url) || !(verify || (event === "start" && signature) || event === "status")) return closedReply();
   }
   if (!open && !/^0x[a-f0-9]{40}$/.test(address)) return closedReply();
   if (!/^0x[a-f0-9]{40}$/.test(address) || !["offer", "view", "start", "status"].includes(event)) return reply("", 404);
