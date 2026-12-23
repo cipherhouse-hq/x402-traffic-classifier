@@ -15,6 +15,9 @@ import time
 # The free public endpoints publish no numeric limit, so these are deliberately low.
 REQUEST_INTERVAL_SECONDS = 0.5  # at most 2 HTTP requests per second per host
 CALLS_PER_SECOND = 40.0  # a JSON-RPC batch counts as one call per item
+# Tenderly publishes 20 TU/s per IP for its keyless gateway, each batch item counted, 1 to 4 TU
+# for the reads used here: https://docs.tenderly.co/node-rpc/overview#public-endpoint-limits
+HOST_CALLS_PER_SECOND = {"base.gateway.tenderly.co": 5.0}
 
 REFUSAL_STATUS = (403, 429)
 REFUSAL_CODES = (403, 429, -32005)
@@ -55,7 +58,7 @@ def check_open(host: str) -> None:
 
 def pace(host: str, calls: int = 1, deadline: float | None = None) -> None:
     check_open(host)
-    cost = max(REQUEST_INTERVAL_SECONDS, calls / CALLS_PER_SECOND if REQUEST_INTERVAL_SECONDS else 0.0)
+    cost = max(REQUEST_INTERVAL_SECONDS, calls / HOST_CALLS_PER_SECOND.get(host, CALLS_PER_SECOND) if REQUEST_INTERVAL_SECONDS else 0.0)
     with _lock:
         now = time.monotonic()
         start = max(now, _next_at.get(host, 0.0))

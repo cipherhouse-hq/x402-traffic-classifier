@@ -1196,7 +1196,7 @@ def run_index(
         block_time_index=block_index,
         history_path=DEFAULT_HISTORY_PATH,
         funder_cache_path=funder_cache_file,
-        allow_backfill=True,
+        allow_backfill=False,  # closed months run after the publish (scripts/backfill_month.py)
     )
 
     avg_window_blocks = round(total_blocks_scanned / len(windows)) if windows else 0

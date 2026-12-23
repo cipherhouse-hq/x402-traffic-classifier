@@ -43,7 +43,7 @@ If you sell behind x402 on Base, you can count your own buyers from public data.
 Save it as `count_payers.py`:
 
 ```python
-import json, sys, time, collections, datetime as dt, urllib.request
+import json, sys, time, collections, datetime as dt, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 RPC = "https://base-rpc.publicnode.com"
@@ -52,18 +52,22 @@ TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 CHUNK = 9000  # blocks per eth_getLogs call
 
 def rpc(method, params):
-    for attempt in range(6):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+    req = urllib.request.Request(RPC, body.encode(), {
+        "Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+    for attempt in range(2):  # one retry, only for a timeout or a dropped connection
+        time.sleep(0.5)  # stay gentle on a free endpoint
         try:
-            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-            req = urllib.request.Request(RPC, body.encode(), {
-                "Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
             res = json.load(urllib.request.urlopen(req, timeout=20))
-            if res.get("result") is not None:
-                return res["result"]
-        except Exception:
-            pass
-        time.sleep(1 + attempt)
-    sys.exit(f"gave up on {method} {params}")  # a skipped chunk means a wrong count
+            break
+        except urllib.error.HTTPError as e:  # 403, 429 and other answers: stop, do not ask again
+            sys.exit(f"HTTP {e.code} on {method}; stopping")
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if attempt or not isinstance(getattr(e, "reason", e), (TimeoutError, ConnectionError)):
+                sys.exit(f"{method} failed: {e}")
+    if res.get("result") is None:
+        sys.exit(f"{method} refused or failed: {res.get('error')}")  # a skipped chunk means a wrong count
+    return res["result"]
 
 def block_time(n):
     return int(rpc("eth_getBlockByNumber", [hex(n), False])["timestamp"], 16)
@@ -123,7 +127,7 @@ python count_payers.py 0xYourPayTo YYYY-MM-DD 30
 
 The table groups wallets that behave the same way: how many wallets, payments per wallet, distinct days they paid on, and the amounts they used (the first four). It doesn't print addresses; they are the keys of `wallets` if you need them.
 
-Two things we got wrong before this version. We turned "30 days" into a block count at 2 seconds per block, but blocks were 0.2 seconds apart, so we had read about 3 days. The script now looks up each UTC midnight by timestamp. We also trusted a sample of blocks, which made regular buyers look like one-time ones. This reads every block in the window, and it exits if an RPC call keeps failing, because a skipped chunk gives you a smaller number that looks fine.
+Two things we got wrong before this version. We turned "30 days" into a block count at 2 seconds per block, but blocks were 0.2 seconds apart, so we had read about 3 days. The script now looks up each UTC midnight by timestamp. We also trusted a sample of blocks, which made regular buyers look like one-time ones. This reads every block in the window, and it exits as soon as an RPC call is refused or fails, because a skipped chunk gives you a smaller number that looks fine.
 
 RPC limits we hit on 19 Dec 2026:
 

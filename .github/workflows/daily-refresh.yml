@@ -41,7 +41,7 @@ jobs:
     # 150: requests are paced (src/netpolicy.py). 90, not 45: the fleet rule's 30-day full-chain fetch adds ~30 min (AX1 Console alone was ~3.9M
     # logs in ~33 min from a local machine on 2026-12-17). A timeout fails the run before the commit
     # step, so production keeps the previous build.
-    timeout-minutes: 150
+    timeout-minutes: 210
     env:
       FUNDING_MAX_SECONDS: "1800"
 
@@ -70,6 +70,17 @@ jobs:
           restore-keys: |
             x402-cache-v3-
             x402-cache-v2-
+
+      # Saved replies of an unfinished closed-month backfill (scripts/backfill_month.py). Its own cache
+      # entry: adding the path to the step above would stop the existing caches from restoring.
+      - name: Restore closed-month backfill progress
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: .cache/monthly_rpc_*.jsonl
+          key: x402-monthly-${{ github.run_id }}
+          restore-keys: |
+            x402-monthly-
 
       # Same-funder fleet rule is live in production (owner OK 2026-12-17, item 755). Set on this
       # step only, so the unit tests below (including the flag-off golden test) run with the flag off.
@@ -239,3 +250,22 @@ jobs:
           name: scheme-coverage-internal
           path: data/internal/scheme_coverage.json
           retention-days: 90
+
+      # Closed-month backfill, after the publish so it can never block the daily data. It does nothing
+      # unless a closed month is missing. A month is too big for one run at the published request
+      # limits, so replies are kept in the Actions cache and each run continues; the month is committed
+      # only when complete and the next daily build shows it. A refusal ends this step until then.
+      - name: Backfill the last closed month
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 70
+        run: |
+          python -u scripts/backfill_month.py --budget-seconds 3600
+          if ! git diff --quiet -- data/monthly_history.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/monthly_history.json
+            git commit -m "chore(data): closed-month backfill"
+            git pull --rebase --autostash origin main
+            git push origin HEAD:main
+          fi

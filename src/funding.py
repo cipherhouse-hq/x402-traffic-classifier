@@ -449,6 +449,7 @@ def resolve_operator_test_links(
     max_seconds: float = 150.0,
     payer_nonces: dict[str, int] | None = None,
     request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    chunk_blocks: int = DEFAULT_LOG_CHUNK_BLOCKS,
 ) -> dict[str, Any]:
     """Trace USDC funding links for qualifying sellers (`>= min_seller_payers` distinct payers).
 
@@ -551,7 +552,7 @@ def resolve_operator_test_links(
     for pt in qualifying_sellers:
         rec = payto_out_cache.get(pt, {"ranges": [], "recipients": []})
         for ms, me in _missing_ranges(rec.get("ranges", []), scan_from_block, scan_to_block):
-            for cs, ce in _chunk_range(ms, me):
+            for cs, ce in _chunk_range(ms, me, chunk_blocks):
                 payto_missing_chunks[(cs, ce)].append(pt)
 
     if payto_missing_chunks:
@@ -612,7 +613,7 @@ def resolve_operator_test_links(
     for pr in scan_payers:
         rec = payer_inc_cache.get(pr, {"ranges": [], "funders": []})
         for ms, me in _missing_ranges(rec.get("ranges", []), scan_from_block, scan_to_block):
-            for cs, ce in _chunk_range(ms, me):
+            for cs, ce in _chunk_range(ms, me, chunk_blocks):
                 payer_missing_chunks[(cs, ce)].append(pr)
 
     if payer_missing_chunks:
@@ -710,7 +711,7 @@ def resolve_operator_test_links(
             pair_key = f"{f}:{pt}"
             rec = f2p_cache.get(pair_key, {"ranges": [], "funded": False})
             for ms, me in _missing_ranges(rec.get("ranges", []), scan_from_block, scan_to_block):
-                for cs, ce in _chunk_range(ms, me):
+                for cs, ce in _chunk_range(ms, me, chunk_blocks):
                     entry = f2p_missing_chunks.setdefault((cs, ce), (set(), set()))
                     entry[0].add(f)
                     entry[1].add(pt)
@@ -867,7 +868,7 @@ def resolve_operator_test_links(
                     if rem_tx_count > 200:
                         rem_funders = sorted({frm for frm, _ in unresolved_pairs})
                         auth_jobs: list[tuple[tuple[int, int], list[str]]] = []
-                        for cs, ce in _chunk_range(scan_from_block, scan_to_block):
+                        for cs, ce in _chunk_range(scan_from_block, scan_to_block, chunk_blocks):
                             for i in range(0, len(rem_funders), DEFAULT_TOPIC_BATCH_SIZE):
                                 auth_jobs.append(((cs, ce), rem_funders[i : i + DEFAULT_TOPIC_BATCH_SIZE]))
 

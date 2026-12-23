@@ -255,6 +255,26 @@ class TestFundingOperatorTest(unittest.TestCase):
             self.assertEqual(rpc.queries, 1)
             self.assertFalse(cache_path.exists())
 
+    def test_funding_log_queries_respect_the_chunk_size(self):
+        spans = []
+
+        class Rpc:
+            def single(self, method, params):
+                spans.append(int(params[0]["toBlock"], 16) - int(params[0]["fromBlock"], 16) + 1)
+                return []
+
+            def batch(self, calls, chunk_size=40, workers=2):
+                return ["0x0" for _ in calls]
+
+        settlements = [
+            {"pay_to": self.PAY_TO_A, "payer": f"0x{i:040x}", "tx_hash": f"0x{i:064x}"}
+            for i in range(1, 6)
+        ]
+        resolve_operator_test_links(rpc=Rpc(), settlements=settlements, fac_map={}, scan_from_block=68_000_000,
+                                    scan_to_block=68_004_999, min_seller_payers=5, max_seconds=30.0,
+                                    chunk_blocks=1_000)
+        self.assertEqual(max(spans), 1_000)
+
     def test_partial_reason_distinguishes_timeout_from_failed_chunks(self):
         self.assertIsNone(funding_partial_reason({"timed_out": False, "failed_chunks": 0}))
         self.assertEqual(

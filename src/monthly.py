@@ -65,8 +65,11 @@ MONTHLY_TIMESTAMP_SOURCE = "block_header"
 # Each month keeps its own heuristic_version and method label, so the history stays truthful.
 CLOSED_MONTH_COMPATIBLE_VERSIONS = frozenset({"2.0.0", HEURISTIC_VERSION})
 
-ARCHIVE_LOG_RPCS = ["https://base.gateway.tenderly.co"]
-ARCHIVE_TX_RPCS = ["https://mainnet.base.org"]
+# Closed months are read from one archive-capable gateway (scripts/backfill_month.py).
+ARCHIVE_RPCS = ["https://base.gateway.tenderly.co"]
+# Tenderly publishes no eth_getLogs block span; 1,000 blocks is what others report it accepting.
+# Its published cap is 3,000 results per query.
+ARCHIVE_CHUNK_BLOCKS = 1_000
 
 
 DEFAULT_BOOTSTRAP_REPS = 2000
@@ -74,7 +77,7 @@ DEFAULT_BOOTSTRAP_SEED = 20261207
 
 
 # Time budget for the closed-month backfill funding trace (smaller month windows than the daily trace).
-MONTHLY_FUNDING_MAX_SECONDS = 600.0  # paced requests (src/netpolicy.py)
+MONTHLY_FUNDING_MAX_SECONDS = 1e9  # the backfill's own request budget ends the run first
 
 
 def wilson_ci_95(successes: int, total: int, z: float = 1.96) -> dict[str, Any]:
@@ -466,6 +469,7 @@ def sample_historical_month(
     window_seconds: int = DEFAULT_MONTHLY_WINDOW_SECONDS,
     funder_cache_path: Path | None = None,
     block_time_index: BlockTimeIndex | None = None,
+    client: RpcClient | None = None,
 ) -> dict[str, Any]:
     """Sample a single closed calendar month on Base mainnet using real block timestamps."""
     month_key = f"{year:04d}-{month:02d}"
@@ -476,7 +480,6 @@ def sample_historical_month(
     start_block = bidx.find_block_at_timestamp(start_ts, round_up=True)
     end_block = bidx.find_block_at_timestamp(end_ts, round_up=False)
     total_month_blocks = max(1, end_block - start_block + 1)
-    archive_mode = (latest_block - end_block) > 12_000_000
     eff_window_seconds = window_seconds
 
     time_windows: list[tuple[int, int]] = []
@@ -497,9 +500,7 @@ def sample_historical_month(
     seconds_sampled = sum(max(1, e_t - s_t) for s_t, e_t in window_time_bounds)
 
     # 1. Fetch AuthorizationUsed logs across the month's windows
-    #    Use one archive-capable free RPC (tenderly <= 500 blks per query)
-    log_rpc = RpcClient(ARCHIVE_LOG_RPCS, timeout=20)
-    tx_rpc = RpcClient(ARCHIVE_TX_RPCS, timeout=20)
+    log_rpc = tx_rpc = client or RpcClient(ARCHIVE_RPCS, timeout=20)
 
     def _get_logs_chunk(s_blk: int, e_blk: int) -> list[dict[str, Any]]:
         res = log_rpc.single("eth_getLogs", [settlement_log_filter(s_blk, e_blk)])
@@ -538,7 +539,7 @@ def sample_historical_month(
     print(
         f"[monthly] {month_key}: {len(parsed_logs):,} logs ({len(unique_tx_hashes):,} unique txs: "
         f"{len(multi_tx_blocks):,} multi-tx blocks + {len(single_tx_hashes):,} single-tx calls) "
-        f"across {len(windows)}×{eff_window_seconds}s windows ({blocks_sampled:,} blocks, {'archive' if archive_mode else 'recent'})",
+        f"across {len(windows)}×{eff_window_seconds}s windows ({blocks_sampled:,} blocks)",
         flush=True,
     )
     t_tx0 = time.monotonic()
@@ -635,28 +636,25 @@ def sample_historical_month(
     code_map = {a: str(r or "0x") for a, r in zip(classifiable_payers, code_results)}
     nonce_map = {a: int(r, 16) if isinstance(r, str) and r.startswith("0x") else 0 for a, r in zip(classifiable_payers, nonce_results)}
 
-    if archive_mode:
-        # Free archive RPCs cap eth_getLogs at 100–500 blocks; skip multi-week funding trace on archive months
-        op_matches = {}
-    else:
-        funding_scan_start = bidx.find_block_at_timestamp(start_ts - 7 * SECONDS_PER_DAY, round_up=True)
-        op_result = resolve_operator_test_links(
-            rpc=log_rpc,
-            settlements=settlements,
-            fac_map=fac_map,
-            scan_from_block=funding_scan_start,
-            scan_to_block=end_block,
-            min_seller_payers=5,
-            cache_path=funder_cache_path,
-            max_seconds=MONTHLY_FUNDING_MAX_SECONDS,
+    funding_scan_start = bidx.find_block_at_timestamp(start_ts - 7 * SECONDS_PER_DAY, round_up=True)
+    op_result = resolve_operator_test_links(
+        rpc=log_rpc,
+        settlements=settlements,
+        fac_map=fac_map,
+        scan_from_block=funding_scan_start,
+        scan_to_block=end_block,
+        min_seller_payers=5,
+        cache_path=funder_cache_path,
+        max_seconds=MONTHLY_FUNDING_MAX_SECONDS,
+        chunk_blocks=ARCHIVE_CHUNK_BLOCKS,
+    )
+    partial_reason = funding_partial_reason(op_result, MONTHLY_FUNDING_MAX_SECONDS)
+    if partial_reason and not os.environ.get("ALLOW_PARTIAL_FUNDING"):
+        raise RuntimeError(
+            f"Monthly {month_key} operator-test funding trace {partial_reason}; "
+            "refusing to publish partial operator_test labels."
         )
-        partial_reason = funding_partial_reason(op_result, MONTHLY_FUNDING_MAX_SECONDS)
-        if partial_reason and not os.environ.get("ALLOW_PARTIAL_FUNDING"):
-            raise RuntimeError(
-                f"Monthly {month_key} operator-test funding trace {partial_reason}; "
-                "refusing to publish partial operator_test labels."
-            )
-        op_matches = op_result["matches"]
+    op_matches = op_result["matches"]
 
     covered_utc_hours = compute_covered_utc_hours(settlements, window_time_bounds=window_time_bounds)
     class_by_payer: dict[str, str] = {}
@@ -695,6 +693,18 @@ def sample_historical_month(
     )
 
 
+def needs_backfill(existing: dict[str, Any] | None) -> bool:
+    """True when a closed month is missing, only month-to-date, or sampled under an outdated method."""
+    return not (
+        existing
+        and not existing.get("is_partial", False)
+        and existing.get("heuristic_version") in CLOSED_MONTH_COMPATIBLE_VERSIONS
+        and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
+        and existing.get("sample_spec") == MONTHLY_SAMPLE_SPEC
+        and existing.get("ci_95", {}).get("agent", {}).get("settlement_shares_all", {}).get("method") == "payer_cluster_bootstrap"
+    )
+
+
 def update_monthly_history(
     rpc: RpcClient | None,
     fac_map: dict[str, str],
@@ -725,15 +735,7 @@ def update_monthly_history(
         for delta in range(-backfill_months, 0):
             y, m = shift_month(cur_year, cur_month, delta)
             mkey = f"{y:04d}-{m:02d}"
-            existing = months_cache.get(mkey)
-            if (
-                existing
-                and not existing.get("is_partial", False)
-                and existing.get("heuristic_version") in CLOSED_MONTH_COMPATIBLE_VERSIONS
-                and existing.get("timestamp_source") == MONTHLY_TIMESTAMP_SOURCE
-                and existing.get("sample_spec") == MONTHLY_SAMPLE_SPEC
-                and existing.get("ci_95", {}).get("agent", {}).get("settlement_shares_all", {}).get("method") == "payer_cluster_bootstrap"
-            ):
+            if not needs_backfill(months_cache.get(mkey)):
                 continue
             print(f"[monthly] Backfilling closed month {mkey} under v{HEURISTIC_VERSION} (block_header timing)...", flush=True)
             entry = sample_historical_month(
@@ -749,6 +751,10 @@ def update_monthly_history(
             months_cache[mkey] = entry
             dirty = True
             save_monthly_history(months_cache, history_path)
+
+    # A past month still marked month-to-date is a partial figure: drop it until its backfill is complete.
+    for mkey in [k for k, v in months_cache.items() if k != cur_key and v.get("is_partial")]:
+        del months_cache[mkey]
 
     # Update current open month (MTD) directly from rolling 30-day settlements
     cur_start_ts, _ = month_bounds_utc(cur_year, cur_month)
@@ -823,7 +829,7 @@ def main() -> int:
 
     fac_data = json.loads((ROOT / "data" / "facilitators.json").read_text(encoding="utf-8"))
     fac_map = {k.lower(): v for k, v in fac_data["address_map"].items()}
-    rpc = RpcClient(ARCHIVE_TX_RPCS, timeout=20)
+    rpc = RpcClient(ARCHIVE_RPCS, timeout=20)
     latest = rpc.single("eth_getBlockByNumber", ["latest", False])
     latest_block = int(latest["number"], 16)
     latest_ts = int(latest["timestamp"], 16)
