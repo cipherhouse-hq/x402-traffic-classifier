@@ -1,5 +1,5 @@
 import {formatShareRoundHalfUp} from "/share-percent.js";
-import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=9";
+import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=10";
 
 import { windowLabel } from "/live-report.js?live=1";
 import { resetOffer, resumePayment, updateOffer } from "/seller-step.js?live=16";

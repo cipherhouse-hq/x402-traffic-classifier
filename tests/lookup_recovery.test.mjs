@@ -73,3 +73,12 @@ test("missing batch members alone retry, malformed and permanent replies fail cl
     assert.equal(calls,1);
   }
 });
+
+test("a refusal is not retried: 403, 429, a challenge page or a rate-limit error",async()=>{
+  for(const refusal of [()=>new Response("",{status:403}),()=>new Response("",{status:429}),()=>new Response("<html>captcha</html>"),
+    ()=>Response.json({id:1,error:{code:-32005,message:"rate limit exceeded"}})]){
+    let count=0;
+    await assert.rejects(scan(()=>{count++;return refusal()}));
+    assert.equal(count,1);
+  }
+});

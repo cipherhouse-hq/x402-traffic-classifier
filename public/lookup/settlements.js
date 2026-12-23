@@ -344,7 +344,11 @@ export class RpcClient {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (resp.status === 429 || resp.status >= 500) {
+        // A refusal is never retried: the caller stops and reports it.
+        if (resp.status === 429) {
+          throw Object.assign(new LookupError("RATE_LIMITED", "Source rate-limited: try again later"), { refused: true });
+        }
+        if (resp.status >= 500) {
           lastErr = new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
           if (attempt < retries) {
             await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
@@ -353,15 +357,22 @@ export class RpcClient {
           throw lastErr;
         }
         if (!resp.ok) {
-          throw new LookupError("RPC_ERROR", `Upstream RPC returned HTTP ${resp.status}`);
+          throw Object.assign(new LookupError("RPC_ERROR", `Upstream RPC returned HTTP ${resp.status}`), { refused: true });
         }
-        const data = await resp.json();
+        let data;
+        try {
+          data = await resp.json();
+        } catch (err) {
+          // A whole reply that is not JSON is a challenge or warning page, not a dropped connection.
+          if (err.name !== "SyntaxError") throw err;
+          throw Object.assign(new LookupError("RPC_ERROR", "Upstream RPC sent a page instead of data."), { refused: true });
+        }
         return data;
       } catch (err) {
         if (err.name === "TimeoutError") throw new LookupError("TIMEOUT", "Live scan timed out.");
         if (err instanceof LookupError) {
           lastErr = err;
-          if (attempt < retries && err.code === "RATE_LIMITED") continue;
+          if (attempt < retries && err.code === "RATE_LIMITED" && !err.refused) continue;
           throw err;
         }
         lastErr = new LookupError("NETWORK_ERROR", err.message || "Network error");
@@ -442,12 +453,15 @@ class LookupReads extends RpcClient {
         const delay = (400 + Math.random() * 400) * 2 ** (attempt - 1);
         await new Promise(resolve => setTimeout(resolve, Math.min(delay, Math.max(0, this.deadline - Date.now()))));
       }
+      // Parallel reads share this client, so one refusal stops the others too.
+      if (this.refusal) throw this.refusal;
       const payload = pending.map(({method, params}, i) => ({jsonrpc:"2.0", id:i+1, method, params}));
       let data;
       try {
         data = await super.post(batch ? payload : payload[0], 0);
       } catch (err) {
-        if (err.code === "RPC_ERROR") throw err;
+        if (err.refused) this.refusal = err;
+        if (err.refused || err.code === "RPC_ERROR") throw err;
         if (attempt === 2 || Date.now() >= this.deadline) throw incomplete();
         continue;
       }
@@ -472,6 +486,9 @@ class LookupReads extends RpcClient {
           for (const [lo, hi] of [[from, mid], [mid + 1, to]]) {
             next.push({...call, params:[{...filter, fromBlock:"0x"+lo.toString(16), toBlock:"0x"+hi.toString(16)}]});
           }
+        } else if (error && (error.code === 429 || /rate.?limit|too many requests|limit exceeded|capacity|forbidden|captcha/i.test(error.message))) {
+          this.refusal = new LookupError("RATE_LIMITED", "Source rate-limited: try again later");
+          throw this.refusal;
         } else if (error || row?.result == null || (logs && !Array.isArray(row.result))) {
           if ([-32600,-32601,-32602].includes(error?.code)) throw incomplete();
           next.push(call);
