@@ -275,3 +275,21 @@ class TestWeeklyGenerator(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WeeklyShareCardTest(unittest.TestCase):
+    def test_card_is_drawn_from_a_complete_week(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from PIL import Image
+
+        from src.weekly import render_weekly_share_png
+
+        payload = json.loads(Path("public/weekly/2026-51/data.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "og.png"
+            render_weekly_share_png(payload, out)
+            with Image.open(out) as img:
+                self.assertEqual(img.size, (1200, 630))

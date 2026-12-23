@@ -29,6 +29,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from PIL import Image, ImageDraw
+
+from src.seller_pages import draw_share_brand, share_font
 from src.log_parser import (
     TOPIC_AUTHORIZATION_USED,
     USDC_BASE,
@@ -606,6 +609,54 @@ def build_finding_text(
     )
 
 
+def render_weekly_share_png(payload: dict[str, Any], out_path: Path) -> None:
+    """Render the 1200x630 share card of a complete week (the /weekly/ social preview)."""
+    win = payload["window"]
+    totals = payload["totals"]
+    metric = {m["id"]: m for m in payload["metrics"]}["top3_seller_settlement_share"]
+    total = int(metric["denominator"])
+    top = [int(x["settlements"]) for x in payload["top_sellers"][:3]]
+    if len(top) != 3 or sum(top) != int(metric["numerator"]):
+        raise ValueError("top sellers do not add up to the top-3 metric")
+
+    img = Image.new("RGB", (1200, 630), "#141413")
+    draw = ImageDraw.Draw(img)
+    ink, muted = "#EDEAE2", "#A39E93"
+
+    def text(x: float, y: int, value: str, size: int, fill: str = ink, weight: int = 400) -> None:
+        draw.text((x, y), value, font=share_font(size, weight), fill=fill, anchor="ls")
+
+    days = [date.fromisoformat(win[k]) for k in ("week_start_date", "week_end_date")]
+    first, last = (f"{d.strftime('%b')} {d.day}" for d in days)
+    text(80, 104, f"Base x402, week of {first} to {last}", 30, muted)
+    draw_share_brand(draw, 104)
+    text(80, 186, "Three sellers took", 64, weight=600)
+    text(80, 258, f"{metric['display_value']} of sampled payments", 64, weight=600)
+
+    def segment(x0: int, x1: int, fill: str, label: str, value: str, colour: str) -> None:
+        draw.rectangle((x0, 304, x1, 424), fill=fill)
+        width = max(draw.textlength(label, font=share_font(28, 600)), draw.textlength(value, font=share_font(32, 600)))
+        if width + 30 <= x1 - x0:
+            text(x0 + 18, 356, label, 28, colour, 600)
+            text(x0 + 18, 396, value, 32, colour, 600)
+
+    x = 80
+    for count, fill, label in zip(top, ("#E0963E", "#C27F30", "#A06826"), ("Top seller", "2nd", "3rd")):
+        end = x + round(1040 * count / total)
+        segment(x, max(x, end - 4), fill, label, f"{100 * count / total:.1f}%", "#141413")
+        x = end
+    others = int(totals["total_sellers_observed"]) - 3
+    segment(x, 1119, "#3A3833", f"{others:,} other sellers", f"{100 * (total - sum(top)) / total:.1f}%", ink)
+
+    text(80, 484, f"{total:,} payments seen, {totals['unique_payers']:,} payers", 32)
+    text(80, 540, f"Block sample covering {win['week_block_share_pct']}% of the week, not a full scan.", 28, muted)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_name(f".{out_path.name}.{os.getpid()}.tmp.png")
+    img.save(tmp, format="PNG", optimize=True)
+    os.replace(tmp, out_path)
+
+
 def render_weekly_chart_png(payload: dict[str, Any], out_path: Path) -> None:
     """Render a deterministic 1200x675 PNG chart using matplotlib and CipherHouse palette."""
     import matplotlib
@@ -1129,15 +1180,14 @@ def render_weekly_index_html(
     generated_at_iso: str,
     heuristic_version: str = "2.1.0",
     canonical_origin: str = CANONICAL_ORIGIN,
+    share_week: str | None = None,
 ) -> str:
     """Render static HTML for /weekly/index.html listing all ISO weeks newest first."""
     ordered = sorted(weeks, key=lambda w: w["week"], reverse=True)
     data_as_of = format_utc_label(generated_at_iso) if generated_at_iso else "Unknown"
     canonical_url = f"{canonical_origin}/weekly/"
     latest_chart = (
-        f"{canonical_origin}/weekly/{ordered[0]['week']}/chart.png"
-        if ordered
-        else f"{canonical_origin}/og.png"
+        f"{canonical_origin}/weekly/{share_week}/og.png" if share_week else f"{canonical_origin}/og.png"
     )
     page_title = "Weekly x402 on Base snapshots — CipherHouse"
     page_desc = (
@@ -1186,6 +1236,8 @@ def render_weekly_index_html(
   <meta property="og:title" content="{html.escape(page_title, quote=True)}" />
   <meta property="og:description" content="{html.escape(page_desc, quote=True)}" />
   <meta property="og:image" content="{html.escape(latest_chart, quote=True)}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="{html.escape(page_title, quote=True)}" />
   <meta name="twitter:description" content="{html.escape(page_desc, quote=True)}" />
@@ -1416,11 +1468,24 @@ def generate_weekly_assets(
         any_payload = next(iter(merged_payloads.values()))
         heuristic_version = str(any_payload["meta"].get("heuristic_version") or "2.1.0")
 
+    # The share image shows the newest complete week; an open week would print unsampled days as zero.
+    share_week = None
+    for wk in sorted((k for k, p in merged_payloads.items() if p["window"].get("is_complete")), reverse=True):
+        og_path = weekly_root / wk / "og.png"
+        try:
+            render_weekly_share_png(merged_payloads[wk], og_path)
+        except Exception as exc:  # a share card must never stop the data refresh
+            print(f"::warning::weekly share card {wk} not rendered: {exc}")
+        if og_path.exists():
+            share_week = wk
+            break
+
     index_html = render_weekly_index_html(
         all_summaries,
         generated_at_iso=generated_at,
         heuristic_version=heuristic_version,
         canonical_origin=canonical_origin,
+        share_week=share_week,
     )
     _atomic_write_text(weekly_root / "index.html", index_html)
 

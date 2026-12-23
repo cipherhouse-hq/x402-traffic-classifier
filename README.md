@@ -157,3 +157,12 @@ An optional Apify actor wrapper (`apify-actor/`) fetches the latest classified p
 ## License
 
 Released under the [MIT License](LICENSE). Built by [CipherHouse](https://cipherhouse-hq.github.io/).
+
+## Manual deploy
+
+Order: merge, push, then deploy from the origin branch (`origin/main`).
+
+1. Merge your work into `main` and push it.
+2. In Git Bash, on a clean checkout of `origin/main`: `bash scripts/deploy.sh`
+
+`scripts/predeploy-check.sh` refuses any tree that is not the pushed `origin/main` head, because the daily refresh deploys `main` and would undo anything else. One deployer at a time.

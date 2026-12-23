@@ -284,6 +284,29 @@ def build_seller_card_data(
     }
 
 
+SHARE_FONT_PATH = Path(__file__).resolve().parents[1] / "assets" / "fonts" / "InstrumentSans-Variable.ttf"
+SHARE_NAME = {"script": "Script-like", "operator_test": "Operator test", "agent": "Agent-like", "human": "Human-like"}
+
+
+def share_font(size: int, weight: int = 400) -> ImageFont.FreeTypeFont:
+    font = ImageFont.truetype(str(SHARE_FONT_PATH), size)
+    font.set_variation_by_axes([100, weight])
+    return font
+
+
+def draw_share_brand(draw: ImageDraw.ImageDraw, baseline: int, right: int = 1120) -> None:
+    font = share_font(30)
+    x = int(right - draw.textlength("CipherHouse", font=font))
+    draw.text((x, baseline), "CipherHouse", font=font, fill=PALETTE["ink_muted"], anchor="ls")
+    for (dx, dy), colour in zip(((0, 0), (12, 0), (0, 12), (12, 12)), ("#E0963E", "#6A8242", "#B2C0CC", "#6E6A61")):
+        draw.rectangle([x - 36 + dx, baseline - 21 + dy, x - 28 + dx, baseline - 13 + dy], fill=colour)
+
+
+def _share_day(iso: str) -> str:
+    d = datetime.strptime(iso[:10], "%Y-%m-%d")
+    return f"{d.strftime('%b')} {d.day}"
+
+
 def _find_font(candidates: list[str], size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     for path in candidates:
         if path and os.path.exists(path):
@@ -538,99 +561,44 @@ def render_seller_og_png(
 
 
 def render_ranking_og_png(sellers_payload: dict[str, Any], out_path: Path) -> None:
-    """Render a 1200x630 site-level OG share card for /sellers inside safe area x 120..1080, y 63..567."""
-    meta = sellers_payload.get("meta") or {}
+    """Render the 1200x630 /sellers share card: top four sellers, large enough for a phone feed."""
     sellers = sellers_payload.get("sellers") or []
-    fonts = _load_og_fonts()
-
-    window_label = format_window_label(str(meta.get("start_date") or ""), str(meta.get("end_date") or ""))
-    coverage_pct = meta.get("coverage_pct")
-    displayed = int(meta.get("displayed_sellers") or len(sellers))
-    observed = int(meta.get("total_sellers_observed") or len(sellers))
-    min_payers = int(meta.get("min_payers") or 5)
+    rows = sellers[:4]
 
     img = Image.new("RGB", (OG_WIDTH, OG_HEIGHT), PALETTE["bg"])
     draw = ImageDraw.Draw(img)
+    ink, muted = PALETTE["ink"], PALETTE["ink_muted"]
 
-    left = OG_SAFE_LEFT
-    right = OG_SAFE_RIGHT
+    draw.text((80, 104), "Base x402, our block sample", font=share_font(30), fill=muted, anchor="ls")
+    draw_share_brand(draw, 104)
+    draw.text((80, 178), "Who pays the top x402 sellers", font=share_font(58, 600), fill=ink, anchor="ls")
+    first = min((str(s["first_seen"]) for s in sellers if s.get("first_seen")), default="")
+    last = max((str(s["last_seen"]) for s in sellers if s.get("last_seen")), default="")
+    subhead = "Distinct payer addresses"
+    if first and last:
+        subhead += f", {_share_day(first)} to {_share_day(last)}"
+    draw.text((80, 228), subhead, font=share_font(30), fill=muted, anchor="ls")
 
-    draw.rectangle([1, 1, OG_WIDTH - 2, OG_HEIGHT - 2], outline=PALETTE["hairline"], width=1)
-
-    # Header inside safe area
-    _draw_wordmark(draw, left, 68, fonts)
-    top_right = f"{window_label} · {coverage_pct}% of Base blocks"
-    tr_w = draw.textlength(top_right, font=fonts["meta"])
-    draw.text((right - tr_w, 70), top_right, font=fonts["meta"], fill=PALETTE["ink_muted"])
-    draw.line([(left, 104), (right, 104)], fill=PALETTE["hairline"], width=1)
-
-    # Title at 60px bold
-    draw.text((left, 114), "Top Base x402 sellers", font=fonts["title"], fill=PALETTE["ink"])
-    deck = (
-        f"{fmt_int(displayed)} ranked sellers (≥ {min_payers} payers) · "
-        f"{fmt_int(observed)} observed in our sample"
-    )
-    draw.text((left, 188), deck, font=fonts["subtitle"], fill=PALETTE["ink_muted"])
-
-    # Top-5 ranking table panel
-    panel_top = 226
-    panel_bottom = 520
-    draw.rectangle(
-        [left, panel_top, right, panel_bottom],
-        fill=PALETTE["surface"],
-        outline=PALETTE["hairline_strong"],
-        width=1,
-    )
-
-    inner_x = left + 22
-    inner_right = right - 22
-    hdr_y = panel_top + 16
-    col_seller_x = inner_x + 42
-    col_payers_right = inner_x + 448
-    col_bar_x = inner_x + 474
-    bar_w = 260
-    col_label_x = col_bar_x + bar_w + 16
-
-    draw.text((inner_x, hdr_y), "#", font=fonts["section"], fill=PALETTE["ink_muted"])
-    draw.text((col_seller_x, hdr_y), "Seller", font=fonts["section"], fill=PALETTE["ink_muted"])
-    p_hdr = "Distinct payers"
-    draw.text((col_payers_right - draw.textlength(p_hdr, font=fonts["section"]), hdr_y), p_hdr, font=fonts["section"], fill=PALETTE["ink_muted"])
-    draw.text((col_bar_x, hdr_y), "Payer mix in our sample", font=fonts["section"], fill=PALETTE["ink_muted"])
-    draw.line([(inner_x, hdr_y + 26), (inner_right, hdr_y + 26)], fill=PALETTE["hairline_strong"], width=1)
-
-    row_y = hdr_y + 38
-    row_h = 48
-    for idx, s in enumerate(sellers[:5]):
-        rank = int(s.get("rank") or (idx + 1))
-        name = _truncate_text(draw, str(s.get("name") or short_addr(s.get("pay_to", ""))), fonts["row_bold"], 270)
-        split = compute_distinct_split(s)
-        distinct_str = fmt_int(split["distinct_payers"])
-        row_summary = format_ranking_row_summary(s)
-
-        draw.text((inner_x, row_y), f"#{rank}", font=fonts["row"], fill=PALETTE["accent"])
-        draw.text((col_seller_x, row_y), name, font=fonts["row_bold"], fill=PALETTE["ink"])
-        draw.text(
-            (col_payers_right - draw.textlength(distinct_str, font=fonts["row"]), row_y),
-            distinct_str,
-            font=fonts["row"],
-            fill=PALETTE["ink"],
-        )
-
-        if split["classified_payers"] <= 0:
-            draw.text((col_bar_x, row_y), row_summary, font=fonts["row"], fill=PALETTE["ink_muted"])
+    y, bar_x, bar_w = 262, 520, 330
+    for idx, seller in enumerate(rows):
+        name = str(seller.get("name") or short_addr(seller.get("pay_to", ""))).split(" (")[0]
+        name = _truncate_text(draw, name, share_font(30, 600), 290)
+        split = compute_distinct_split(seller)
+        draw.text((80, y + 37), name, font=share_font(30, 600), fill=ink, anchor="ls")
+        draw.text((490, y + 37), fmt_int(split["distinct_payers"]), font=share_font(30), fill=ink, anchor="rs")
+        _draw_stacked_bar(draw, bar_x, y + 10, bar_w, 34, split["shares"])
+        lead = max(CLASS_ORDER, key=lambda k: split["counts"].get(k, 0))
+        if lead == "insufficient_data" or split["classified_payers"] <= 0:
+            label, colour = "Not enough data", muted
         else:
-            _draw_stacked_bar(draw, col_bar_x, row_y + 3, bar_w, 16, split["shares"])
-            lbl = _truncate_text(draw, row_summary, fonts["row"], inner_right - col_label_x)
-            draw.text((col_label_x, row_y), lbl, font=fonts["row"], fill=PALETTE["ink"])
+            label, colour = f"{SHARE_NAME[lead]} {100 * split['shares'][lead]:.0f}%", ink
+        draw.text((bar_x + bar_w + 22, y + 37), label, font=share_font(28), fill=colour, anchor="ls")
+        y += 62
+        if idx < len(rows) - 1:
+            draw.line([(80, y - 4), (1120, y - 4)], fill=PALETTE["hairline_strong"])
 
-        row_y += row_h
-        if idx < min(len(sellers), 5) - 1:
-            draw.line([(inner_x, row_y - 11), (inner_right, row_y - 11)], fill=PALETTE["hairline"], width=1)
-
-    # Footer inside safe area (y <= 567)
-    footer_left = "Base mainnet x402 USDC · Heuristic estimates on distinct payer addresses in our sample"
-    draw.text((left, 538), footer_left, font=fonts["footer"], fill=PALETTE["ink_muted"])
-
+    draw.text((80, 552), "Labels are estimates from public behaviour, not identities.",
+              font=share_font(26), fill=muted, anchor="ls")
     _atomic_write_png(out_path, img)
 
 
