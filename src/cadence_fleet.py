@@ -33,6 +33,8 @@ import os
 from collections import Counter, defaultdict
 from typing import Any, Iterable
 
+from src.netpolicy import RpcError
+
 FLAG_ENV = "CADENCE_FLEET_RULE"
 
 CADENCE_MIN_PAYMENTS = 24
@@ -206,6 +208,9 @@ def class_shares(classified: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 PAIR_LOOKBACK_DAYS = 30  # whole classification window: fleet wallets rotate every 1-3 days
 PAIR_MIN_SAMPLED = 2
 PAIR_SAMPLE_MODE_SHARE = 0.90
+# Small enough to stay under the provider's per-query result cap without splitting a refused range
+# (the busiest seller averaged ~3.5k logs per range of this size).
+PAIR_CHUNK_BLOCKS = 24_000
 
 
 def select_candidate_pairs(classified: list[dict[str, Any]], settlements: Iterable[dict[str, Any]],
@@ -232,7 +237,7 @@ def select_candidate_pairs(classified: list[dict[str, Any]], settlements: Iterab
 
 
 def fetch_pair_histories(rpc: Any, pairs: set[tuple[str, str]], start_block: int, end_block: int,
-                         chunk_blocks: int = 48_000, own_query_min_payers: int = 20) -> dict[tuple[str, str], list[tuple[int, float]]]:
+                         chunk_blocks: int = PAIR_CHUNK_BLOCKS, own_query_min_payers: int = 20) -> dict[tuple[str, str], list[tuple[int, float]]]:
     """USDC Transfer(from=payer, to=seller) logs over every block in [start_block, end_block].
 
     A log without blockTimestamp (some providers omit it) gets its block's header timestamp. Logs whose
@@ -295,6 +300,8 @@ def _block_timestamp(rpc: Any, block_hex: Any, cache: dict[int, int | None]) -> 
             blk = rpc.single("eth_getBlockByNumber", [hex(bn), False])
             ts = blk.get("timestamp") if isinstance(blk, dict) else None
             cache[bn] = (int(ts, 16) if isinstance(ts, str) else int(ts)) if ts is not None else None
+        except RpcError:
+            raise
         except Exception:  # noqa: BLE001 - a failed header read is counted, not fatal
             cache[bn] = None
     return cache[bn]

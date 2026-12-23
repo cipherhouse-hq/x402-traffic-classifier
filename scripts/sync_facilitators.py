@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -107,6 +108,10 @@ def sync(output_path: Path) -> dict:
         url = f"{BASE_RAW}/{slug}.ts"
         try:
             text = fetch_text(url)
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 429):
+                raise  # refused: stop here and keep the existing registry
+            continue
         except Exception:
             continue
         raw_addrs = ADDR_RE.findall(text)

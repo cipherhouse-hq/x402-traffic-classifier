@@ -48,7 +48,7 @@ def run_trace(settlements, funded_by_wallet, seller_recipients):
         path = Path(d) / "funder_cache.json"
         path.write_text(json.dumps(cache))
         res = resolve_operator_test_links(NoRpc(), settlements, {FACILITATOR: "F"}, LO, HI,
-                                          cache_path=path, max_seconds=60, retry_backoff=())
+                                          cache_path=path, max_seconds=60)
     return res
 
 

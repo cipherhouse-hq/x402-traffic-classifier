@@ -35,10 +35,7 @@ def span_message(span_seconds: int) -> str:
 
 
 def block_header(rpc: RpcClient, tag: str) -> tuple[int, int]:
-    res = rpc.call(
-        {"jsonrpc": "2.0", "id": 1, "method": "eth_getBlockByNumber", "params": [tag, False]},
-        retries=3,
-    )["result"]
+    res = rpc.call({"jsonrpc": "2.0", "id": 1, "method": "eth_getBlockByNumber", "params": [tag, False]})["result"]
     return int(res["number"], 16), int(res["timestamp"], 16)
 
 

@@ -65,17 +65,8 @@ MONTHLY_TIMESTAMP_SOURCE = "block_header"
 # Each month keeps its own heuristic_version and method label, so the history stays truthful.
 CLOSED_MONTH_COMPATIBLE_VERSIONS = frozenset({"2.0.0", HEURISTIC_VERSION})
 
-ARCHIVE_LOG_RPCS = [
-    "https://base.gateway.tenderly.co",
-    "https://base.drpc.org",
-    "https://base-rpc.publicnode.com",
-    "https://mainnet.base.org",
-]
-ARCHIVE_TX_RPCS = [
-    "https://mainnet.base.org",
-    "https://base.gateway.tenderly.co",
-    "https://base-rpc.publicnode.com",
-]
+ARCHIVE_LOG_RPCS = ["https://base.gateway.tenderly.co"]
+ARCHIVE_TX_RPCS = ["https://mainnet.base.org"]
 
 
 DEFAULT_BOOTSTRAP_REPS = 2000
@@ -83,7 +74,7 @@ DEFAULT_BOOTSTRAP_SEED = 20261207
 
 
 # Time budget for the closed-month backfill funding trace (smaller month windows than the daily trace).
-MONTHLY_FUNDING_MAX_SECONDS = 30.0
+MONTHLY_FUNDING_MAX_SECONDS = 600.0  # paced requests (src/netpolicy.py)
 
 
 def wilson_ci_95(successes: int, total: int, z: float = 1.96) -> dict[str, Any]:
@@ -506,36 +497,13 @@ def sample_historical_month(
     seconds_sampled = sum(max(1, e_t - s_t) for s_t, e_t in window_time_bounds)
 
     # 1. Fetch AuthorizationUsed logs across the month's windows
-    #    Use archive-capable free RPCs (tenderly <= 500 blks, drpc <= 100 blks) with safe chunking
+    #    Use one archive-capable free RPC (tenderly <= 500 blks per query)
     log_rpc = RpcClient(ARCHIVE_LOG_RPCS, timeout=20)
     tx_rpc = RpcClient(ARCHIVE_TX_RPCS, timeout=20)
 
     def _get_logs_chunk(s_blk: int, e_blk: int) -> list[dict[str, Any]]:
-        try:
-            res = log_rpc.single(
-                "eth_getLogs",
-                [
-                    settlement_log_filter(s_blk, e_blk)
-                ],
-            )
-            return res if isinstance(res, list) else []
-        except RuntimeError:
-            if e_blk - s_blk + 1 <= 100:
-                raise
-            out: list[dict[str, Any]] = []
-            cur = s_blk
-            while cur <= e_blk:
-                hi = min(e_blk, cur + 99)
-                chunk_res = log_rpc.single(
-                    "eth_getLogs",
-                    [
-                        settlement_log_filter(cur, hi)
-                    ],
-                )
-                if isinstance(chunk_res, list):
-                    out.extend(chunk_res)
-                cur = hi + 1
-            return out
+        res = log_rpc.single("eth_getLogs", [settlement_log_filter(s_blk, e_blk)])
+        return res if isinstance(res, list) else []
 
     def _fetch_month_win(win: tuple[int, int]) -> list[dict[str, Any]]:
         s, e = win
@@ -855,7 +823,7 @@ def main() -> int:
 
     fac_data = json.loads((ROOT / "data" / "facilitators.json").read_text(encoding="utf-8"))
     fac_map = {k.lower(): v for k, v in fac_data["address_map"].items()}
-    rpc = RpcClient(ARCHIVE_TX_RPCS + ["https://base.drpc.org"], timeout=20)
+    rpc = RpcClient(ARCHIVE_TX_RPCS, timeout=20)
     latest = rpc.single("eth_getBlockByNumber", ["latest", False])
     latest_block = int(latest["number"], 16)
     latest_ts = int(latest["timestamp"], 16)

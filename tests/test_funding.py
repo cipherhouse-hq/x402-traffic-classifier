@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from src.netpolicy import RpcRefused
 from src.funding import (
     DEFAULT_LOG_CHUNK_BLOCKS,
     HIGH_NONCE_FUNDER_CUTOFF,
@@ -214,73 +215,45 @@ class TestFundingOperatorTest(unittest.TestCase):
                 min_seller_payers=5,
                 cache_path=cache_path,
                 max_seconds=30.0,
-                retry_backoff=(0.0, 0.0),
             )
             # Persistent RPC failures with time to spare: partial, but NOT a timeout
             self.assertTrue(res["partial"])
             self.assertFalse(res["timed_out"])
             self.assertGreater(res["failed_chunks"], 0)
-            self.assertGreater(res["retried_jobs"], 0)
             reason = funding_partial_reason(res, 30.0)
-            self.assertIn("failed after retries", reason)
+            self.assertIn("chunk(s) failed", reason)
             self.assertNotIn("timed out", reason)
             saved = json.loads(cache_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["pay_to_outgoing"], {})
             self.assertEqual(saved["payer_incoming"], {})
 
-    def test_transient_failed_chunks_are_retried_and_trace_completes(self):
-        funder_pad = _pad_addr(self.FUNDER)
+    def test_refused_log_query_stops_the_trace_and_keeps_the_cache(self):
+        class RefusingRpc:
+            queries = 0
+
+            def single(self, method, params):
+                self.queries += 1
+                raise RpcRefused("HTTP 429")
+
+            def batch(self, calls, chunk_size=40, workers=2):
+                return ["0x0" for _ in calls]
+
         payers = [f"0x{i:040x}" for i in range(1, 6)]
         settlements = [
             {"pay_to": self.PAY_TO_A, "payer": p, "tx_hash": f"0x{i:064x}"}
             for i, p in enumerate(payers, 1)
         ]
-
-        class FlakyRpc:
-            """Each distinct eth_getLogs query fails twice (after any internal splitting) then succeeds."""
-
-            def __init__(self):
-                self.fail_counts: dict[str, int] = {}
-
-            def single(self, method, params):
-                if method != "eth_getLogs":
-                    return []
-                key = json.dumps(params, sort_keys=True)
-                n = self.fail_counts.get(key, 0)
-                if n < 2:
-                    self.fail_counts[key] = n + 1
-                    raise RuntimeError("HTTP 429")
-                topics = params[0]["topics"]
-                # Incoming payer scan: FUNDER -> each payer
-                if topics[1] is None and isinstance(topics[2], list):
-                    return [{"topics": [TOPIC_TRANSFER, funder_pad, _pad_addr(p)]} for p in payers]
-                return []
-
-            def batch(self, calls, chunk_size=40, workers=2):
-                return ["0x0" for _ in calls]
-
+        rpc = RefusingRpc()
         with tempfile.TemporaryDirectory() as td:
             cache_path = Path(td) / "funder_cache.json"
-            res = resolve_operator_test_links(
-                rpc=FlakyRpc(),
-                settlements=settlements,
-                fac_map={},
-                scan_from_block=68_000_000,
-                scan_to_block=68_001_000,
-                min_seller_payers=5,
-                cache_path=cache_path,
-                max_seconds=30.0,
-                payer_nonces={p: 5 for p in payers},
-                retry_backoff=(0.0, 0.0, 0.0),
-            )
-            self.assertFalse(res["partial"])
-            self.assertFalse(res["timed_out"])
-            self.assertEqual(res["failed_chunks"], 0)
-            self.assertGreater(res["retried_jobs"], 0)
-            self.assertIsNone(funding_partial_reason(res, 30.0))
-            saved = json.loads(cache_path.read_text(encoding="utf-8"))
-            for p in payers:
-                self.assertIn(self.FUNDER, saved["payer_incoming"][p]["funders"])
+            with self.assertRaises(RpcRefused):
+                resolve_operator_test_links(
+                    rpc=rpc, settlements=settlements, fac_map={}, scan_from_block=68_000_000,
+                    scan_to_block=68_001_000, min_seller_payers=5, cache_path=cache_path, max_seconds=30.0,
+                    payer_nonces={p: 5 for p in payers},
+                )
+            self.assertEqual(rpc.queries, 1)
+            self.assertFalse(cache_path.exists())
 
     def test_partial_reason_distinguishes_timeout_from_failed_chunks(self):
         self.assertIsNone(funding_partial_reason({"timed_out": False, "failed_chunks": 0}))
@@ -290,7 +263,7 @@ class TestFundingOperatorTest(unittest.TestCase):
         )
         self.assertEqual(
             funding_partial_reason({"timed_out": False, "failed_chunks": 2}, 1800),
-            "left 2 RPC chunk(s) failed after retries",
+            "left 2 RPC chunk(s) failed",
         )
 
     def test_candidate_check_timeout_does_not_hang_and_fails_closed(self):

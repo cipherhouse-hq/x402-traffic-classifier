@@ -13,13 +13,10 @@ from dataclasses import asdict
 import http.client
 import json
 import os
-import random
 import sys
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -41,7 +38,8 @@ from src.classifier import (
     extract_payer_features,
     hour_spread_threshold,
 )
-from src import cadence_fleet
+from src import cadence_fleet, netpolicy
+from src.netpolicy import RpcError
 from src.funding import KNOWN_FUNDER_TAGS, funding_partial_reason, resolve_operator_test_links
 from src.log_parser import (
     BATCH_SETTLEMENT_ADDRESSES,
@@ -64,12 +62,8 @@ from src.sellers import (
     resolve_seller_directory,
 )
 
-DEFAULT_RPCS = [
-    "https://base-rpc.publicnode.com",
-    "https://mainnet.base.org",
-    "https://base.drpc.org",
-    "https://1rpc.io/base",
-]
+# One provider per client: a refused request is never moved to another one (src/netpolicy.py).
+DEFAULT_RPCS = ["https://base-rpc.publicnode.com"]
 SECONDS_PER_HOUR = 3600
 SECONDS_PER_DAY = 86400
 DEFAULT_WINDOW_SECONDS = 500  # Equivalent to 250 pre-Denim 2s blocks; adapts automatically at 200ms (5 blocks/s)
@@ -86,8 +80,7 @@ class RpcClient:
     supports_request_options = True
 
     def __init__(self, urls: list[str] | None = None, timeout: int = 25):
-        self.urls = urls or list(DEFAULT_RPCS)
-        self.idx = 0
+        self.urls = [(urls or DEFAULT_RPCS)[0]]
         self._lock = threading.Lock()
         self._local = threading.local()
         self._parsed_urls = {
@@ -150,28 +143,8 @@ class RpcClient:
         with self._lock:
             self.sleep_seconds += sec
 
-    def _next_start_idx(self) -> int:
-        with self._lock:
-            return self.idx
-
-    def _rotate_on_error(self, failed_idx: int) -> None:
-        with self._lock:
-            if self.idx == failed_idx:
-                self.idx = (self.idx + 1) % len(self.urls)
-
-    def _set_healthy_idx(self, ok_idx: int) -> None:
-        with self._lock:
-            self.idx = ok_idx
-
-    def call(
-        self,
-        payload: Any,
-        retries: int = 10,
-        timeout: float | None = None,
-        deadline: float | None = None,
-        fail_on_archive: bool = False,
-    ) -> Any:
-        last_err: Exception | None = None
+    def call(self, payload: Any, timeout: float | None = None, deadline: float | None = None) -> Any:
+        """Send once; retry once only after a timeout or dropped connection. Anything else raises."""
         base_timeout = float(self.timeout if timeout is None else timeout)
         body = json.dumps(payload).encode("utf-8")
         headers = {
@@ -179,63 +152,74 @@ class RpcClient:
             "User-Agent": "cipherhouse-x402-classifier/1.0",
             "Connection": "keep-alive",
         }
-        start_idx = self._next_start_idx()
-        for attempt in range(retries):
+        url = self.urls[0]
+        host = urllib.parse.urlsplit(url).hostname or url
+        calls = len(payload) if isinstance(payload, list) else 1
+        for attempt in (0, 1):
+            netpolicy.pace(host, calls, deadline)
+            req_timeout = base_timeout
             if deadline is not None:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    raise RuntimeError(f"RPC deadline exceeded: {last_err}")
+                    raise RuntimeError("RPC deadline exceeded")
                 req_timeout = min(base_timeout, max(1.0, remaining))
-            else:
-                req_timeout = base_timeout
-            url_idx = (start_idx + attempt) % len(self.urls)
-            url = self.urls[url_idx]
             try:
                 conn, path = self._get_conn(url, req_timeout)
                 conn.request("POST", path, body=body, headers=headers)
                 resp = conn.getresponse()
-                raw_bytes = resp.read()
-                if resp.status >= 400:
-                    snippet = raw_bytes[:200].decode("utf-8", "replace")
-                    raise RuntimeError(f"HTTP Error {resp.status} from {url}: {snippet}")
-                data = json.loads(raw_bytes)
-                if isinstance(data, dict) and data.get("error"):
-                    raise RuntimeError(f"RPC error from {url}: {data['error']}")
-                if isinstance(payload, list):
-                    if not isinstance(data, list):
-                        raise RuntimeError(f"RPC batch from {url} returned non-list: {type(data).__name__}")
-                    err_items = [item for item in data if isinstance(item, dict) and item.get("error")]
-                    if err_items:
-                        raise RuntimeError(f"RPC batch from {url} had {len(err_items)} item errors: {err_items[0]['error']}")
-                self._set_healthy_idx(url_idx)
-                return data
-            except (http.client.HTTPException, urllib.error.URLError, TimeoutError, OSError, RuntimeError, json.JSONDecodeError) as e:
+                status, raw_bytes = resp.status, resp.read()
+            except (http.client.HTTPException, OSError) as e:
                 self._drop_conn(url)
-                last_err = e
-                with self._lock:
-                    self.error_count += 1
-                    if attempt + 1 < retries:
-                        self.retry_count += 1
-                self._rotate_on_error(url_idx)
-                # Fast-fail rotate on 400/unsupported-range/batch errors without long backoff
-                err_str = str(e)
-                if fail_on_archive and "Archive requests require" in err_str:
-                    raise RuntimeError(f"RPC archive limit reached (fail-closed): {e}") from e
-                if "HTTP Error 400" in err_str or "HTTP Error 403" in err_str or "-32602" in err_str or "limited to" in err_str:
-                    backoff = 0.05
-                elif "HTTP Error 429" in err_str:
-                    round_num = attempt // max(1, len(self.urls))
-                    backoff = min(3.0, 0.5 * (1.5 ** round_num)) + random.uniform(0.0, 0.2)
-                else:
-                    round_num = attempt // max(1, len(self.urls))
-                    backoff = min(2.0, 0.25 * (1.5 ** round_num)) + random.uniform(0.0, 0.15)
-                if deadline is not None:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise RuntimeError(f"RPC deadline exceeded: {last_err}")
-                    backoff = min(backoff, remaining)
-                self._record_sleep(backoff)
-        raise RuntimeError(f"All RPC attempts failed: {last_err}")
+                transient = isinstance(e, netpolicy.TRANSIENT_ERRORS)
+                if transient and deadline is not None and time.monotonic() >= deadline:
+                    raise RuntimeError(f"RPC deadline exceeded: {e}") from e
+                why = f"{type(e).__name__}: {e}"
+                self._count_error(host, why, retry=transient and attempt == 0)
+                if transient and attempt == 0:
+                    continue
+                raise netpolicy.stop(host, why, refused=False) from e
+            if status in (408, 504) and attempt == 0:
+                self._drop_conn(url)
+                self._count_error(host, f"HTTP {status}", retry=True)
+                continue
+            return self._read_reply(url, host, payload, status, raw_bytes)
+        raise netpolicy.stop(host, "timed out twice", refused=False)
+
+    def _count_error(self, host: str, why: str, retry: bool) -> None:
+        with self._lock:
+            self.error_count += 1
+            if retry:
+                self.retry_count += 1
+        if retry:
+            print(f"[rpc] {host}: {why}; retrying once", flush=True)
+
+    def _read_reply(self, url: str, host: str, payload: Any, status: int, raw_bytes: bytes) -> Any:
+        snippet = raw_bytes[:200].decode("utf-8", "replace").replace("\n", " ")
+        why = None
+        refused = False
+        if status >= 400:
+            why = f"HTTP {status}: {snippet}"
+            refused = status in netpolicy.REFUSAL_STATUS or (status < 500 and bool(netpolicy.REFUSAL_RE.search(snippet)))
+        else:
+            try:
+                data = json.loads(raw_bytes)
+            except ValueError:
+                why, refused = f"non-JSON reply (challenge page?): {snippet}", True
+            else:
+                items = data if isinstance(data, list) else [data]
+                errors = [i["error"] for i in items if isinstance(i, dict) and i.get("error")]
+                if errors:
+                    err = errors[0]
+                    code = err.get("code") if isinstance(err, dict) else None
+                    why = f"RPC error: {str(err)[:200]}"
+                    refused = code in netpolicy.REFUSAL_CODES or bool(netpolicy.REFUSAL_RE.search(str(err)))
+                elif isinstance(payload, list) and not isinstance(data, list):
+                    why = f"batch returned {type(data).__name__}: {snippet}"
+        if why is None:
+            return data
+        self._drop_conn(url)
+        self._count_error(host, why, retry=False)
+        raise netpolicy.stop(host, why, refused)
 
     def single(
         self,
@@ -243,13 +227,11 @@ class RpcClient:
         params: list[Any],
         timeout: float | None = None,
         deadline: float | None = None,
-        fail_on_archive: bool = False,
     ) -> Any:
         res = self.call(
             {"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
             timeout=timeout,
             deadline=deadline,
-            fail_on_archive=fail_on_archive,
         )
         return res.get("result")
 
@@ -270,14 +252,7 @@ class RpcClient:
                 {"jsonrpc": "2.0", "id": j, "method": m, "params": p}
                 for j, (m, p) in enumerate(chunk)
             ]
-            try:
-                raw = self.call(payload, timeout=timeout, deadline=deadline)
-            except RuntimeError:
-                if len(chunk) > 1 and (deadline is None or time.monotonic() < deadline):
-                    mid = len(chunk) // 2
-                    return run_chunk(chunk[:mid]) + run_chunk(chunk[mid:])
-                raise
-            time.sleep(0.02)
+            raw = self.call(payload, timeout=timeout, deadline=deadline)
             by_id = {item["id"]: item.get("result") for item in raw if isinstance(item, dict) and "id" in item}
             return [by_id.get(j) for j in range(len(chunk))]
 

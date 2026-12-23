@@ -203,28 +203,14 @@ def build_result(meta: dict[str, Any], totals: dict[str, Any], tx_counts: dict[s
 
 def _get_logs_range(rpc: Any, addresses: list[str], lo: int, hi: int, deadline: float,
                     topics: list[Any] | None = None) -> list[dict[str, Any]]:
-    """eth_getLogs over [lo, hi], halving the range on RPC errors (result-size caps)."""
-    out: list[dict[str, Any]] = []
-    stack = [(lo, hi)]
-    while stack:
-        if time.monotonic() > deadline:
-            raise RuntimeError("scheme coverage deadline exceeded")
-        a, b = stack.pop()
-        flt = {"address": addresses, "fromBlock": hex(a), "toBlock": hex(b)}
-        if topics:
-            flt["topics"] = topics
-        try:
-            res = rpc.call({"jsonrpc": "2.0", "id": 1, "method": "eth_getLogs", "params": [flt]},
-                           retries=4, deadline=deadline, fail_on_archive=True)
-        except RuntimeError as e:
-            # publicnode serves ~31 days without a token; past that, splitting cannot help.
-            if "archive limit" in str(e) or b - a < 100:
-                raise
-            mid = (a + b) // 2
-            stack.extend([(mid + 1, b), (a, mid)])
-            continue
-        out.extend(res.get("result") or [])
-    return out
+    """eth_getLogs over [lo, hi] in one request; a refused or failed request is not split or re-asked."""
+    if time.monotonic() > deadline:
+        raise RuntimeError("scheme coverage deadline exceeded")
+    flt = {"address": addresses, "fromBlock": hex(lo), "toBlock": hex(hi)}
+    if topics:
+        flt["topics"] = topics
+    res = rpc.call({"jsonrpc": "2.0", "id": 1, "method": "eth_getLogs", "params": [flt]}, deadline=deadline)
+    return list(res.get("result") or [])
 
 
 def fetch_proxy_tx_counts(rpc: Any, start_block: int, end_block: int, deadline: float,

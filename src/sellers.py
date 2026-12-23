@@ -8,12 +8,15 @@ discovery API + checked-in fallback directory).
 from __future__ import annotations
 
 import json
+import http.client
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urlparse
+
+from src import netpolicy
 
 from src.classifier import load_shared_payto
 
@@ -72,6 +75,28 @@ def load_seller_directory(path: Path | None) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _fetch_discovery_page(req: urllib.request.Request, timeout: int) -> Any:
+    """One paced GET. A refusal raises; a second timeout or any other error returns None."""
+    host = urlparse(req.full_url).hostname or ""
+    for attempt in (0, 1):
+        netpolicy.pace(host)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as e:
+            if e.code in netpolicy.REFUSAL_STATUS:
+                raise netpolicy.stop(host, f"HTTP {e.code}", refused=True) from e
+            if e.code not in (408, 504):
+                return None
+        except (json.JSONDecodeError, ValueError) as e:
+            raise netpolicy.stop(host, "non-JSON reply (challenge page?)", refused=True) from e
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+            cause = e.reason if isinstance(e, urllib.error.URLError) else e
+            if not isinstance(cause, netpolicy.TRANSIENT_ERRORS):
+                return None
+    return None
+
+
 def fetch_cdp_seller_directory(
     target_pay_tos: Iterable[str],
     max_pages: int = 8,
@@ -81,7 +106,7 @@ def fetch_cdp_seller_directory(
     """Best-effort lookup of payTo origins from the public Coinbase CDP x402 discovery API.
 
     Stops early once all target payTo addresses are resolved or `max_pages` is reached.
-    Never raises on network errors so indexing remains resilient.
+    A refusal (403, 429, challenge) raises so nothing is published; other errors end the lookup.
     """
     remaining = {a.lower() for a in target_pay_tos if isinstance(a, str) and a.startswith("0x")}
     if not remaining:
@@ -93,17 +118,15 @@ def fetch_cdp_seller_directory(
             break
         offset = page * page_size
         url = f"{CDP_DISCOVERY_URL}?limit={page_size}&offset={offset}"
-        try:
-            req = urllib.request.Request(
-                url,
-                headers={
-                    "User-Agent": "cipherhouse-x402-classifier/1.0",
-                    "Accept": "application/json",
-                },
-            )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                payload = json.load(resp)
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "cipherhouse-x402-classifier/1.0",
+                "Accept": "application/json",
+            },
+        )
+        payload = _fetch_discovery_page(req, timeout)
+        if payload is None:
             break
 
         items = payload.get("items") if isinstance(payload, dict) else None

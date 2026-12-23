@@ -50,7 +50,7 @@ def run_trace(settlements, funder_of, nonces):
         path = Path(d) / "funder_cache.json"
         path.write_text(json.dumps(cache))
         return resolve_operator_test_links(NoRpc(), settlements, {"0x" + "f" * 40: "F"}, LO, HI,
-                                           cache_path=path, max_seconds=60, retry_backoff=())
+                                           cache_path=path, max_seconds=60)
 
 
 class CandidateRuleTests(unittest.TestCase):
@@ -140,7 +140,7 @@ class TraceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "funder_cache.json"
             path.write_text(json.dumps(cache))
-            res = resolve_operator_test_links(rpc, sts, {}, LO, HI, cache_path=path, max_seconds=60, retry_backoff=())
+            res = resolve_operator_test_links(rpc, sts, {}, LO, HI, cache_path=path, max_seconds=60)
         self.assertEqual(rpc.asked, [HOT])
         self.assertEqual(res["exchange_candidates"], {HOT})
 
