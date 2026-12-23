@@ -88,27 +88,28 @@
     <div class="context-bar">
       <div class="context-title">
         <h1>Seller payer lookup</h1>
-        <p class="context-summary">Paste a Base <span class="mono">payTo</span> address to scan its recent x402 USDC settlements and see who pays it.</p>
+        <p class="context-summary">Paste your paid endpoint URL (or payTo). See who pays it: scripts, agents or people.</p>
       </div>
     </div>
 
     <section class="lookup-panel" aria-label="Address lookup">
       <form class="lookup-form" id="lookupForm" novalidate>
-        <label class="sr-only" for="addressInput">Base payTo address</label>
+        <label class="sr-only" for="addressInput">Paid endpoint URL or Base payTo address</label>
         <input
           id="addressInput"
           class="lookup-input mono"
           type="text"
           name="address"
-          placeholder="0x... your Base payTo address"
+          placeholder="https://your-api.com/paid or 0x..."
           spellcheck="false"
           autocomplete="off"
           autocapitalize="off"
         />
-        <button type="submit" class="btn-primary lookup-submit" id="lookupSubmit">Scan address</button>
+        <button type="submit" class="btn-primary lookup-submit" id="lookupSubmit">Scan</button>
         <button type="button" class="copy-addr-btn lookup-share-btn" id="copyShareBtn" aria-label="Copy shareable lookup link" hidden>Copy link</button>
       </form>
-      <p class="lookup-wait-hint" id="waitHint">Busy sellers take about a minute. The scan runs in your browser and reads public Base data only.</p>
+      <p class="lookup-wait-hint" id="waitHint">Busy sellers take about a minute. The scan runs in your browser and reads public Base data only. For a URL, our server sends it one GET to read the 402 reply; nothing is paid.</p>
+      <p class="lookup-wait-hint" id="resolveNote" role="status" hidden></p>
       <div class="lookup-examples" id="examplesRow">
         <span class="lookup-examples-label">Try an example:</span>
         <button type="button" class="lookup-example-chip" data-example-addr="0x2588c78ddb0015f033fba8485beeae8e9a05db63">

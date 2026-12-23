@@ -21,6 +21,7 @@ const form = document.getElementById("lookupForm");
 const input = document.getElementById("addressInput");
 const submitBtn = document.getElementById("lookupSubmit");
 const validationMsg = document.getElementById("validationMsg");
+const resolveNote = document.getElementById("resolveNote");
 const emptySkeleton = document.getElementById("emptySkeleton");
 
 const loadingState = document.getElementById("loadingState");
@@ -484,13 +485,49 @@ function getInitialAddressFromUrl() {
   return queryAddr ? queryAddr.trim() : "";
 }
 
+// "api.example.com/paid" counts too; the server refuses anything that is not public https.
+function asEndpointUrl(text) {
+  if (/^https?:\/\//i.test(text)) return text;
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text) ? `https://${text}` : "";
+}
+
+async function resolveEndpoint(url) {
+  submitBtn.disabled = true;
+  resolveNote.textContent = "Reading the endpoint’s 402 reply…";
+  resolveNote.hidden = false;
+  try {
+    const resp = await fetch("/api/resolve-payto", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.payTo) throw new Error(data.error || "Could not read that URL. Paste your payTo instead.");
+    resolveNote.textContent = `${data.host} asks to be paid at ${shortAddr(data.payTo)}.`;
+    return data.payTo;
+  } catch (err) {
+    resolveNote.hidden = true;
+    showValidation(err.message);
+    return "";
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
 async function runLookup(rawAddr) {
-  const trimmed = String(rawAddr || "").trim();
+  let trimmed = String(rawAddr || "").trim();
+  clearValidation();
+  resolveNote.hidden = true;
+  const endpoint = isValidBaseAddress(trimmed) ? "" : asEndpointUrl(trimmed);
+  if (endpoint) {
+    trimmed = await resolveEndpoint(endpoint);
+    if (!trimmed) return;
+    input.value = trimmed;
+  }
   if (!isValidBaseAddress(trimmed)) {
-    showValidation("Enter a valid Base address (0x followed by 40 hex characters).");
+    showValidation("Paste an https:// endpoint URL, or a Base address (0x followed by 40 hex characters).");
     return;
   }
-  clearValidation();
 
   const norm = normalizeAddress(trimmed);
   currentLookupAddress = norm;
@@ -557,7 +594,8 @@ async function runLookup(rawAddr) {
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (isValidBaseAddress(String(input.value || "").trim())) {
+  const typed = String(input.value || "").trim();
+  if (isValidBaseAddress(typed) || asEndpointUrl(typed)) {
     recordLookupSubmitHome();
   }
   runLookup(input.value);
