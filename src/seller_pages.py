@@ -825,9 +825,7 @@ def render_seller_page_html(
   <meta name="twitter:image" content="{html.escape(og_image_url, quote=True)}" />
   <link rel="canonical" href="{html.escape(canonical_url, quote=True)}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
   <link rel="stylesheet" href="/styles.css" />
   <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="609dc5ec-318d-47c8-9d76-6c12f71d0797" data-domains="x402.ratingplay.cc,cipherhouse-x402-classifier.pages.dev" data-before-send="buyIntentFilter"></script>
   <script src="/buy-filter.js"></script>
