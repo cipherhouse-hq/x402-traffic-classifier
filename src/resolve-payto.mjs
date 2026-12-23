@@ -120,7 +120,10 @@ export async function resolvePayTo(raw, { fetchImpl = fetch, timeoutMs = TIMEOUT
     if (resp.status !== 402) {
       await resp.body?.cancel();
       if (resp.status >= 300 && resp.status < 400) throw new ResolveError("That URL redirects. Paste the final URL.");
-      throw new ResolveError(`That URL answered ${resp.status} to a GET, not 402. Paste the paid URL itself, or your payTo.`);
+      const next = resp.status === 405 || resp.status === 501
+        ? "If it only takes POST, paste your payTo."
+        : "Paste the paid URL itself, or your payTo.";
+      throw new ResolveError(`That URL answered ${resp.status} to a GET, not 402. ${next}`);
     }
     const payTo = pickBasePayTo(resp.headers.get("payment-required"), await readCapped(resp));
     return { payTo, host: url.hostname };

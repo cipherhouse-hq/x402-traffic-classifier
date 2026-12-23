@@ -59,7 +59,8 @@ test("v1 body and v2 header both give the Base payTo, with a plain GET", async (
 test("redirects, non-402, other networks and oversized bodies are refused", async () => {
   const cases = [
     [() => new Response(null, { status: 302, headers: { location: "https://127.0.0.1/" } }), /redirects/],
-    [() => new Response("ok"), /answered 200/],
+    [() => new Response("ok"), /answered 200 to a GET, not 402\. Paste the paid URL/],
+    [() => new Response("", { status: 405 }), /answered 405 to a GET, not 402\. If it only takes POST, paste your payTo\./],
     [() => Response.json({ accepts: [{ network: "base-sepolia", payTo: PAY_TO }] }, { status: 402 }), /Base mainnet/],
     [() => new Response(JSON.stringify(terms) + " ".repeat(70000), { status: 402 }), /without x402/],
   ];
