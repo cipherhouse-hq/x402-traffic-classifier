@@ -108,7 +108,7 @@ Example output row (from the live `payers.json` snapshot):
 
 ## What the live sample shows
 
-The live dataset refreshes daily at `https://cipherhouse-x402-classifier.pages.dev/data/payers.json`. In the `2026-12-11` snapshot (`generated_at`: `2026-12-11T03:23:23+00:00`, 30-day window `2026-11-12` to `2026-12-11`, heuristic `2.0.0`):
+Daily updates of the live dataset are paused; the latest file is at `https://cipherhouse-x402-classifier.pages.dev/data/payers.json`. In the `2026-12-11` snapshot (`generated_at`: `2026-12-11T03:23:23+00:00`, 30-day window `2026-11-12` to `2026-12-11`, heuristic `2.0.0`):
 
 - **Total payers**: 4,286 (83,553 sampled payments, 6,532.26 USDC).
 - **Classified payers**: 2,661 (computed as total payers minus `insufficient_data`: `4,286 - 1,625 = 2,661`).

@@ -938,7 +938,7 @@ def render_seller_page_html(
       <div class="section-head">
         <div>
           <h2>Embed this badge</h2>
-          <p class="section-sub">Links back to this seller page and updates with the daily Base x402 refresh.</p>
+          <p class="section-sub">Links back to this seller page and updates with the Base x402 data refresh (daily updates are paused).</p>
         </div>
         <a class="section-link" href="/badge/{pay_to}.svg" target="_blank" rel="noopener">Open raw SVG &rarr;</a>
       </div>

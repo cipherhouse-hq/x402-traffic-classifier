@@ -930,7 +930,7 @@ def render_weekly_page_html(
 
     # Weeks built before method 2.1.0 counted EIP-3009 only and keep that wording.
     scope_word = "x402" if settlement_scope_label(heuristic_version).endswith("upto") else "EIP-3009"
-    status_note = "Frozen completed week" if win["is_complete"] else "Open week (updates daily)"
+    status_note = "Frozen completed week" if win["is_complete"] else "Open week (updates paused)"
 
     rules_note_html = (
         f'\n      <p class="method-note">{html.escape(FLEET_RULE_NOTE)}</p>' if "fleet_rule" in (meta.get("rules") or []) else ""

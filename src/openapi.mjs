@@ -36,7 +36,7 @@ export function openApiDocument(origin) {
   delete doc.paths[X402_SELLER_REPORT_PATH];
   delete doc.paths[FREE_SCAN_PATH];
   doc.info = { title: "CipherHouse x402 seller lookup", version: doc.info.version,
-    description: "Free lookup of a Base x402 seller in our daily 30-day sample, over MCP.", contact: doc.info.contact };
+    description: "Free lookup of a Base x402 seller in our 30-day sample (daily updates paused), over MCP.", contact: doc.info.contact };
   doc.paths[MCP_PATH].post.description = "Tool: lookup_seller (free). initialize, tools/list and ping are free.";
   return doc;
 }

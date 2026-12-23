@@ -17,13 +17,13 @@ const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
 const INSTRUCTIONS =
   "Who pays a Base x402 seller: humans, agents, scripts or the operator's own tests. " +
-  "lookup_seller is free and reads the daily 30-day sample. seller_report costs 1 USDC on Base (x402) " +
+  "lookup_seller is free and reads the 30-day sample (daily updates are paused). seller_report costs 1 USDC on Base (x402) " +
   "and needs a finished free scan of the address first: POST " + FREE_SCAN_PATH +
   "?address=<payTo>&to=<current Base block>&event=offer until it returns 200. Without one, a paid call is refused before any money moves.";
 
 const FREE_INSTRUCTIONS =
   "Who pays a Base x402 seller: humans, agents, scripts or the operator's own tests. " +
-  "lookup_seller is free and reads the daily 30-day sample.";
+  "lookup_seller is free and reads the 30-day sample (daily updates are paused).";
 
 const addressInput = {
   type: "string",
@@ -36,7 +36,7 @@ export const TOOLS = [
     name: "lookup_seller",
     title: "Look up a Base x402 seller",
     description:
-      "Free. Checks one Base x402 seller (payTo address) against CipherHouse's daily 30-day sample of x402 USDC " +
+      "Free. Checks one Base x402 seller (payTo address) against CipherHouse's 30-day sample (daily updates paused) of x402 USDC " +
       "payments and returns how many payers and payments it saw, and what share of payers look human, agent, script, " +
       "operator test, or too few payments to tell. The sample covers about 1% of Base blocks and the list has at most " +
       "25 top sellers with 5 or more payers, so an address not in it may still have traffic; the lookup page can run " +
