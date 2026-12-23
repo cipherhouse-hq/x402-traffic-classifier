@@ -65,7 +65,8 @@ async function handle(ctx) {
       step = await advance(store,address,to,url.searchParams.get("cursor"),scanRpc(env));
     } catch (error) {
       headers["X-Scan-Error"] = error.code || "INCOMPLETE";
-      return reply("",503);
+      // Below 500 so the page does not send a refused scan again.
+      return reply("",error.code === "REFUSED" ? 429 : 503);
     }
     if (step?.cursor) {
       for (const [name, value] of Object.entries({ Done: step.done, Total: step.total, Phase: step.phase,

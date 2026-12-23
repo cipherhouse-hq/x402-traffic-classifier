@@ -19,16 +19,28 @@ test("Alchemy transfers map to the parseTransferLog shape", () => {
   assert.equal(transferFromAlchemy({ uniqueId: HASH + ":external", rawContract: { address: USDC } }), null);
 });
 
-test("calls go to Alchemy first and fall back to the public node when throttled", async () => {
+test("a refusal is sent once and never goes to another provider", async () => {
+  for (const answer of [() => new Response("", { status: 429 }), () => new Response("", { status: 403 }),
+    () => Response.json({ jsonrpc: "2.0", id: 1, error: { code: -32005, message: "limit exceeded" } })]) {
+    for (const alchemy of ["https://alchemy.test", null]) {
+      const hits = [];
+      const rpc = new ScanRpc(alchemy, { fallbackUrls: ["https://public.test", "https://other.test"],
+        fetchFn: async url => { hits.push(url); return answer(); } });
+      await assert.rejects(rpc.single("eth_blockNumber", []), { code: "REFUSED" });
+      assert.deepEqual(hits, [alchemy || "https://public.test"]);
+    }
+  }
+});
+
+test("calls go to Alchemy first and fall back to the public node on a 5xx", async () => {
   const hits = [];
   const fetchFn = async (url, init) => {
     hits.push(url);
-    if (url === "https://alchemy.test") return new Response("", { status: 429 });
+    if (url === "https://alchemy.test") return new Response("", { status: 503 });
     const body = JSON.parse(init.body);
     return Response.json({ jsonrpc: "2.0", id: body.id, result: "0x10" });
   };
   const rpc = new ScanRpc("https://alchemy.test", { fallbackUrls: ["https://public.test"], fetchFn });
-  rpc.alchemyPost = function (payload) { return ScanRpc.prototype.alchemyPost.call(this, payload, []); };
   assert.equal(await rpc.single("eth_blockNumber", []), "0x10");
   assert.deepEqual(hits, ["https://alchemy.test", "https://public.test"]);
   assert.equal(rpc.fallbacks, 1);

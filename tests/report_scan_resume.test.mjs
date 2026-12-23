@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { advance, scanKey, MAX_SCAN_RETRIES } from "../src/report-scan.mjs";
+import { advance, scanKey } from "../src/report-scan.mjs";
 import { lookupPayToAddress, padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_BLOCKS, RpcClient, LookupError } from "../public/lookup/settlements.js";
 import { USDC_BASE } from "../public/lookup/classifier.js";
 import { FACILITATOR_MAP } from "../public/lookup/registry.js";
@@ -71,7 +71,7 @@ test("rate-limited scan steps resume from saved state and finish with the same r
   assert.equal(out.store.m.has(scanKey(address, DEFAULT_LOOKBACK_BLOCKS)), false, "no plaintext report");
 });
 
-test("non-transient RPC errors and exhausted retries still fail the scan", async () => {
+test("non-transient RPC errors and a second failed send fail the scan", async () => {
   await assert.rejects(run(rpc(() => "RPC_ERROR")), e => e.code === "RPC_ERROR");
   await assert.rejects(run(rpc(() => "RATE_LIMITED")), e => e.code === "RATE_LIMITED");
   const store = memStore();
@@ -79,7 +79,7 @@ test("non-transient RPC errors and exhausted retries still fail the scan", async
   try {
     for (;;) { polls++; cursor = (await advance(store, address, DEFAULT_LOOKBACK_BLOCKS, cursor, new RpcClient(undefined, rpc(() => "TIMEOUT")))).cursor; }
   } catch (e) { assert.equal(e.code, "TIMEOUT"); }
-  assert.equal(polls, MAX_SCAN_RETRIES + 1);
+  assert.equal(polls, 2); // a send that fails is repeated once
 });
 
 test("the offer endpoint answers 202 through rate limits and ends with the tracked 1 USDC button", async t => {

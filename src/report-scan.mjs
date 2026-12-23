@@ -28,11 +28,12 @@ export function scanKey(address, to) {
   return ["verified", HEURISTIC_VERSION, address, to - DEFAULT_LOOKBACK_BLOCKS + 1, to].join(":");
 }
 
-// RPC rate limits hit Cloudflare egress intermittently. A transient failure
+// A timeout, drop or 5xx is sent once more; a refusal ends the scan. A transient failure
 // keeps the last saved scan state and hands back a fresh cursor, so the client's
 // poll loop resumes the same scan instead of losing every step done so far.
 export const TRANSIENT_SCAN_ERRORS = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
 export const MAX_SCAN_RETRIES = 36;
+const SEND_FAILURES = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR"]);
 export const TRACE_STEP_CHUNKS = 2;
 // Alchemy trace step: one transfer page per address, at most 16 addresses (1,920 CU) per step,
 // which keeps a step under the free plan's ~3,000 CU per 10 seconds and 50 subrequests.
@@ -111,13 +112,16 @@ export async function advance(store, payTo, to, cursor, rpc = new ScanRpc(null))
     state = fresh(rpc.alchemy ? "index" : "logs");
     text = JSON.stringify(state);
   }
+  // Failures in a row on the current step; a step that succeeds saves 0.
+  state.drops = 0;
   try {
     return await step(store, payTo, to, startBlock, state, rpc);
   } catch (error) {
-    if (!TRANSIENT_SCAN_ERRORS.has(error?.code) && !error?.index) throw error;
+    if (error?.code === "REFUSED" || (!TRANSIENT_SCAN_ERRORS.has(error?.code) && !error?.index)) throw error;
     let resume = JSON.parse(text);
     const retries = (resume.retries || 0) + 1;
     if (retries > MAX_SCAN_RETRIES) throw error;
+    if (SEND_FAILURES.has(error.code) && (resume.drops = (resume.drops || 0) + 1) > 1) throw error;
     if (error.index && (resume.misses = (resume.misses || 0) + 1) >= MAX_INDEX_MISSES) {
       if (resume.phase) Object.assign(resume, { source: "logs" }, traceRange(resume, "logs"));
       else resume = { ...fresh("logs"), cursor: resume.cursor, previous: resume.previous };

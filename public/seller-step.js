@@ -1,6 +1,6 @@
 import {signPayment} from "./report-wallet.js";
 import { ineligibleReason, unavailable } from "./live-report.js?live=1";
-import { pollOffer, formatSummaryStatusLine, quietly } from "./seller-step-progress.js?live=9";
+import { pollOffer, formatSummaryStatusLine, quietly } from "./seller-step-progress.js?live=10";
 const query = new URLSearchParams(location.search);
 const step = document.getElementById("sellerStep");
 const summaryStatus = document.getElementById("reportStatusLine");
@@ -198,7 +198,7 @@ export async function updateOffer(address, scan, error) {
   if (signal.aborted) return;
   if (outcome.status !== "ready" || !outcome.html) {
     // Closed, or the server could not read the chain either: the reason of the free scan stands.
-    if (reason && (outcome.status === "ready" || outcome.code >= 500 || !outcome.code)) {
+    if (reason && (outcome.status === "ready" || outcome.code >= 500 || outcome.code === 429 || !outcome.code)) {
       step.textContent = reason;
       step.hidden = false;
     }

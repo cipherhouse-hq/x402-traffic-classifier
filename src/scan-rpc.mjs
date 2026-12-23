@@ -3,7 +3,8 @@ import { USDC_BASE } from "../public/lookup/classifier.js";
 import { PUBLIC_RPC_URLS } from "./payment-chain.mjs";
 
 // Seller-report scans use the Alchemy endpoint in the BASE_RPC_URL secret first and the
-// public endpoints as fallback. Public nodes throttle Cloudflare egress on wide eth_getLogs
+// public endpoints when it cannot be reached. A refusal (403, 429, a rate or size limit) ends
+// the step: it is not retried and not sent to another provider. Public nodes throttle Cloudflare egress on wide eth_getLogs
 // batches, and Alchemy's free plan caps eth_getLogs at 10 blocks, so transfer discovery
 // goes through alchemy_getAssetTransfers (120 CU per page of up to 1,000 transfers).
 // Free plan: 30M CU a month, about 3,000 CU per rolling 10 seconds.
@@ -18,11 +19,12 @@ export const ALCHEMY_CU = {
 };
 
 const TRANSIENT = new Set(["RATE_LIMITED", "TIMEOUT", "NETWORK_ERROR", "INCOMPLETE"]);
-const THROTTLED = /rate|limit|capacity|exceeded|429/i;
+const THROTTLED = /rate|limit|capacity|exceed|too many|more than|forbidden|429|403/i;
+const refusal = from => new LookupError("REFUSED", from + " refused the request");
 
 function throttled(data) {
   const items = Array.isArray(data) ? data : [data];
-  return items.some(item => item?.error && (item.error.code === 429 || THROTTLED.test(String(item.error.message || ""))));
+  return items.some(item => item?.error && ([429, 403, -32005].includes(item.error.code) || THROTTLED.test(String(item.error.message || ""))));
 }
 
 export class ScanRpc extends RpcClient {
@@ -43,19 +45,8 @@ export class ScanRpc extends RpcClient {
     for (const call of Array.isArray(payload) ? payload : [payload]) this.cu += ALCHEMY_CU[call.method] || 20;
   }
 
-  // Throttled calls wait for the 10-second CU window to refill, at most twice.
-  async alchemyPost(payload, waits = [2500, 5000]) {
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await this.alchemyOnce(payload);
-      } catch (err) {
-        if (err?.code !== "RATE_LIMITED" || attempt >= waits.length) throw err;
-        await new Promise(r => setTimeout(r, waits[attempt]));
-      }
-    }
-  }
-
-  async alchemyOnce(payload) {
+  // One send. The scan's cursor is the single retry after a timeout, drop or 5xx.
+  async alchemyPost(payload) {
     this.alchemyRequests += 1;
     this.requestCount += 1;
     const remaining = this.deadline - Date.now();
@@ -72,10 +63,11 @@ export class ScanRpc extends RpcClient {
       if (err?.name === "TimeoutError") throw new LookupError("TIMEOUT", "Live scan timed out.");
       throw new LookupError("NETWORK_ERROR", "Alchemy unreachable");
     }
-    if (resp.status === 429 || resp.status >= 500) throw new LookupError("RATE_LIMITED", "Alchemy rate-limited");
+    if (resp.status === 429 || resp.status === 403) throw refusal("Alchemy");
+    if (resp.status >= 500) throw new LookupError("NETWORK_ERROR", "Alchemy unavailable");
     if (!resp.ok) throw new LookupError("RPC_ERROR", `Alchemy returned HTTP ${resp.status}`);
     const data = await resp.json();
-    if (throttled(data)) throw new LookupError("RATE_LIMITED", "Alchemy rate-limited");
+    if (throttled(data)) throw refusal("Alchemy");
     this.count(payload);
     return data;
   }
@@ -90,17 +82,18 @@ export class ScanRpc extends RpcClient {
         const data = await this.alchemyPost(payload);
         if (![].concat(data).some(item => item?.error)) return data;
       } catch (err) {
-        if (err?.code === "TIMEOUT" && this.deadline <= Date.now()) throw err;
+        if (err?.code === "REFUSED" || (err?.code === "TIMEOUT" && this.deadline <= Date.now())) throw err;
       }
       this.fallbacks += 1;
     }
     for (this.url of this.fallbackUrls) {
       try {
         const data = await super.post(payload, 0);
+        if (throttled(data)) throw refusal("Public RPC");
         if (![].concat(data).some(item => item?.error)) return data;
         failure = new LookupError("INCOMPLETE", "Incomplete live scan. Try again later.");
       } catch (err) {
-        // The next cursor tries again; a refusal of one endpoint does not end the scan.
+        if (err?.code === "REFUSED") throw err;
         failure = TRANSIENT.has(err?.code) ? err : new LookupError("INCOMPLETE", err.message);
       }
     }

@@ -5,6 +5,7 @@ export const DEFAULT_LOOKBACK_DAYS = 30;
 export const DEFAULT_TICK_MS = 15000;
 export const PHASE1_WEIGHT = 0.65;
 export const OFFER_ERROR_MESSAGE = "Full report unavailable because the scan could not be saved.";
+export const REFUSED_MESSAGE = "Full report unavailable because the data source refused the scan. Try again later.";
 // Why the server has no report for a seller (reason in its 409).
 const REASON_MESSAGES = {
   over_payers: OVER_PAYERS_MESSAGE,
@@ -439,6 +440,7 @@ export async function pollOffer({
       }
 
       let message = OFFER_ERROR_MESSAGE;
+      if (response.status === 429) message = REFUSED_MESSAGE;
       if (response.status === 409) {
         const body = await response.json?.().catch(() => null);
         if (signal?.aborted) return { status: "aborted" };
