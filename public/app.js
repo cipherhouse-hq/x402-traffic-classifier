@@ -220,8 +220,15 @@
     const phoneStrip = document.getElementById("phoneSeriesStrip");
     if (!wrap || !state.dashboard) return;
 
-    const trend = state.dashboard.daily_trend || [];
-    const { totals } = state.dashboard;
+    const { totals, meta, daily_trend = [] } = state.dashboard;
+    // A snapshot can predate today's first sample. Never age it using the viewer's clock.
+    const generated = new Date(meta.generated_at);
+    const cutoff = Number.isNaN(generated.getTime()) ? null : generated.toISOString().slice(0, 10);
+    const trend = cutoff ? daily_trend.filter((day) => day.date < cutoff) : daily_trend;
+    if (!trend.length) {
+      wrap.textContent = "No completed UTC days in this sample.";
+      return;
+    }
     const isVol = state.metric === "volume";
 
     const opCls = totals.classes.operator_test || { usdc_volume: 0, payments: 0 };
@@ -325,7 +332,7 @@
     const xTickIndices = isPhone
       ? [0, Math.floor((stacked.length - 1) / 2), stacked.length - 1]
       : [0, 7, 14, 21, stacked.length - 1];
-    const xTicks = xTickIndices
+    const xTicks = [...new Set(xTickIndices.filter((i) => i < stacked.length))]
       .map((i) => {
         const x = xAt(i).toFixed(1);
         const anchor = i === 0 ? "start" : i === stacked.length - 1 ? "end" : "middle";
@@ -384,7 +391,7 @@
       })
       .join("");
 
-    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="30-day stacked area chart of Base x402 settlements by payer class">
+    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Base x402 ${isVol ? "USDC volume" : "settlements"} by payer class, completed UTC days through ${trend[trend.length - 1].date}">
       <defs>
         <pattern id="hatch-insuff-dark" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" fill="#262522" />
