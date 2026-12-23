@@ -76,7 +76,7 @@ async function handle(ctx) {
     if (step?.reason) {
       ctx.waitUntil(track(ctx, "not_eligible_" + step.reason));
       // The page cannot tell this 409 from the others, so it carries the reason.
-      return refusal({reason:step.reason}, 409);
+      return refusal({reason:step.reason, batch_settlement_payouts:step.batch_settlement_payouts}, 409);
     }
     if (!step?.report) return reply("",409);
     // Stored first, then offered.

@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
-from src.log_parser import TOPIC_AUTHORIZATION_USED, USDC_BASE, normalize_address
+from src.log_parser import BATCH_SETTLEMENT_ADDRESSES, TOPIC_AUTHORIZATION_USED, USDC_BASE, normalize_address
 
 # ERC-20 Transfer(address indexed from, address indexed to, uint256 value)
 TOPIC_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
@@ -183,7 +183,7 @@ def evaluate_operator_test(
          first-hop funder with it (`payTo -> intermediary -> payer` or `F -> payTo` & `F -> payer`).
     """
     p = payer.lower()
-    excl = {ZERO_ADDRESS, USDC_BASE.lower(), p}
+    excl = {ZERO_ADDRESS, USDC_BASE.lower(), p, *BATCH_SETTLEMENT_ADDRESSES}
     if excluded_funders:
         excl.update(a.lower() for a in excluded_funders)
 
@@ -742,7 +742,7 @@ def resolve_operator_test_links(
         pt: set(payto_out_cache.get(pt, {}).get("recipients", [])) for pt in qualifying_sellers
     }
     payer_funders_map: dict[str, set[str]] = {
-        pr: set(payer_inc_cache.get(pr, {}).get("funders", [])) for pr in scan_payers
+        pr: set(payer_inc_cache.get(pr, {}).get("funders", [])) - BATCH_SETTLEMENT_ADDRESSES for pr in scan_payers
     }
 
     # 3. Collect candidate shared funders (addresses that funded any non-router scope payer, excluding payTos, facilitators, zero)
@@ -991,7 +991,7 @@ def resolve_operator_test_links(
         if not rec.get("funded") or ":" not in pair_key:
             continue
         f, pt = pair_key.split(":", 1)
-        if pt in qualifying_set:
+        if pt in qualifying_set and f not in BATCH_SETTLEMENT_ADDRESSES:
             pay_to_funders_map[pt].add(f)
             funder_seller_count[f].add(pt)
 
@@ -1006,7 +1006,7 @@ def resolve_operator_test_links(
     # Count distinct payers funded by each funder across the cache to catch high-fan-out faucets/CEXs/bridges
     funder_total_payers: dict[str, set[str]] = defaultdict(set)
     for pr_addr, rec in payer_inc_cache.items():
-        for f_addr in rec.get("funders", []):
+        for f_addr in set(rec.get("funders", [])) - BATCH_SETTLEMENT_ADDRESSES:
             funder_total_payers[f_addr].add(pr_addr)
 
     # Wide fan-out funders also need a nonce for the exchange label and the fresh-distributor check (report_exchange_candidates); they
