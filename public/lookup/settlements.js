@@ -423,6 +423,82 @@ export class RpcClient {
   }
 }
 
+// Browser-only reads. The server's ScanRpc owns its own provider and retry policy.
+class LookupReads extends RpcClient {
+  async single(method, params) {
+    return (await this.read([[method, params]], false))[0];
+  }
+
+  async batch(calls) {
+    return this.read(calls, true);
+  }
+
+  async read(calls, batch) {
+    const incomplete = () => new LookupError("INCOMPLETE", "Incomplete live scan. Try again later.");
+    const results = new Array(calls.length);
+    let pending = calls.map(([method, params], index) => ({method, params, index}));
+    for (let attempt = 0; pending.length && attempt < 3; attempt++) {
+      if (attempt) {
+        const delay = (400 + Math.random() * 400) * 2 ** (attempt - 1);
+        await new Promise(resolve => setTimeout(resolve, Math.min(delay, Math.max(0, this.deadline - Date.now()))));
+      }
+      const payload = pending.map(({method, params}, i) => ({jsonrpc:"2.0", id:i+1, method, params}));
+      let data;
+      try {
+        data = await super.post(batch ? payload : payload[0], 0);
+      } catch (err) {
+        if (err.code === "RPC_ERROR") throw err;
+        if (attempt === 2 || Date.now() >= this.deadline) throw incomplete();
+        continue;
+      }
+      if (batch && !Array.isArray(data) && !data?.error) throw incomplete();
+      const rows = batch && Array.isArray(data) ? data : [data];
+      const byId = new Map();
+      for (const row of rows) {
+        if (row?.id == null && row?.error) continue;
+        if (!Number.isInteger(row?.id) || row.id < 1 || row.id > pending.length || byId.has(row.id)) throw incomplete();
+        byId.set(row.id, row);
+      }
+      const next = [];
+      for (const [i, call] of pending.entries()) {
+        const row = byId.get(i+1);
+        const error = row?.error || data?.error;
+        const logs = call.method === "eth_getLogs";
+        if (logs && /exceeds max results|too many results|query returned more than/i.test(error?.message)) {
+          const [filter] = call.params;
+          const from = Number(filter.fromBlock), to = Number(filter.toBlock);
+          if (from >= to || attempt === 2) throw incomplete();
+          const mid = Math.floor((from + to) / 2);
+          for (const [lo, hi] of [[from, mid], [mid + 1, to]]) {
+            next.push({...call, params:[{...filter, fromBlock:"0x"+lo.toString(16), toBlock:"0x"+hi.toString(16)}]});
+          }
+        } else if (error || row?.result == null || (logs && !Array.isArray(row.result))) {
+          if ([-32600,-32601,-32602].includes(error?.code)) throw incomplete();
+          next.push(call);
+        } else if (logs) {
+          const [filter] = call.params;
+          for (const log of row.result) {
+            const block = Number(log?.blockNumber);
+            if (!Number.isSafeInteger(block) || block < Number(filter.fromBlock) || block > Number(filter.toBlock) || log.removed) throw incomplete();
+          }
+          results[call.index] = (results[call.index] || []).concat(row.result);
+        } else {
+          const value = row.result;
+          if (call.method === "eth_getTransactionByHash" && (!isValidBaseAddress(value.from) || !isValidBaseAddress(value.to) || typeof value.input !== "string")) throw incomplete();
+          if (call.method === "eth_getTransactionReceipt" && !Array.isArray(value.logs)) throw incomplete();
+          if (call.method === "eth_getTransactionCount" && !/^0x[0-9a-f]+$/i.test(value)) throw incomplete();
+          if (call.method === "eth_getCode" && !/^0x[0-9a-f]*$/i.test(value)) throw incomplete();
+          results[call.index] = value;
+        }
+      }
+      pending = next;
+      if (pending.length > 1) batch = true;
+    }
+    if (pending.length) throw incomplete();
+    return results;
+  }
+}
+
 async function runPool(items, concurrency, fn) {
   const results = new Array(items.length);
   let nextIdx = 0;
@@ -489,7 +565,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   }
 
   const t0 = Date.now();
-  const rpc = new RpcClient(rpcUrl, fetchFn);
+  const rpc = new LookupReads(rpcUrl, fetchFn);
   const emit = (msg, pct = null, extra = {}) => {
     if (typeof onProgress === "function") {
       onProgress({ message: msg, pct, requests: rpc.requestCount, elapsedMs: Date.now() - t0, ...extra });
@@ -498,7 +574,8 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
 
   emit("Checking latest Base block…", 5);
   const latestHex = await rpc.single("eth_blockNumber", []);
-  const latestBlock = options.endBlock || parseInt(latestHex, 16);
+  if (!/^0x[0-9a-f]+$/i.test(latestHex)) throw new LookupError("INCOMPLETE", "Missing block height.");
+  const latestBlock = options.endBlock || Number(latestHex);
   if (latestBlock > Number(latestHex)) throw new LookupError("INCOMPLETE", "Future block height.");
   if (!Number.isSafeInteger(latestBlock)) throw new LookupError("INCOMPLETE", "Missing block height.");
   const startBlock = Math.max(0, latestBlock - lookbackBlocks + 1);
@@ -519,104 +596,48 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
   let scannedFromBlock = latestBlock;
   let hitTransferCap = false;
 
-  // Probe the most recent 50k chunk first to avoid huge multi-chunk payloads on mega-sellers
-  if (chunks.length > 0) {
-    const [f0, t0b] = chunks[0];
-    const probePct = Math.max(3, Math.round((1 / lookbackDaysLabel) * 100));
-    emit(`Scanned 1 of ${lookbackDaysLabel} days, estimating…`, probePct, { scannedDays: 1, totalDays: lookbackDaysLabel });
-    const probeLogs = await rpc.single("eth_getLogs", [
-      {
-        address: USDC_BASE,
-        fromBlock: "0x" + f0.toString(16),
-        toBlock: "0x" + t0b.toString(16),
-        topics: [TOPIC_TRANSFER, null, payToTopic],
-      },
-    ]);
-    if (!Array.isArray(probeLogs)) throw new LookupError("INCOMPLETE", "Missing log batch.");
-    scannedFromBlock = f0;
-    for (const log of probeLogs || []) {
-      const tr = parseTransferLog(log);
-      if (tr) {
+  // Read newest first. Dense sellers can hit the cap in a handful of chunks.
+  const seen = new Set();
+  let dense = true;
+  for (let offset = 0; offset < chunks.length;) {
+    const width = dense ? 1 : LOG_BATCH_CHUNKS;
+    const group = chunks.slice(offset, offset + width);
+    const calls = group.map(([from, to]) => ["eth_getLogs", [{
+      address: USDC_BASE, fromBlock: "0x" + from.toString(16), toBlock: "0x" + to.toString(16),
+      topics: [TOPIC_TRANSFER, null, payToTopic],
+    }]]);
+    const pages = width === 1 ? [await rpc.single(...calls[0])] : await rpc.batch(calls);
+    for (const [i, logs] of pages.entries()) {
+      scannedFromBlock = group[i][0];
+      for (const log of logs) {
+        if (!/^0x[0-9a-f]+$/i.test(log.data)) throw new LookupError("INCOMPLETE", "Missing transfer amount.");
+        const tr = parseTransferLog(log);
+        if (!tr?.timestamp || !/^0x[0-9a-f]{64}$/.test(tr.tx_hash) || tr.pay_to !== payTo || logIndexOf(log) < 0 ||
+            !Number.isSafeInteger(logIndexOf(log))) {
+          throw new LookupError("INCOMPLETE", "Incomplete transfer details. Try again later.");
+        }
+        const key = tr.tx_hash + ":" + tr.log_index;
+        if (seen.has(key)) continue;
+        seen.add(key);
         allTransfers.push(tr);
         runningUsdc += tr.amount_usdc;
         runningPayers.add(tr.payer);
       }
+      if (allTransfers.length >= maxSettlements) {
+        hitTransferCap = true;
+        break;
+      }
     }
-    emit(`Scanned 1 of ${lookbackDaysLabel} days, ${allTransfers.length.toLocaleString()} transfers`, probePct, {
-      scannedDays: 1,
-      totalDays: lookbackDaysLabel,
+    dense = pages.at(-1).length >= 500;
+    offset += group.length;
+    const scanned = latestBlock - scannedFromBlock + 1;
+    const scannedDays = Math.floor(scanned / BLOCKS_PER_DAY);
+    const pct = Math.max(5, Math.floor(95 * scanned / totalLookback));
+    emit(`Checked ${scanned.toLocaleString()} of ${totalLookback.toLocaleString()} blocks`, pct, {
+      scannedDays, totalDays: lookbackDaysLabel,
       partial: { transfersCount: allTransfers.length, usdcSoFar: runningUsdc, uniquePayersSoFar: runningPayers.size },
     });
-    if (allTransfers.length >= maxSettlements) {
-      hitTransferCap = true;
-    }
-  }
-
-  if (!hitTransferCap && chunks.length > 1) {
-    const restChunks = chunks.slice(1);
-    const batchGroups = [];
-    for (let i = 0; i < restChunks.length; i += LOG_BATCH_CHUNKS) {
-      batchGroups.push(restChunks.slice(i, i + LOG_BATCH_CHUNKS));
-    }
-
-    let doneGroups = 0;
-    for (let gStart = 0; gStart < batchGroups.length; gStart += 2) {
-      if (allTransfers.length >= maxSettlements) {
-        hitTransferCap = true;
-        break;
-      }
-      const wave = batchGroups.slice(gStart, gStart + 2);
-      const waveResults = await Promise.all(
-        wave.map((grp) =>
-          rpc.batch(
-            grp.map(([f, t]) => [
-              "eth_getLogs",
-              [
-                {
-                  address: USDC_BASE,
-                  fromBlock: "0x" + f.toString(16),
-                  toBlock: "0x" + t.toString(16),
-                  topics: [TOPIC_TRANSFER, null, payToTopic],
-                },
-              ],
-            ])
-          )
-        )
-      );
-      for (let w = 0; w < wave.length; w += 1) {
-        const grp = wave[w];
-        const resArr = waveResults[w];
-        for (let k = 0; k < grp.length; k += 1) {
-          scannedFromBlock = Math.min(scannedFromBlock, grp[k][0]);
-          const logs = resArr[k] || [];
-          for (const log of logs) {
-            const tr = parseTransferLog(log);
-            if (tr) {
-              allTransfers.push(tr);
-              runningUsdc += tr.amount_usdc;
-              runningPayers.add(tr.payer);
-            }
-          }
-        }
-      }
-      doneGroups += wave.length;
-      const scannedBlocks = Math.min(totalLookback, latestBlock - scannedFromBlock + 1);
-      const scannedDays = Math.min(lookbackDaysLabel, Math.max(1, Math.round(scannedBlocks / BLOCKS_PER_DAY)));
-      const pct = Math.max(3, Math.min(95, Math.round((scannedDays / lookbackDaysLabel) * 100)));
-      const elapsedSec = (Date.now() - t0) / 1000;
-      const frac = doneGroups / batchGroups.length;
-      const estLeftSec = frac > 0.05 ? Math.max(1, Math.round((elapsedSec / frac) * (1 - frac) + 12)) : null;
-      const etaTxt = estLeftSec ? `, ~${estLeftSec} s left` : "";
-      emit(`Scanned ${scannedDays} of ${lookbackDaysLabel} days${etaTxt}`, pct, {
-        scannedDays,
-        totalDays: lookbackDaysLabel,
-        partial: { transfersCount: allTransfers.length, usdcSoFar: runningUsdc, uniquePayersSoFar: runningPayers.size },
-      });
-      if (allTransfers.length >= maxSettlements) {
-        hitTransferCap = true;
-        break;
-      }
-    }
+    if (hitTransferCap) break;
   }
 
   // Sort newest-first and cap at maxSettlements before tx lookups
@@ -624,8 +645,8 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
     if (b.block_number !== a.block_number) return b.block_number - a.block_number;
     return b.log_index - a.log_index;
   });
-  if (allTransfers.some(t => !t.timestamp || !t.tx_hash || t.pay_to !== payTo)) throw new LookupError("INCOMPLETE", "Incomplete transfer details.");
   const cappedTransfers = allTransfers.slice(0, maxSettlements);
+  if (hitTransferCap) scannedFromBlock = cappedTransfers.at(-1).block_number;
 
   if (cappedTransfers.length === 0) {
     const emptyResult = aggregateLookupResult({
@@ -645,6 +666,7 @@ export async function lookupPayToAddress(rawAddress, options = {}) {
 
   const settlements = await verifyTransfers(cappedTransfers, rpc, emit);
   if (settlements.length === 0) {
+    if (hitTransferCap) throw new LookupError("INCOMPLETE", "Transfer limit reached. The scan could not verify this address.");
     const emptyResult = markBatchSettlement(aggregateLookupResult({
       payTo,
       settlements: [],

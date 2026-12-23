@@ -1,5 +1,5 @@
 import {formatShareRoundHalfUp} from "/share-percent.js";
-import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=8";
+import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=9";
 
 import { windowLabel } from "/live-report.js?live=1";
 import { resetOffer, resumePayment, updateOffer } from "/seller-step.js?live=16";
@@ -375,7 +375,7 @@ function renderResults(res) {
   const windowText = res.report ? windowLabel(res.report) : formatHumanWindow(res.first_timestamp, res.last_timestamp).windowText;
   windowSummary.innerHTML = `<span class="lookup-window-label">Covered window</span> <span>${esc(windowText)}</span>`;
   if (res.truncated) {
-    capNote.textContent = `Latest ${fmtInt(res.settlements_count)} settlements`;
+    capNote.textContent = `Latest ${fmtInt(res.settlements_count)} settlements · transfer limit reached`;
     capNote.hidden = false;
   } else {
     capNote.hidden = true;
@@ -540,7 +540,8 @@ async function runLookup(rawAddr) {
       hideAllStates();
       emptyState.hidden = false;
       if (copyShareBtn) copyShareBtn.hidden = false;
-      emptyMeta.textContent = `No x402 settlements found for ${shortAddr(norm)} in blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
+      emptyState.querySelector(".lookup-state-title").textContent = res.batch_settlement_payouts ? "Batch payments not counted" : "No x402 settlements found for this address";
+      emptyMeta.textContent = res.batch_settlement_payouts ? "Batch payouts found. We can’t count the payments they contain." : `No x402 settlements found for ${shortAddr(norm)} in blocks ${fmtInt(res.scanned_from_block)}–${fmtInt(res.scanned_to_block)} on Base mainnet.`;
     } else {
       renderResults(res);
     }
