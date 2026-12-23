@@ -59,8 +59,10 @@ const assertRefused = async res => {
   assert.deepEqual(body, { error: "payments_closed", charged: false, message: CLOSED_MESSAGE });
 };
 
-test("only canonical hosts advertise the price and the lookup page has no closure notice", async () => {
-  assert.deepEqual(PAYMENT_HOSTS, HOSTS.slice(0, 2).map(host => new URL(host).hostname));
+test("sales are closed as shipped; opened on the canonical hosts, only they advertise the price", async t => {
+  assert.deepEqual(PAYMENT_HOSTS, []);
+  PAYMENT_HOSTS.push(...HOSTS.slice(0, 2).map(host => new URL(host).hostname));
+  t.after(() => { PAYMENT_HOSTS.length = 0; });
   for (const host of HOSTS) {
     const result = await agentRoute({ request: new Request(host + "/api/x402/seller-report"), env: await env() });
     assert.equal(paymentsOpenAt(host), host !== HOSTS[2]);
@@ -75,7 +77,7 @@ test("only canonical hosts advertise the price and the lookup page has no closur
   }
   assert.equal(CLOSED_MESSAGE, "Paid reports are closed for now. Do not send a payment.");
   const page = readFileSync(new URL("../public/lookup/index.html", import.meta.url), "utf8");
-  assert.match(page, /Full reports cost 1 USDC\./);
+  assert.doesNotMatch(page, /cost 1 USDC/);
   assert.doesNotMatch(page, /Paid reports are closed/);
 });
 

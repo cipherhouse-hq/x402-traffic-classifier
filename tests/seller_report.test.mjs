@@ -12,7 +12,7 @@ import { lookupPayToAddress, padAddressTopic, TOPIC_TRANSFER, DEFAULT_LOOKBACK_B
 import { USDC_BASE } from "../public/lookup/classifier.js";
 import { FACILITATOR_MAP } from "../public/lookup/registry.js";
 import { PAYMENT_HOSTS } from "../src/payment-hosts.mjs";
-PAYMENT_HOSTS.push("x402.ratingplay.cc"); // In-process test requests only.
+PAYMENT_HOSTS.push("x402.ratingplay.cc", "cipherhouse-x402-classifier.pages.dev"); // In-process test requests only.
 
 const address = "0x" + "1".repeat(40), payer = "0x" + "2".repeat(40);
 const first = Date.parse("2026-01-01T00:00Z") / 1000;
