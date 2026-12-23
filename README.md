@@ -13,9 +13,9 @@ Public onchain analytics and open-source indexer classifying Base mainnet x402 U
 
 ![Cohort breakdown and 30-day daily trend](.github/screenshots/cohort-daily-trend.png)
 
-## Automated Daily Refresh
+## Data Refresh (paused)
 
-Datasets in `public/data/` are refreshed daily at **19:17 UTC (04:17 KST)** via GitHub Actions ([`.github/workflows/daily-refresh.yml`](.github/workflows/daily-refresh.yml)) using free public Base JSON-RPC endpoints and incremental block-window caching. The live Cloudflare Pages dashboard reads the latest committed JSON directly from this repository.
+Daily updates are paused: the GitHub Actions workflow ([`.github/workflows/daily-refresh.yml`](.github/workflows/daily-refresh.yml)) is disabled, and the datasets in `public/data/` were last generated on 23 Dec 2026 (UTC). The workflow uses free public Base JSON-RPC endpoints and incremental block-window caching. The live Cloudflare Pages dashboard reads the latest committed JSON directly from this repository.
 
 ## Data & Facilitator Attribution
 
@@ -169,4 +169,4 @@ Order: merge, push, then deploy from the origin branch (`origin/main`).
 1. Merge your work into `main` and push it.
 2. In Git Bash, on a clean checkout of `origin/main`: `bash scripts/deploy.sh`
 
-`scripts/predeploy-check.sh` refuses any tree that is not the pushed `origin/main` head, because the daily refresh deploys `main` and would undo anything else. One deployer at a time.
+`scripts/predeploy-check.sh` refuses any tree that is not the pushed `origin/main` head, because the refresh workflow (paused for now) deploys `main` and would undo anything else. One deployer at a time.
