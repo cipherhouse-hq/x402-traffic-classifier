@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseEndpointUrl, isPublicIp, resolvePayTo } from "../src/resolve-payto.mjs";
 import { onRequestPost } from "../functions/api/resolve-payto.js";
+import { takeResolveSlot, LIMITS } from "../src/rate-limit.mjs";
+import { fakeD1 } from "./fake-d1.mjs";
 
 const PAY_TO = "0x2588c78ddb0015f033fba8485beeae8e9a05db63";
 const terms = { x402Version: 1, accepts: [{ scheme: "exact", network: "base", payTo: PAY_TO.toUpperCase().replace("0X", "0x") }] };
@@ -72,4 +74,39 @@ test("the API refuses other origins and non-JSON posts", async () => {
   assert.equal((await post({ "content-type": "text/plain" })).status, 403);
   assert.equal((await post({ "content-type": "application/json", origin: "https://other.example" })).status, 403);
   assert.equal((await post({ "content-type": "application/json" }, '{"url":"http://x.example.com"}')).status, 400);
+});
+
+const from = (ip) => new Request("https://site.example/api/resolve-payto", { headers: { "cf-connecting-ip": ip } });
+
+test("per-IP and global caps hold, and a refused request writes nothing", async () => {
+  assert.deepEqual(LIMITS.map((l) => l.max), [10, 200, 60, 2000]);
+  for (const env of [{ REPORT_CLAIMS: fakeD1() }, {}]) {
+    const now = env.REPORT_CLAIMS ? 1_800_000_000_000 : 1_900_000_000_000;
+    const take = (ip, at = now) => takeResolveSlot(env, from(ip), at);
+    for (let i = 0; i < 10; i++) assert.equal(await take("203.0.113.7"), 0);
+    assert.ok((await take("203.0.113.7")) > 0);
+    // 50 more callers' requests fill the shared minute; the refused calls above did not count.
+    for (let i = 0; i < 50; i++) assert.equal(await take(`198.51.100.${i}`), 0);
+    assert.ok((await take("192.0.2.1")) > 0);
+    assert.equal(await take("203.0.113.7", now + 60_000), 0);
+  }
+});
+
+test("IPv6 callers share a /64 and no raw address is stored", async () => {
+  const db = fakeD1(), env = { REPORT_CLAIMS: db };
+  for (let i = 0; i < 10; i++) assert.equal(await takeResolveSlot(env, from(`2001:db8:1:2::${i + 1}`), 0), 0);
+  assert.ok((await takeResolveSlot(env, from("2001:db8:1:2:ffff::9"), 0)) > 0);
+  assert.equal(await takeResolveSlot(env, from("2001:db8:1:3::1"), 0), 0);
+  assert.ok(db.sql.prepare("SELECT key FROM kv_store").all().every((r) => !r.key.includes("db8")));
+});
+
+test("the API answers 429 with Retry-After", async () => {
+  const env = { REPORT_CLAIMS: fakeD1() };
+  const post = () => onRequestPost({ env, request: new Request("https://site.example/api/resolve-payto", { method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9" }, body: '{"url":"http://x.example.com"}' }) });
+  const seen = [];
+  for (let i = 0; i < 12; i++) seen.push(await post());
+  const last = seen.at(-1);
+  assert.equal(last.status, 429);
+  assert.ok(Number(last.headers.get("retry-after")) > 0);
 });

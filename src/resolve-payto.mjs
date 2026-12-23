@@ -1,5 +1,8 @@
 // Reads the payTo from a paid endpoint's HTTP 402 reply. One GET, nothing is paid or signed.
 // The URL comes from a visitor, so only public https hosts are fetched and redirects are not followed.
+// DNS rebinding: the DoH check below runs before fetch() resolves again, so on its own it could be
+// raced. The connection itself is guarded by Cloudflare's edge, which refuses hostnames that resolve
+// to private, loopback, link-local or internal ranges. Outside Cloudflare this would need IP pinning.
 const TIMEOUT_MS = 8000;
 const MAX_BYTES = 64 * 1024;
 const BASE_NETWORKS = new Set(["base", "eip155:8453"]);
