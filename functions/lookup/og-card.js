@@ -251,6 +251,7 @@ export async function renderNoDataLookupOgPng({ payTo, windowLabel, coverageStr 
   fillRect(canvas, left, 80, 8, 8, PALETTE.insuff);
   fillRect(canvas, left + 10, 80, 8, 8, PALETTE.optest);
   drawText(canvas, "CipherHouse", left + 28, 72, 2, PALETTE.ink);
+  drawText(canvas, "x402.ratingplay.cc", left + 28 + textWidth("CipherHouse", 2) + 20, 72, 2, PALETTE.accent);
 
   const topRight = "Base mainnet · x402 payer classifier";
   drawText(canvas, topRight, right - textWidth(topRight, 2), 72, 2, PALETTE.inkMuted);

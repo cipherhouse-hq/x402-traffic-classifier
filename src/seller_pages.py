@@ -485,6 +485,8 @@ def render_seller_og_png(
 
     # Header inside safe area (y >= 63)
     _draw_wordmark(draw, left, 68, fonts)
+    domain_x = left + 28 + draw.textlength("CipherHouse", font=fonts["brand"]) + 16
+    draw.text((domain_x, 70), "x402.ratingplay.cc", font=fonts["meta"], fill=PALETTE["ink_muted"])
     top_right = "Base mainnet · x402 payer classifier"
     tr_w = draw.textlength(top_right, font=fonts["meta"])
     draw.text((right - tr_w, 70), top_right, font=fonts["meta"], fill=PALETTE["ink_muted"])
