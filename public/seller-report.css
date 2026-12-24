@@ -2,7 +2,7 @@
 #sellerStep h3 {margin:0;font-size:var(--t-lg);font-weight:500}
 #sellerStep p,.statement p {margin:4px 0 12px}
 #sellerStep .simulation,.statement .metadata,.statement section p {color:var(--ink-muted);font-size:var(--t-sm)}
-#sellerStep button,.statement button {background:none;color:var(--ink);border:1px solid currentColor;border-radius:4px;padding:0 16px;min-height:44px;font:inherit;cursor:pointer}
+#sellerStep button,.statement button:where(:not(.lookup-example-chip)) {background:none;color:var(--ink);border:1px solid currentColor;border-radius:4px;padding:0 16px;min-height:44px;font:inherit;cursor:pointer}
 #sellerStep a,.statement a {color:inherit;text-decoration:underline;text-underline-offset:3px}
 #sellerStep .progress {height:2px;width:min(320px,100%);background:linear-gradient(to right,var(--ink) 50%,var(--hairline-strong) 50%)}
 #sellerStep .scan-status {color:var(--ink-muted);max-width:60ch}

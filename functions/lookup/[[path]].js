@@ -177,7 +177,7 @@ function renderNotFoundHtml(rawSegment) {
   <title>Address not found — Seller payer lookup — CipherHouse</title>
   <meta name="robots" content="noindex" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css?live=2" />
+  <link rel="stylesheet" href="/styles.css?live=3" />
   <script defer src="https://analytics.ratingplay.cc/script.js" data-website-id="609dc5ec-318d-47c8-9d76-6c12f71d0797" data-domains="x402.ratingplay.cc,cipherhouse-x402-classifier.pages.dev" data-before-send="buyIntentFilter"></script>
   <script src="/buy-filter.js"></script>
 </head>

@@ -1783,6 +1783,26 @@ main.page-top > :first-child {
   color: var(--ink-muted);
 }
 
+/* Sample-seller pill: stays small, but takes taps over a 44px-high area. */
+.lookup-example-chip[data-sample-seller] {
+  position: relative;
+}
+
+.lookup-example-chip[data-sample-seller]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* Room for that area, so it does not cover the control above or below. */
+.lookup-examples:has([data-sample-seller]) {
+  margin-bottom: 10px;
+}
+
 .lookup-skeleton {
   margin-bottom: 16px;
   opacity: 0.45;
