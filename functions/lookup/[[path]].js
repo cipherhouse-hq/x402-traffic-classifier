@@ -415,7 +415,8 @@ export async function onRequest(context) {
     if (env && env.ASSETS) {
       try {
         const staticCard = await env.ASSETS.fetch(new Request(new URL(`/seller/${payTo}/og.png`, url.origin)));
-        if (staticCard.ok) {
+        // Pages answers a missing asset with the home page and 200, so check it is an image.
+        if (staticCard.ok && /^image\//.test(staticCard.headers.get("content-type") || "")) {
           return new Response(staticCard.body, {
             status: 200,
             headers: {

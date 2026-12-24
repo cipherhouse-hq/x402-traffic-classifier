@@ -4,7 +4,8 @@ tests/fixtures/index_flag_off_golden.json holds the sha256 of every file run_ind
 tests/index_fixture.py against main 25a55ae (before the preview code existed), re-hashed for method 2.1.0
 (upto scheme): that diff is meta only (heuristic_version, method_version_note, upto counters, sellers.json
 disclaimer wording), classes unchanged. weekly_source.json re-hashed again for item 831: the only diff
-is window.is_complete on an ended week that does not have all 14 windows. The fixture contains a
+is window.is_complete on an ended week that does not have all 14 windows. Re-hashed once more for totals.payers_by_class
+(the only diff in weekly_source.json). The fixture contains a
 same-funder hourly fleet that the preview rule would move, so the flag-on run must differ.
 """
 from __future__ import annotations
