@@ -155,3 +155,10 @@ test("a sample-seller lookup is counted per page and leaves lookup_human alone",
   assert.equal(body.lookup_demo_sellers_bot, 1);
   assert.equal(body.lookup_human, 0);
 });
+
+test("the home sample button points at a seller page that exists", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const home = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  const [, address] = home.match(/href="\/seller\/(0x[a-f0-9]{40})\/\?demo=home"/);
+  await readFile(new URL(`../public/seller/${address}/index.html`, import.meta.url));
+});

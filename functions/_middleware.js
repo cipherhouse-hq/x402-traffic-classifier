@@ -212,6 +212,10 @@ async function handle(context) {
     } else if (isSellerPagePath) {
       const kind = visitKind(request);
       schedule(incrementCounter(metricsKv, `seller_page_views_${kind}`));
+      // The home page's sample button: counted here, apart from lookups.
+      if (url.searchParams.get("demo") === "home") {
+        schedule(incrementCounter(metricsKv, `lookup_demo_home_${kind}`));
+      }
       const ref = String(url.searchParams.get("ref") || "").toLowerCase();
       if (ref === "badge" || ref.startsWith("badge_")) {
         schedule(incrementCounter(metricsKv, `badge_clicks_${kind}`));
