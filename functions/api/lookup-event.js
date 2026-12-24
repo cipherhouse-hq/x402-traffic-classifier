@@ -30,6 +30,17 @@ export async function onRequestPost(context) {
     });
   }
 
+  // The sample-seller button: counted per page, and kept out of lookup_* and the funnel.
+  const demo = new URL(request.url).searchParams.get("demo");
+  if (demo === "sample" || demo === "sellers") {
+    if (!isPreviewHost(request) && metricsStore(env)) {
+      const op = incrementCounter(metricsStore(env), `lookup_demo_${demo}_${visitKind(request)}`);
+      if (typeof context.waitUntil === "function") context.waitUntil(op);
+      else await op;
+    }
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
+
   // Never store looked-up addresses; count only human vs bot lookup requests on production.
   if (isPreviewHost(request) && env?.REPORT_PREVIEW_KV) {
     await track(context, "lookup");

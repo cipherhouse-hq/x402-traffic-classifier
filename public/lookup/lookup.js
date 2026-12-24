@@ -2,10 +2,15 @@ import {formatShareRoundHalfUp} from "/share-percent.js";
 import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=12";
 
 import { windowLabel } from "/live-report.js?live=1";
+import { SAMPLE_SELLER } from "/lookup-entry.js?live=1";
 import { resetOffer, resumePayment, updateOffer } from "/seller-step.js?live=20";
 const cachedBlock = Number(document.getElementById("sellerStep")?.dataset.block);
 const attribution = new URLSearchParams(location.search);
 const source = attribution.get("src") || attribution.get("utm_source") || attribution.get("utm") || "direct";
+
+// Set by the sample-seller button on another page; used once, for that seller only.
+const demoPage = ["sample", "sellers"].includes(attribution.get("demo")) ? attribution.get("demo") : "";
+let demoRun = demoPage;
 
 const CLASS_META = {
   operator_test: { label: "Operator test", colorVar: "var(--optest)", inkVar: "var(--optest-ink)" },
@@ -154,9 +159,9 @@ function hideAllStates() {
   resultsSection.hidden = true;
 }
 
-function recordLookupMetric() {
+function recordLookupMetric(demo) {
   try {
-    fetch("/api/lookup-event?src=" + encodeURIComponent(source), { method: "POST", keepalive: true }).catch(() => {});
+    fetch("/api/lookup-event?src=" + encodeURIComponent(source) + (demo ? "&demo=" + demo : ""), { method: "POST", keepalive: true }).catch(() => {});
   } catch {
     // Non-blocking
   }
@@ -533,9 +538,13 @@ async function runLookup(rawAddr) {
   currentLookupAddress = norm;
   resetOffer();
   void resumePayment(norm);
+  const demo = norm === SAMPLE_SELLER ? demoRun : "";
+  demoRun = "";
+  // A reload of a sample run stays a sample run.
   const targetPath = `/lookup/${norm}/`;
-  if (window.location.pathname !== targetPath || window.location.search) {
-    window.history.replaceState(null, "", targetPath);
+  const targetSearch = demo ? `?demo=${demo}` : "";
+  if (window.location.pathname !== targetPath || window.location.search !== targetSearch) {
+    window.history.replaceState(null, "", targetPath + targetSearch);
   }
 
   hideAllStates();
@@ -549,7 +558,7 @@ async function runLookup(rawAddr) {
   renderSampledFromSeller(norm, sellersIdx);
   seedLoadingFromRanking(norm, sellersIdx);
 
-  recordLookupMetric();
+  recordLookupMetric(demo);
 
   try {
     const res = await lookupPayToAddress(norm, {
@@ -572,7 +581,7 @@ async function runLookup(rawAddr) {
         }
       },
     });
-    updateOffer(norm, res);
+    if (!demo) updateOffer(norm, res);
     if (res.settlements_count === 0) {
       hideAllStates();
       emptyState.hidden = false;
@@ -584,7 +593,7 @@ async function runLookup(rawAddr) {
     }
   } catch (err) {
     hideAllStates();
-    updateOffer(norm, null, err);
+    if (!demo) updateOffer(norm, null, err);
     errorState.hidden = false;
     errorMessage.textContent = err?.message || "Source rate-limited: try again later";
   } finally {

@@ -171,7 +171,7 @@ function lookupBox(pos, label, note = "") {
     <form class="lookup-form" data-lookup-entry="sample" data-lookup-pos="${pos}" novalidate>
       <input class="lookup-input mono" id="lookup-${pos}" name="address" placeholder="paste your Base seller address" spellcheck="false" autocomplete="off">
       <button type="submit" class="lookup-submit">Scan address</button>
-    </form>
+    </form>${pos === "top" ? `\n    <div class="lookup-examples"><button type="button" class="lookup-example-chip" data-sample-seller="sample">Try a sample seller: <span class="mono">0x2588…db63</span> <span class="lookup-example-time">~1.5 min</span></button></div>` : ""}
     <p class="lookup-validation" role="alert" hidden></p>
   </div>`;
 }
@@ -212,7 +212,7 @@ export function statement(address, report, sample = false, open = false) {
   ${rows.map(r=>`<tr><th scope="row">${r.date}</th><td>${num(r.n)}</td>${classes.map(([k])=>`<td>${pct(r[k],r.n)}</td>`).join("")}</tr>`).join("")}
   </tbody></table></div>
   <dl class="compact-days">${rows.map(compactDay).join("")}</dl>${funds.appendix}</section>
-  ${sample ? `<script type="module" src="/lookup-entry.js"></script>` : ""}</main>
+  ${sample ? `<script type="module" src="/lookup-entry.js?live=1"></script>` : ""}</main>
   <script>
   document.querySelectorAll("#print, .print-link").forEach(button => button.onclick = () => window.print());
   document.querySelector("#copy").onclick = async function(){

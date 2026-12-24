@@ -7,7 +7,7 @@ import { renderStatement } from "../functions/report.js";
 import { onRequest as lookupPage } from "../functions/lookup/[[path]].js";
 
 const CHANGED = ["/app.js", "/monthly-text.js", "/styles.css", "/seller-report.css", "/live-report.js",
-  "/seller-step.js", "/seller-step-progress.js", "/lookup/lookup.js"];
+  "/seller-step.js", "/seller-step-progress.js", "/lookup/lookup.js", "/lookup-entry.js"];
 // settlements.js takes only liveReport from live-report.js, which did not change.
 const UNVERSIONED_OK = new Set(["/lookup/settlements.js > /live-report.js"]);
 const read = path => readFileSync(new URL("../public" + path, import.meta.url), "utf8");

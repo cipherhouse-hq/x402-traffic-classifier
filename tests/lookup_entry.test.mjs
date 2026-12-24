@@ -140,3 +140,18 @@ test("lookup-submit increments only the matching entry counter, filters bots, an
   assert.equal(metrics.lookup_submit_seller_human, 1);
   assert.equal(metrics.lookup_submit_seller_bot, 1);
 });
+
+test("a sample-seller lookup is counted per page and leaves lookup_human alone", async () => {
+  const { onRequestPost: lookupEvent } = await import("../functions/api/lookup-event.js");
+  const kv = createMockKv();
+  const env = { METRICS_KV: kv };
+  const post = (query, headers) => lookupEvent({
+    env, request: new Request("https://x402.ratingplay.cc/api/lookup-event" + query, { method: "POST", headers }), waitUntil() {},
+  });
+  await post("?src=direct&demo=sample", humanHeaders());
+  await post("?src=direct&demo=sellers", botHeaders());
+  const body = await (await metricsGet({ env, request: new Request("https://x402.ratingplay.cc/api/metrics") })).json();
+  assert.equal(body.lookup_demo_sample_human, 1);
+  assert.equal(body.lookup_demo_sellers_bot, 1);
+  assert.equal(body.lookup_human, 0);
+});

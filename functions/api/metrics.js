@@ -8,6 +8,7 @@ const INTERNAL_COUNTERS = [
   "badge_loads", "badge_clicks", "weekly_views", "share_clicks_link", "share_clicks_badge",
   "share_landings", "lookup", "lookup_share_clicks", "lookup_share_landings",
   "lookup_submit_home", "lookup_submit_ranking", "lookup_submit_seller",
+  "lookup_demo_sample", "lookup_demo_sellers",
 ];
 
 // Human and bot counters, in the order they are destructured below.
@@ -24,6 +25,8 @@ const COUNTERS = [
   "lookup_share_landings_human", "lookup_share_landings_bot", "lookup_submit_home_human",
   "lookup_submit_home_bot", "lookup_submit_ranking_human", "lookup_submit_ranking_bot",
   "lookup_submit_seller_human", "lookup_submit_seller_bot",
+  "lookup_demo_sample_human", "lookup_demo_sample_bot",
+  "lookup_demo_sellers_human", "lookup_demo_sellers_bot",
 ];
 
 // One D1 query for all of them: D1 Free allows 50 queries per invocation. A plain KV store
@@ -77,6 +80,10 @@ export async function onRequestGet(context) {
     lookupSubmitRankingBot,
     lookupSubmitSellerHuman,
     lookupSubmitSellerBot,
+    lookupDemoSampleHuman,
+    lookupDemoSampleBot,
+    lookupDemoSellersHuman,
+    lookupDemoSellersBot,
     ...internalCounts
   ] = await readCounters(kv, [...COUNTERS, ...INTERNAL_COUNTERS.map(name => name + "_internal")]);
 
@@ -125,6 +132,10 @@ export async function onRequestGet(context) {
     lookup_submit_ranking_bot: lookupSubmitRankingBot,
     lookup_submit_seller_human: lookupSubmitSellerHuman,
     lookup_submit_seller_bot: lookupSubmitSellerBot,
+    lookup_demo_sample_human: lookupDemoSampleHuman,
+    lookup_demo_sample_bot: lookupDemoSampleBot,
+    lookup_demo_sellers_human: lookupDemoSellersHuman,
+    lookup_demo_sellers_bot: lookupDemoSellersBot,
     metrics_env: preview ? "preview-readonly" : "production",
     storage: kv ? (kv.backend === "d1" ? "d1" : "kv") : "unbound",
     // Last 30 UTC days of landings carrying src or utm_source; src wins over utm_source.

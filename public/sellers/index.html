@@ -19,7 +19,7 @@
   <link rel="canonical" href="https://x402.ratingplay.cc/sellers/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/fonts/fonts.css" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?live=2" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -161,6 +161,7 @@
         />
         <button type="submit" class="btn-primary lookup-submit">Scan address</button>
       </form>
+      <div class="lookup-examples"><button type="button" class="lookup-example-chip" data-sample-seller="sellers">Try a sample seller: <span class="mono">0x2588…db63</span> <span class="lookup-example-time">~1.5 min</span></button></div>
       <p class="sample-link"><a href="/report/sample/">See a sample report</a></p>
       <p class="lookup-validation" id="lookupEntryError" role="alert" hidden></p>
     </section>
@@ -261,6 +262,6 @@
   </footer>
 
   <script src="/sellers.js"></script>
-  <script type="module" src="/lookup-entry.js"></script>
+  <script type="module" src="/lookup-entry.js?live=1"></script>
 </body>
 </html>

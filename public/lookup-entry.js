@@ -5,6 +5,21 @@ export function isValidBaseAddress(addr) {
   return BASE_ADDR_RE.test(String(addr || "").trim());
 }
 
+// One sample seller (the first /lookup/ example, not AX1). ?demo=<page> keeps its lookups apart
+// from lookups of a visitor's own address.
+export const SAMPLE_SELLER = "0x2588c78ddb0015f033fba8485beeae8e9a05db63";
+
+export function initSampleSellerButtons(doc) {
+  doc.querySelectorAll("button[data-sample-seller]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const panel = button.closest(".lookup-panel") || button.parentElement;
+      const input = panel.querySelector('input[name="address"]');
+      if (input) input.value = SAMPLE_SELLER;
+      window.location.assign(`/lookup/${SAMPLE_SELLER}/?demo=${button.getAttribute("data-sample-seller")}`);
+    });
+  });
+}
+
 export function normalizeAddress(addr) {
   return String(addr || "").trim().toLowerCase();
 }
@@ -41,6 +56,7 @@ export function sendLookupSubmitBeacon(entry) {
 export function initLookupEntryForms(doc) {
   const d = doc || (typeof document !== "undefined" ? document : null);
   if (!d) return;
+  initSampleSellerButtons(d);
   const forms = d.querySelectorAll("form[data-lookup-entry]");
   forms.forEach((form) => {
     const entry = form.getAttribute("data-lookup-entry");
