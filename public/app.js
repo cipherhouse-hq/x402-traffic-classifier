@@ -973,7 +973,7 @@
           <td class="num">${conf}</td>
           <td class="num">${fmtInt(p.payments)}</td>
           <td class="num">${fmtUsd(p.usdc_volume)}</td>
-          <td>${esc(String(p.wallet_type || "eoa").toUpperCase())} · nonce ${fmtInt(p.non_x402_tx_count)}</td>
+          <td>${p.wallet_type ? `${esc(String(p.wallet_type).toUpperCase())} · nonce ${fmtInt(p.non_x402_tx_count)}` : "—"}</td>
           <td>${esc(p.facilitator || "—")}</td>
           <td><div class="signals-text">${esc(signals)}</div></td>
         </tr>`;

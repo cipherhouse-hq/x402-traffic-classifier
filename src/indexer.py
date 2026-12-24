@@ -254,7 +254,13 @@ class RpcClient:
             ]
             raw = self.call(payload, timeout=timeout, deadline=deadline)
             by_id = {item["id"]: item.get("result") for item in raw if isinstance(item, dict) and "id" in item}
-            return [by_id.get(j) for j in range(len(chunk))]
+            unread = [j for j in range(len(chunk)) if by_id.get(j) is None]
+            if unread:
+                url = self.urls[0]
+                host = urllib.parse.urlsplit(url).hostname or url
+                why = f"{len(unread)} of {len(chunk)} replies missing or null (first: {chunk[unread[0]][0]})"
+                raise netpolicy.stop(host, why, refused=False)
+            return [by_id[j] for j in range(len(chunk))]
 
         if deadline is None:
             results: list[Any] = []
@@ -908,8 +914,9 @@ def run_index(
     nonce_results = rpc.batch(nonce_calls, chunk_size=20, workers=4) if nonce_calls else []
     code_by_addr = {a: c for a, c in zip(classifiable_addrs, code_results)}
     nonce_by_addr = {a: n for a, n in zip(classifiable_addrs, nonce_results)}
-    codes = [code_by_addr.get(a, "0x") for a in payer_addrs]
-    nonces = [nonce_by_addr.get(a, "0x0") for a in payer_addrs]
+    # None marks an address that was not read; it is stored as null, never as an EOA with nonce 0.
+    codes = [code_by_addr.get(a) for a in payer_addrs]
+    nonces = [nonce_by_addr.get(a) for a in payer_addrs]
 
     covered_utc_hours = compute_covered_utc_hours(settlements, window_time_bounds=window_time_bounds)
     spread_thresh = hour_spread_threshold(covered_utc_hours)
@@ -961,7 +968,7 @@ def run_index(
     classified_list = []
     class_by_payer: dict[str, str] = {}
     for addr, code, nonce_hex in zip(payer_addrs, codes, nonces):
-        nonce = int(nonce_hex, 16) if isinstance(nonce_hex, str) else 0
+        nonce = int(nonce_hex, 16) if isinstance(nonce_hex, str) else None
         op_match = op_matches.get(addr)
         op_reason = op_match.reason if op_match else None
         feats = extract_payer_features(

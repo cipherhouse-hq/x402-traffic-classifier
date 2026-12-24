@@ -79,6 +79,19 @@ class NetPolicyTest(unittest.TestCase):
             rpc.batch([("eth_getCode", [])] * 8, chunk_size=8, workers=1)
         self.assertEqual(conn.sent, 1)
 
+    def test_missing_or_null_batch_reply_ends_the_run(self):
+        bodies = {
+            "missing": b'[{"id":0,"result":"0x"}]',
+            "null": b'[{"id":0,"result":"0x"},{"id":1,"result":null}]',
+        }
+        for name, body in bodies.items():
+            with self.subTest(name):
+                netpolicy.reset()
+                rpc, conn = self.client(reply(body=body))
+                with mock.patch("builtins.print"), self.assertRaisesRegex(RpcError, "missing or null"):
+                    rpc.batch([("eth_getCode", [])] * 2, chunk_size=2, workers=1)
+                self.assertEqual(conn.sent, 1)
+
     def test_timeout_or_drop_is_retried_once_on_the_same_url(self):
         for first in (TimeoutError("t"), http.client.RemoteDisconnected("d"), reply(504, b"")):
             with self.subTest(repr(first)):

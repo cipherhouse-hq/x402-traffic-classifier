@@ -633,7 +633,7 @@ def sample_historical_month(
     code_results = tx_rpc.batch(code_calls, chunk_size=10, workers=4) if code_calls else []
     nonce_results = tx_rpc.batch(nonce_calls, chunk_size=10, workers=4) if nonce_calls else []
 
-    code_map = {a: str(r or "0x") for a, r in zip(classifiable_payers, code_results)}
+    code_map = dict(zip(classifiable_payers, code_results))
     nonce_map = {a: int(r, 16) if isinstance(r, str) and r.startswith("0x") else 0 for a, r in zip(classifiable_payers, nonce_results)}
 
     funding_scan_start = bidx.find_block_at_timestamp(start_ts - 7 * SECONDS_PER_DAY, round_up=True)
@@ -669,8 +669,8 @@ def sample_historical_month(
         feats = extract_payer_features(
             addr,
             txs,
-            wallet_code=code_map.get(addr, "0x"),
-            non_x402_tx_count=nonce_map.get(addr, 0),
+            wallet_code=code_map.get(addr),
+            non_x402_tx_count=nonce_map.get(addr),
         )
         res = classify_payer(feats, covered_utc_hours=covered_utc_hours)
         class_by_payer[addr] = res.to_dict()["class"]

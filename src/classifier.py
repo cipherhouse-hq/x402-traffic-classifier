@@ -183,8 +183,8 @@ HEURISTIC_RULES = [
 @dataclass
 class PayerFeatures:
     address: str
-    wallet_type: str  # "eoa" | "eip7702" | "smart_wallet"
-    non_x402_tx_count: int
+    wallet_type: str | None  # "eoa" | "eip7702" | "smart_wallet"; None when not read
+    non_x402_tx_count: int | None
     payments: int
     usdc_volume: float
     median_amount_usdc: float
@@ -214,8 +214,8 @@ class ClassifiedPayer:
     confidence: float  # 0.0 for insufficient_data, else 0.35 .. 0.95
     scores: dict[str, float]
     reasons: list[str]
-    wallet_type: str
-    non_x402_tx_count: int
+    wallet_type: str | None
+    non_x402_tx_count: int | None
     payments: int
     usdc_volume: float
     median_amount_usdc: float
@@ -238,7 +238,9 @@ class ClassifiedPayer:
 
 
 def classify_wallet_bytecode(code_hex: str | None) -> str:
-    """Classify eth_getCode output into 'eoa', 'eip7702', or 'smart_wallet'."""
+    """Classify eth_getCode output into 'eoa', 'eip7702', or 'smart_wallet'; None stays None (not read)."""
+    if code_hex is None:
+        return None
     if not code_hex:
         return "eoa"
     cleaned = code_hex.strip().lower()
@@ -295,7 +297,7 @@ def extract_payer_features(
     address: str,
     settlements: list[dict[str, Any]],
     wallet_code: str | None = "0x",
-    non_x402_tx_count: int = 0,
+    non_x402_tx_count: int | None = 0,
     operator_test_reason: str | None = None,
     shared_payto_addresses: Iterable[str] | dict[str, Any] | None = None,
 ) -> PayerFeatures:
@@ -384,7 +386,7 @@ def extract_payer_features(
     return PayerFeatures(
         address=address.lower(),
         wallet_type=classify_wallet_bytecode(wallet_code),
-        non_x402_tx_count=int(non_x402_tx_count),
+        non_x402_tx_count=None if non_x402_tx_count is None else int(non_x402_tx_count),
         payments=n,
         usdc_volume=total_vol,
         median_amount_usdc=med_amt,

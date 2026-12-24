@@ -41,6 +41,17 @@ class TestClassifier(unittest.TestCase):
         self.assertEqual(classify_wallet_bytecode(""), "eoa")
         self.assertEqual(classify_wallet_bytecode("0xef01001234567890"), "eip7702")
         self.assertEqual(classify_wallet_bytecode("0x6080604052"), "smart_wallet")
+        self.assertIsNone(classify_wallet_bytecode(None))
+
+    def test_unread_payer_keeps_wallet_type_and_nonce_null(self):
+        feats = extract_payer_features(
+            "0x4" * 20, _make_settlements([1_764_000_000], [0.01], ["0x" + "a" * 40]), None, non_x402_tx_count=None
+        )
+        for row in (classify_payer(feats), classify_payer(feats, operator_test_reason="funded by payTo")):
+            d = row.to_dict()
+            self.assertIn(d["class"] if "class" in d else d["payer_class"], ("insufficient_data", "operator_test"))
+            self.assertIsNone(d["wallet_type"])
+            self.assertIsNone(d["non_x402_tx_count"])
 
     def test_script_classification(self):
         # 20 uniform $0.005 micropayments every 60s to a single payTo, EOA with 0 non-x402 nonce
