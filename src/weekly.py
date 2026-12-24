@@ -1246,10 +1246,10 @@ def render_weekly_index_html(
             f'              <td data-label="Dates (UTC)">{html.escape(w["week_start_date"])} &ndash; {html.escape(w["week_end_date"])}</td>\n'
             f'              <td class="num" data-label="Script % (cls.)">{html.escape(w["script_payment_share_display"])}{mark}</td>\n'
             f'              <td class="num" data-label="Top-3 sellers">{html.escape(w["top3_seller_share_display"])}</td>\n'
-            f'              <td class="num" data-label="Script % of cls. USDC">{html.escape(w["script_usdc_share_display"])}</td>\n'
+            f'              <td class="num" data-label="Script % of cls. USDC">{html.escape(w["script_usdc_share_display"])}{mark}</td>\n'
             f'              <td class="num" data-label="Settlements">{fmt_int(w["total_payments"])}</td>\n'
             f'              <td class="num" data-label="Coverage">{w["coverage_pct"]:.2f}%</td>\n'
-            f'              <td data-label="Status">{html.escape(status)} &middot; <a href="/weekly/{html.escape(wk)}/data.json" target="_blank" rel="noopener">JSON</a></td>\n'
+            f'              <td data-label="Status"><span>{html.escape(status)} &middot; <a href="/weekly/{html.escape(wk)}/data.json" target="_blank" rel="noopener">JSON</a></span></td>\n'
             "            </tr>"
         )
     rows_html = "\n".join(rows_parts)
