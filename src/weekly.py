@@ -313,6 +313,7 @@ def build_weekly_payload(
     # Per-seller aggregation for the week
     seller_acc: dict[str, dict[str, Any]] = {}
     unique_payers: set[str] = set()
+    payers_by_class: dict[str, set[str]] = {c: set() for c in ALL_CLASSES}
     first_s: Settlement | None = None
     last_s: Settlement | None = None
 
@@ -331,6 +332,7 @@ def build_weekly_payload(
             row["total_volume"] += float(s.amount_usdc)
 
         unique_payers.add(s.payer.lower())
+        payers_by_class[cls].add(s.payer.lower())
         if first_s is None or (s.block_number, s.timestamp) < (first_s.block_number, first_s.timestamp):
             first_s = s
         if last_s is None or (s.block_number, s.timestamp) > (last_s.block_number, last_s.timestamp):
@@ -550,6 +552,7 @@ def build_weekly_payload(
         ],
         "totals": {
             "unique_payers": len(unique_payers),
+            "payers_by_class": {c: len(p) for c, p in payers_by_class.items()},
             "total_sellers_observed": len(sorted_sellers),
             "total_payments": total_payments,
             "classified_payments": classified_payments,

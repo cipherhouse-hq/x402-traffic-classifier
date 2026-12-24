@@ -174,6 +174,7 @@ class TestWeeklyGenerator(unittest.TestCase):
         meta = {"generated_at": "2026-12-07T01:32:32+00:00", "heuristic_version": "2.0.0"}
 
         payload = build_weekly_payload("2026-49", windows, settlements, class_by_payer, {}, meta)
+        self.assertEqual(sum(payload["totals"]["payers_by_class"].values()), payload["totals"]["unique_payers"])
         self.assertEqual(len(payload["metrics"]), 3)
         self.assertFalse(payload["window"]["is_complete"])  # ended, but only 2 of 14 windows
         payload = build_weekly_payload("2026-49", full_week("2026-49"), settlements, class_by_payer, {}, meta)
