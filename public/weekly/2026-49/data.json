@@ -82,17 +82,19 @@
     },
     {
       "id": "script_usdc_share",
-      "label": "Script-like share of USDC volume",
-      "value": 0.5156,
-      "display_value": "51.6%",
+      "label": "Script-like share of classified USDC",
+      "value": 0.5537,
+      "display_value": "55.4%",
       "numerator": 339.8911,
-      "denominator": 659.2467,
+      "denominator": 613.8277,
       "numerator_label": "USDC from script-like payers",
-      "denominator_label": "total sampled USDC volume",
+      "denominator_label": "USDC from classified payers",
+      "unclassified_usdc": 45.419,
+      "total_usdc": 659.2467,
       "unit": "ratio",
-      "window_summary": "sampled blocks span 2026-11-30 09:00\u20132026-12-06 15:08 UTC, 35,014 blocks (1.30% of blocks between the first and last sample; 1.16% of all blocks in the week)",
       "check_json_key": "daily_breakdown",
-      "check_formula": "sum(daily_breakdown[].script_volume) / sum(daily_breakdown[].total_volume)"
+      "check_formula": "sum(daily_breakdown[].script_volume) / (sum(daily_breakdown[].total_volume) - sum(daily_breakdown[].insufficient_data_volume))",
+      "window_summary": "sampled blocks span 2026-11-30 09:00\u20132026-12-06 15:08 UTC, 35,014 blocks (1.30% of blocks between the first and last sample; 1.16% of all blocks in the week)"
     }
   ],
   "totals": {
@@ -112,7 +114,7 @@
     "human_volume": 175.3243,
     "insufficient_data_volume": 45.419
   },
-  "finding": "In ISO week 2026-49 on Base mainnet, script-like wallets accounted for 87.0% of classified x402 settlements (16,707 of 19,205), while accounting for 51.6% of sampled USDC volume ($339.89 of $659.25). Settlement volume concentrated heavily at the top: the 3 busiest payTo endpoints took 73.1% of all sampled settlements (14,237 of 19,477 across 446 observed sellers). This snapshot is a stratified block sample, not a full-chain scan (sampled blocks span 2026-11-30 09:00\u20132026-12-06 15:08 UTC, 35,014 blocks (1.30% of blocks between the first and last sample; 1.16% of all blocks in the week)). Estimates from published heuristics, not identities.",
+  "finding": "In ISO week 2026-49 on Base mainnet, script-like wallets accounted for 87.0% of classified x402 settlements (16,707 of 19,205), while accounting for 55.4% of classified USDC volume ($339.89 of $613.83). Another $45.42 of the $659.25 sampled USDC came from wallets we could not classify. Settlement volume concentrated heavily at the top: the 3 busiest payTo endpoints took 73.1% of all sampled settlements (14,237 of 19,477 across 446 observed sellers). This snapshot is a stratified block sample, not a full-chain scan (sampled blocks span 2026-11-30 09:00\u20132026-12-06 15:08 UTC, 35,014 blocks (1.30% of blocks between the first and last sample; 1.16% of all blocks in the week)). Estimates from published heuristics, not identities.",
   "daily_breakdown": [
     {
       "date": "2026-11-30",

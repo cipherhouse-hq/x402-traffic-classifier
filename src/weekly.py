@@ -424,7 +424,7 @@ def build_weekly_payload(
     top3_settlements = sum(s["settlements"] for s in top_sellers[:3])
     top3_share = round(top3_settlements / total_payments, 4) if total_payments else 0.0
     script_payment_share = round(script_payments / classified_payments, 4) if classified_payments else 0.0
-    script_usdc_share = round(script_volume / total_volume, 4) if total_volume else 0.0
+    usdc_metric = build_script_usdc_metric(script_volume, total_volume, insufficient_data_volume)
 
     span_start_str = datetime.fromtimestamp(first_block_ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
     span_end_str = datetime.fromtimestamp(last_block_ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
@@ -445,9 +445,10 @@ def build_weekly_payload(
         top3_share=top3_share,
         top3_settlements=top3_settlements,
         total_payments=total_payments,
-        script_usdc_share=script_usdc_share,
+        script_usdc_share=usdc_metric["value"],
         script_volume=script_volume,
         total_volume=total_volume,
+        unclassified_volume=insufficient_data_volume,
         total_sellers=len(sorted_sellers),
         window_summary=window_summary,
     )
@@ -535,20 +536,7 @@ def build_weekly_payload(
                 "check_json_key": "top_sellers",
                 "check_formula": "sum(top_sellers[0..2].settlements) / sum(daily_breakdown[].total_payments)",
             },
-            {
-                "id": "script_usdc_share",
-                "label": "Script-like share of USDC volume",
-                "value": script_usdc_share,
-                "display_value": fmt_pct(script_usdc_share, 1),
-                "numerator": script_volume,
-                "denominator": total_volume,
-                "numerator_label": "USDC from script-like payers",
-                "denominator_label": "total sampled USDC volume",
-                "unit": "ratio",
-                "window_summary": window_summary,
-                "check_json_key": "daily_breakdown",
-                "check_formula": "sum(daily_breakdown[].script_volume) / sum(daily_breakdown[].total_volume)",
-            },
+            {**usdc_metric, "window_summary": window_summary},
         ],
         "totals": {
             "unique_payers": len(unique_payers),
@@ -582,6 +570,34 @@ FLEET_RULE_NOTE = (
 )
 
 
+# Below this, the settlement share and the USDC share read as "about the same": no gap is claimed.
+USDC_GAP_MIN = 0.05
+
+
+def build_script_usdc_metric(script_volume: float, total_volume: float, unclassified_volume: float) -> dict[str, Any]:
+    """Script-like share of the USDC paid by classified wallets; unclassified USDC is kept as its own figure."""
+    classified = round(total_volume - unclassified_volume, 4)
+    share = round(script_volume / classified, 4) if classified > 0 else 0.0
+    return {
+        "id": "script_usdc_share",
+        "label": "Script-like share of classified USDC",
+        "value": share,
+        "display_value": fmt_pct(share, 1),
+        "numerator": script_volume,
+        "denominator": classified,
+        "numerator_label": "USDC from script-like payers",
+        "denominator_label": "USDC from classified payers",
+        "unclassified_usdc": unclassified_volume,
+        "total_usdc": total_volume,
+        "unit": "ratio",
+        "check_json_key": "daily_breakdown",
+        "check_formula": (
+            "sum(daily_breakdown[].script_volume) / "
+            "(sum(daily_breakdown[].total_volume) - sum(daily_breakdown[].insufficient_data_volume))"
+        ),
+    }
+
+
 def build_finding_text(
     *,
     week_key: str,
@@ -594,16 +610,20 @@ def build_finding_text(
     script_usdc_share: float,
     script_volume: float,
     total_volume: float,
+    unclassified_volume: float,
     total_sellers: int,
     window_summary: str,
 ) -> str:
-    """Plain-English 4-sentence finding following human-craft CipherHouse tone."""
+    """Plain-English finding following human-craft CipherHouse tone."""
+    joiner = "while accounting" if abs(script_payment_share - script_usdc_share) >= USDC_GAP_MIN else "and"
     return (
         f"In ISO week {week_key} on Base mainnet, script-like wallets accounted for "
         f"{fmt_pct(script_payment_share, 1)} of classified x402 settlements "
-        f"({fmt_int(script_payments)} of {fmt_int(classified_payments)}), while accounting for "
-        f"{fmt_pct(script_usdc_share, 1)} of sampled USDC volume "
-        f"({fmt_usd(script_volume)} of {fmt_usd(total_volume)}). "
+        f"({fmt_int(script_payments)} of {fmt_int(classified_payments)}), {joiner} for "
+        f"{fmt_pct(script_usdc_share, 1)} of classified USDC volume "
+        f"({fmt_usd(script_volume)} of {fmt_usd(total_volume - unclassified_volume)}). "
+        f"Another {fmt_usd(unclassified_volume)} of the {fmt_usd(total_volume)} sampled USDC "
+        f"came from wallets we could not classify. "
         f"Settlement volume concentrated heavily at the top: the 3 busiest payTo endpoints took "
         f"{fmt_pct(top3_share, 1)} of all sampled settlements "
         f"({fmt_int(top3_settlements)} of {fmt_int(total_payments)} across {fmt_int(total_sellers)} observed sellers). "
@@ -776,6 +796,20 @@ def render_weekly_chart_png(payload: dict[str, Any], out_path: Path) -> None:
         va="top",
     )
 
+    usdc = {m["id"]: m for m in payload["metrics"]}["script_usdc_share"]
+    fig.text(
+        0.075,
+        0.838,
+        (
+            f"Script-like share of classified USDC: {usdc['display_value']} · "
+            f"unclassified USDC: {fmt_usd(usdc['unclassified_usdc'])}"
+        ),
+        fontsize=12,
+        color=ink,
+        ha="left",
+        va="top",
+    )
+
     # Clean horizontal legend under subtitle
     leg = ax.legend(
         loc="upper left",
@@ -810,7 +844,7 @@ def render_weekly_chart_png(payload: dict[str, Any], out_path: Path) -> None:
         va="bottom",
     )
 
-    fig.subplots_adjust(left=0.095, right=0.955, top=0.76, bottom=0.155)
+    fig.subplots_adjust(left=0.095, right=0.955, top=0.725, bottom=0.155)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_name(f".{out_path.name}.{os.getpid()}.tmp.png")
@@ -848,14 +882,15 @@ def render_weekly_page_html(
         f"({win['week_start_date']} to {win['week_end_date']}): "
         f"{metrics[0]['display_value']} script-like classified payments, "
         f"{metrics[1]['display_value']} top-3 seller concentration, "
-        f"{metrics[2]['display_value']} script-like USDC volume."
+        f"{metrics[2]['display_value']} script-like share of classified USDC."
     )
 
     # 3-card headline strip
     metric_cards: list[str] = []
     for m in metrics:
         if m["id"] == "script_usdc_share":
-            ratio_text = f"{fmt_usd(m['numerator'])} / {fmt_usd(m['denominator'])} USDC"
+            ratio_text = (f"{fmt_usd(m['numerator'])} / {fmt_usd(m['denominator'])} classified USDC"
+                          f" · unclassified {fmt_usd(m['unclassified_usdc'])}")
         else:
             ratio_text = f"{fmt_int(m['numerator'])} / {fmt_int(m['denominator'])} {m['denominator_label']}"
         anchor = "#daily-table" if m["check_json_key"] == "daily_breakdown" else "#sellers-table"
@@ -1211,7 +1246,7 @@ def render_weekly_index_html(
             f'              <td data-label="Dates (UTC)">{html.escape(w["week_start_date"])} &ndash; {html.escape(w["week_end_date"])}</td>\n'
             f'              <td class="num" data-label="Script % (cls.)">{html.escape(w["script_payment_share_display"])}{mark}</td>\n'
             f'              <td class="num" data-label="Top-3 sellers">{html.escape(w["top3_seller_share_display"])}</td>\n'
-            f'              <td class="num" data-label="Script USDC %">{html.escape(w["script_usdc_share_display"])}</td>\n'
+            f'              <td class="num" data-label="Script % of cls. USDC">{html.escape(w["script_usdc_share_display"])}</td>\n'
             f'              <td class="num" data-label="Settlements">{fmt_int(w["total_payments"])}</td>\n'
             f'              <td class="num" data-label="Coverage">{w["coverage_pct"]:.2f}%</td>\n'
             f'              <td data-label="Status">{html.escape(status)} &middot; <a href="/weekly/{html.escape(wk)}/data.json" target="_blank" rel="noopener">JSON</a></td>\n'
@@ -1297,7 +1332,7 @@ def render_weekly_index_html(
               <th>Dates (UTC)</th>
               <th class="num">Script % (cls.)</th>
               <th class="num">Top-3 sellers</th>
-              <th class="num">Script USDC %</th>
+              <th class="num">Script % of cls. USDC</th>
               <th class="num">Settlements</th>
               <th class="num">Coverage</th>
               <th>Status</th>
@@ -1398,7 +1433,8 @@ def write_growth_deliverables(payload: dict[str, Any], growth_root: Path = DEFAU
         f"Numbers (checkable in data.json):\n"
         f"- {metrics[0]['label']}: {metrics[0]['display_value']} ({fmt_int(metrics[0]['numerator'])} / {fmt_int(metrics[0]['denominator'])})\n"
         f"- {metrics[1]['label']}: {metrics[1]['display_value']} ({fmt_int(metrics[1]['numerator'])} / {fmt_int(metrics[1]['denominator'])})\n"
-        f"- {metrics[2]['label']}: {metrics[2]['display_value']} ({fmt_usd(metrics[2]['numerator'])} / {fmt_usd(metrics[2]['denominator'])} USDC)\n\n"
+        f"- {metrics[2]['label']}: {metrics[2]['display_value']} ({fmt_usd(metrics[2]['numerator'])} / {fmt_usd(metrics[2]['denominator'])} USDC)\n"
+        f"- Unclassified USDC: {fmt_usd(metrics[2]['unclassified_usdc'])}\n\n"
         f"Window: {win['summary']}.\n"
         f"- Sampled span: {fmt_int(win['blocks_sampled'])} / {fmt_int(win['sampled_span_blocks'])} blocks ({win['sampled_span_label']}, blocks {fmt_int(win['first_block'])}–{fmt_int(win['last_block'])}, {win['first_block_utc']} to {win['last_block_utc']})\n"
         f"- Full ISO week: {fmt_int(win['blocks_sampled'])} / {fmt_int(win['week_total_blocks'])} blocks ({win['week_block_share_label']}, blocks {fmt_int(win['week_first_block'])}–{fmt_int(win['week_last_block'])}, {win['week_first_block_utc']} to {win['week_last_block_utc']})\n"

@@ -35,11 +35,12 @@ def recompute_three_metrics(data: dict) -> dict[str, tuple[float, float, float]]
 
     script_v = round(sum(float(r["script_volume"]) for r in daily), 4)
     total_v = round(sum(float(r["total_volume"]) for r in daily), 4)
+    classified_v = round(total_v - sum(float(r["insufficient_data_volume"]) for r in daily), 4)
 
     return {
         "script_payment_share": (round(script_p / classified_p, 4) if classified_p else 0.0, script_p, classified_p),
         "top3_seller_settlement_share": (round(top3_p / total_p, 4) if total_p else 0.0, top3_p, total_p),
-        "script_usdc_share": (round(script_v / total_v, 4) if total_v else 0.0, script_v, total_v),
+        "script_usdc_share": (round(script_v / classified_v, 4) if classified_v else 0.0, script_v, classified_v),
     }
 
 
