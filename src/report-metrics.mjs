@@ -14,6 +14,10 @@ const stages = [
   "landing",
   // Tagged landings on plain /lookup/ only; kept out of "landing" and its totals.
   "lookup_landing",
+  // A typed second address on a tagged /lookup/<payTo>/ landing; once per page load.
+  "second_lookup",
+  // A lookup submitted from a sample result, under the src the visit arrived with.
+  "sample_lookup",
 ];
 const day = time => new Date(time).toISOString().slice(0, 10);
 

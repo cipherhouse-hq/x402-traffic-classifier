@@ -37,9 +37,26 @@ export function resolveLookupSubmission(rawAddr) {
   };
 }
 
-export function sendLookupSubmitBeacon(entry) {
+// The tag this visit arrived with: this page's URL, else the same-site page that linked here.
+export function arrivalTag(href, referrer) {
+  for (const raw of [href, referrer]) {
+    try {
+      const url = new URL(raw);
+      if (url.origin !== new URL(href).origin) continue;
+      for (const key of ["src", "utm_source"]) {
+        const value = url.searchParams.get(key);
+        if (value) return `&${key}=${encodeURIComponent(value.slice(0, 40))}`;
+      }
+    } catch {
+      // No referrer
+    }
+  }
+  return "";
+}
+
+export function sendLookupSubmitBeacon(entry, extra = "") {
   if (!entry) return;
-  const endpoint = `/api/lookup-submit?entry=${encodeURIComponent(entry)}`;
+  const endpoint = `/api/lookup-submit?entry=${encodeURIComponent(entry)}${extra}`;
   try {
     if (typeof navigator !== "undefined" && navigator.sendBeacon) {
       navigator.sendBeacon(endpoint, "");
@@ -80,12 +97,16 @@ export function initLookupEntryForms(doc) {
         errorEl.textContent = "";
         errorEl.hidden = true;
       }
+      const here = typeof window !== "undefined" ? window.location : null;
+      const tag = here ? arrivalTag(here.href, d.referrer) : "";
+      const fromSample = /[?&]demo=home(&|$)/.test(here?.search || "");
       if (entry === "sample") {
+        sendLookupSubmitBeacon(entry, tag);
         // src=sample is what the lookup route counts as sample_to_lookup; pos only marks the box.
         const pos = form.getAttribute("data-lookup-pos");
         res.url += "?src=sample" + (/^(top|findings)$/.test(pos || "") ? "&pos=" + pos : "");
       }
-      else sendLookupSubmitBeacon(entry);
+      else sendLookupSubmitBeacon(entry, fromSample ? "&from=sample" + tag : "");
       if (typeof window !== "undefined" && window.location) {
         window.location.assign(res.url);
       }

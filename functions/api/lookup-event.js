@@ -41,6 +41,14 @@ export async function onRequestPost(context) {
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   }
 
+  // Sent beside the normal lookup event, so it adds a stage and leaves lookup counts alone.
+  if (new URL(request.url).searchParams.get("second") === "1") {
+    const op = track(context, "second_lookup");
+    if (typeof context.waitUntil === "function") context.waitUntil(op);
+    else await op;
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
+
   // Never store looked-up addresses; count only human vs bot lookup requests on production.
   if (isPreviewHost(request) && env?.REPORT_PREVIEW_KV) {
     await track(context, "lookup");

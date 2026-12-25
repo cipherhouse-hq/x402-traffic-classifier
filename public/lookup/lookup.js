@@ -2,7 +2,7 @@ import {formatShareRoundHalfUp} from "/share-percent.js";
 import { isValidBaseAddress, lookupPayToAddress, normalizeAddress } from "./settlements.js?live=12";
 
 import { windowLabel } from "/live-report.js?live=1";
-import { SAMPLE_SELLER } from "/lookup-entry.js?live=1";
+import { SAMPLE_SELLER } from "/lookup-entry.js?live=2";
 import { resetOffer, resumePayment, updateOffer } from "/seller-step.js?live=20";
 const cachedBlock = Number(document.getElementById("sellerStep")?.dataset.block);
 const attribution = new URLSearchParams(location.search);
@@ -159,9 +159,9 @@ function hideAllStates() {
   resultsSection.hidden = true;
 }
 
-function recordLookupMetric(demo) {
+function recordLookupMetric(demo, second) {
   try {
-    fetch("/api/lookup-event?src=" + encodeURIComponent(source) + (demo ? "&demo=" + demo : ""), { method: "POST", keepalive: true }).catch(() => {});
+    fetch("/api/lookup-event?src=" + encodeURIComponent(source) + (demo ? "&demo=" + demo : "") + (second ? "&second=1" : ""), { method: "POST", keepalive: true }).catch(() => {});
   } catch {
     // Non-blocking
   }
@@ -468,6 +468,8 @@ function renderResults(res) {
 }
 
 let currentLookupAddress = "";
+// Set when a tagged link prefilled an address and no second one has been typed yet.
+let awaitingSecond = Boolean(attribution.get("src") || attribution.get("utm_source"));
 
 function recordLookupShareClick() {
   try {
@@ -519,7 +521,7 @@ async function resolveEndpoint(url) {
   }
 }
 
-async function runLookup(rawAddr) {
+async function runLookup(rawAddr, typed = false) {
   let trimmed = String(rawAddr || "").trim();
   clearValidation();
   resolveNote.hidden = true;
@@ -559,6 +561,10 @@ async function runLookup(rawAddr) {
   seedLoadingFromRanking(norm, sellersIdx);
 
   recordLookupMetric(demo);
+  if (typed && awaitingSecond && isValidBaseAddress(initialAddr) && norm !== normalizeAddress(initialAddr)) {
+    awaitingSecond = false;
+    recordLookupMetric("", true);
+  }
 
   try {
     const res = await lookupPayToAddress(norm, {
@@ -607,7 +613,7 @@ form.addEventListener("submit", (e) => {
   if (isValidBaseAddress(typed) || asEndpointUrl(typed)) {
     recordLookupSubmitHome();
   }
-  runLookup(input.value);
+  runLookup(input.value, true);
 });
 
 for (const chip of document.querySelectorAll("[data-example-addr]")) {

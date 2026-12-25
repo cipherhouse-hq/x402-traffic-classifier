@@ -1,5 +1,6 @@
 import { metricsStore } from "../../src/stores.mjs";
 import { visitKind, incrementCounter, isPreviewHost } from "../_middleware.js";
+import { track } from "../../src/report-metrics.mjs";
 
 const VALID_ENTRIES = new Set(["home", "ranking", "seller"]);
 
@@ -25,6 +26,16 @@ async function parseEntry(request) {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const params = new URL(request.url).searchParams;
+  // entry=sample is the sample report's box; from=sample is the home sample seller page's box.
+  const sampleReport = params.get("entry") === "sample";
+  if (sampleReport || params.get("from") === "sample") {
+    const op = track(context, "sample_lookup");
+    if (typeof context.waitUntil === "function") context.waitUntil(op);
+    else await op;
+  }
+  if (sampleReport) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+
   const entry = await parseEntry(request);
   if (!entry) {
     return new Response(JSON.stringify({ error: "Invalid entry; expected 'home', 'ranking', or 'seller'." }), {

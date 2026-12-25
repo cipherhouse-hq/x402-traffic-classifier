@@ -162,6 +162,8 @@ export async function onRequestGet(context) {
     "not_eligible_inactive",
     "landing",
     "lookup_landing",
+    "second_lookup",
+    "sample_lookup",
   ]) {
     for (const kind of ["human", "bot"]) {
       body[stage + "_" + kind] = series.reduce((sum, row) => sum + row[stage][kind], 0);

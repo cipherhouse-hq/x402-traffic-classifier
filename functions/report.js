@@ -212,7 +212,7 @@ export function statement(address, report, sample = false, open = false) {
   ${rows.map(r=>`<tr><th scope="row">${r.date}</th><td>${num(r.n)}</td>${classes.map(([k])=>`<td>${pct(r[k],r.n)}</td>`).join("")}</tr>`).join("")}
   </tbody></table></div>
   <dl class="compact-days">${rows.map(compactDay).join("")}</dl>${funds.appendix}</section>
-  ${sample ? `<script type="module" src="/lookup-entry.js?live=1"></script>` : ""}</main>
+  ${sample ? `<script type="module" src="/lookup-entry.js?live=2"></script>` : ""}</main>
   <script>
   document.querySelectorAll("#print, .print-link").forEach(button => button.onclick = () => window.print());
   document.querySelector("#copy").onclick = async function(){

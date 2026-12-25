@@ -1074,7 +1074,7 @@ def render_seller_page_html(
       }});
     }})();
   </script>
-  <script type="module" src="/lookup-entry.js?live=1"></script>
+  <script type="module" src="/lookup-entry.js?live=2"></script>
 </body>
 </html>
 """
